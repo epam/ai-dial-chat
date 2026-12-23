@@ -391,11 +391,7 @@ export interface DisplayAttachment {
   errorReason?: AttachmentErrorReason;
   /** Object URL for image preview; only set when `type === AttachmentType.Image`. */
   previewUrl?: string;
-  /**
-   * Set when the host refused to show this image. No source is offered in
-   * `previewUrl`, and consumers must not fall back to `url`, `referenceUrl` or
-   * `data`. Absent for permitted and legacy (no-policy) images.
-   */
+  /** Marks a blocked tile. The mapper omits all loadable fields and retains the id for editing. */
   isPreviewBlocked?: boolean;
   /** Resolved playback URL for audio; only set when `type === AttachmentType.Audio`. */
   playUrl?: string;
@@ -403,8 +399,6 @@ export interface DisplayAttachment {
   url?: string;
   /** Alternate reference URL (e.g. from the DIAL API `reference_url` field); used when `url` is absent. */
   referenceUrl?: string;
-  /** MIME type of the referenced resource, independent of the attachment's own content type. */
-  referenceContentType?: string;
   /** Inline base-64 encoded content; present when the attachment carries data directly rather than via a URL. */
   data?: string;
 }

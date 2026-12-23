@@ -90,18 +90,19 @@ describe('useMessageCitations — image policy', () => {
     });
   });
 
-  it('marks a refused external image citation as not previewable and never previews or opens it', () => {
+  it('blocks the preview and preserves the explicit open-in-browser action', () => {
     renderCitations(() => false);
     const refused = annotation('https://evil.example/a.png', 'image/png');
 
     expect(captured.callbacks?.isPreviewable(refused)).toBe(false);
     captured.callbacks?.onPreview(refused);
-    captured.callbacks?.onOpenInBrowser(refused);
 
     expect(mockResolveCanvas).not.toHaveBeenCalled();
     expect(mockOpenCanvas).not.toHaveBeenCalled();
     expect(handleAttachmentClick).not.toHaveBeenCalled();
     expect(mockOpenAnnotationAttachment).not.toHaveBeenCalled();
+    captured.callbacks?.onOpenInBrowser(refused);
+    expect(mockOpenAnnotationAttachment).toHaveBeenCalledOnce();
   });
 
   it.each(['image/png', 'text/markdown', ''])(

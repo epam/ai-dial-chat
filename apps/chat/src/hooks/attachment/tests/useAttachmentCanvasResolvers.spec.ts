@@ -217,8 +217,6 @@ describe('useAttachmentCanvasResolvers', () => {
 
       const content = result.current.resolvers.resolveImageContent(
         imageAttachment({
-          url: 'files/bucket/a.png',
-          previewUrl: 'files/bucket/a.png',
           isPreviewBlocked: true,
         }),
       );

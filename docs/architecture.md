@@ -656,8 +656,7 @@ Configured at startup:
   enables browser credentials for matching external HTTP(S) origins and rejects
   their redirects; the attachment library receives only the loader callback.
   `CONTENT_IMAGE_ALLOWED_ORIGINS` (default empty; registry key
-  `content.allowedImageOrigins`, app field `contentImageAllowedOrigins`, still
-  delivered in the v1 client-config field `markdownImageAllowedOrigins`) lists the
+  `content.allowedImageOrigins`, client-config field `contentImageAllowedOrigins`) lists the
   cross-origin hosts chat content may load images from. `MarkdownImagePolicyHost`
   mounts one `MarkdownImagePolicyProvider`; Markdown and every message attachment
   surface (stages, Sources, the editor, citations, Canvas and grouped visualizer

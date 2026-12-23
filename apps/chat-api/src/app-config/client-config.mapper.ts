@@ -42,7 +42,7 @@ const isSpendingLimitsMode = (value: unknown): value is SpendingLimitsMode =>
  * `ConfigService`) and `catalogCreationPermissions` (evaluated from the
  * server-only `CATALOG_CREATION_ROLES`, which is not a registry key) are
  * assembled by `AppConfigService` itself. `Required` keeps
- * `allowedConnectOrigins` and `markdownImageAllowedOrigins` (the content image origins under the unchanged v1 name), which are optional
+ * `allowedConnectOrigins` and `contentImageAllowedOrigins`, which are optional
  * in the DTO, always present, as the response always emits them.
  */
 export type MappedClientConfig = Required<
@@ -310,7 +310,7 @@ export const CLIENT_CONFIG_MAPPINGS: ReadonlyMap<string, ClientConfigMapping> =
     ],
     [
       'content.allowedImageOrigins',
-      defineMapping('markdownImageAllowedOrigins', ({ resolved }) =>
+      defineMapping('contentImageAllowedOrigins', ({ resolved }) =>
         Array.isArray(resolved) ? resolved : [],
       ),
     ],

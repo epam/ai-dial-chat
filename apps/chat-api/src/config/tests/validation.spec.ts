@@ -161,6 +161,8 @@ describe('validate', () => {
   });
 
   describe.each([
+    'ALLOWED_IFRAME_ORIGINS',
+    'ALLOWED_CONNECT_ORIGINS',
     'CONTENT_IMAGE_ALLOWED_ORIGINS',
     'UI_IMAGE_ALLOWED_ORIGINS',
   ] as const)('%s', (name) => {
@@ -188,6 +190,8 @@ describe('validate', () => {
       'https://img.example.com;img-src *',
       'https://img.example.com https://other.example.com',
       'https://img.example.com:65536',
+      'https://*.example.com:65536',
+      'https://999.999.999.999',
       'https://valid.example.com,https://img.example.com:99999',
     ])('rejects unsafe origin %s naming the variable', (value) => {
       expect(() => validate({ ...baseConfig, [name]: value })).toThrow(
@@ -705,29 +709,6 @@ describe('validate', () => {
     });
     expect(config.CSP_ALLOW_STYLE_ATTRIBUTES).toBe(expected);
   });
-
-  it.each(['', 'false', 'False\r', false])(
-    'accepts the retired CSP_IMG_SRC_ALLOW_HTTPS=%j without enabling external images',
-    (rawValue) => {
-      const config = validate({
-        ...baseConfig,
-        CSP_IMG_SRC_ALLOW_HTTPS: rawValue,
-      });
-      expect(config.CONTENT_IMAGE_ALLOWED_ORIGINS).toEqual([]);
-      expect(config.UI_IMAGE_ALLOWED_ORIGINS).toEqual([]);
-    },
-  );
-
-  it.each(['true', ' TRUE ', true, '0', 'no', 'off'])(
-    'rejects CSP_IMG_SRC_ALLOW_HTTPS=%j at boot with migration instructions',
-    (rawValue) => {
-      expect(() =>
-        validate({ ...baseConfig, CSP_IMG_SRC_ALLOW_HTTPS: rawValue }),
-      ).toThrow(
-        /CSP_IMG_SRC_ALLOW_HTTPS.*CONTENT_IMAGE_ALLOWED_ORIGINS.*UI_IMAGE_ALLOWED_ORIGINS/,
-      );
-    },
-  );
 
   it('defaults OVERLAY_SANDBOX_ENABLED to false when unset', () => {
     const config = validate({ ...baseConfig });

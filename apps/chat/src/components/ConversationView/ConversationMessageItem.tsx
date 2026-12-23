@@ -26,7 +26,6 @@ import {
   type StarterOption,
   type TextSegment,
   type UploadedAttachmentResult,
-  useMarkdownImagePolicy,
 } from '@epam/ai-dial-chat-shared';
 import type {
   CommandMenuConfig,
@@ -77,7 +76,6 @@ import { useMessageAttachments } from '../../hooks/conversation/useMessageAttach
 import { useMessageCitations } from '../../hooks/conversation/useMessageCitations';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { useUiFeature } from '../../hooks/useUiFeature';
-import { isRefusedAttachment } from '../../utils/attachment-display-resolvers';
 import { toCodeBlockTheme } from '../../utils/color-scheme';
 import { loadConversationInput } from '../../utils/conversation-input-loader';
 import {
@@ -491,10 +489,8 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
     onRegenerateMessage?.(index);
   }, [onRegenerateMessage, index]);
 
-  const { isImageAllowed } = useMarkdownImagePolicy();
   const handleStageAttachmentClick = useCallback(
     (attachment: DisplayAttachment) => {
-      if (isRefusedAttachment(attachment, isImageAllowed)) return;
       /*
        * A stage file opens like a message file: in the canvas when the host
        * wires it, otherwise through the default download action.
@@ -518,14 +514,13 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
         );
       }
     },
-    [handleAttachmentClick, openCanvas, isImageAllowed],
+    [handleAttachmentClick, openCanvas],
   );
   const handleStageAttachmentDownload = useCallback(
     (attachment: DisplayAttachment) => {
-      if (isRefusedAttachment(attachment, isImageAllowed)) return;
       downloadAttachment(attachment, resolveAttachmentDownloadUrl);
     },
-    [isImageAllowed],
+    [],
   );
 
   const handleOpenReferenceInBrowser = useCallback((annotation: Annotation) => {

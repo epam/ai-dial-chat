@@ -75,24 +75,14 @@ interface AppConfigOverrides {
   spendingLimitsMode: SpendingLimitsMode;
   /** Product and help links of the account menu, from `customVariables.launchpad.accountMenu`. */
   accountMenuSections: AccountMenuLinkSection[];
-  /**
-   * Origins whose images message content may load: Markdown, attachments and
-   * HTML previews. Read from the v1 response field `markdownImageAllowedOrigins`,
-   * whose name is kept for compatibility. Empty until a valid list arrives.
-   */
-  contentImageAllowedOrigins: string[];
 }
 
 /*
  * Response fields the context does not expose: the provider state holds the
- * permissions apart, no caller reads the next two, and the v1 image origin
- * field is read through `contentImageAllowedOrigins`.
+ * permissions apart, and no caller reads the other two.
  */
 type HiddenConfigFields =
-  | 'catalogCreationPermissions'
-  | 'customVariables'
-  | 'modelCatalogAvailable'
-  | 'markdownImageAllowedOrigins';
+  'catalogCreationPermissions' | 'customVariables' | 'modelCatalogAvailable';
 
 /** The `config` part of the context value. */
 export type AppConfigValues = Required<
@@ -268,7 +258,7 @@ const toProviderState = (
         ? response.config.onboardingHints
         : [],
       contentImageAllowedOrigins: parseAllowedOrigins(
-        response.config?.markdownImageAllowedOrigins,
+        response.config?.contentImageAllowedOrigins,
       ),
       spendingLimitsMode: parseSpendingLimitsMode(
         response.config?.spendingLimitsMode,

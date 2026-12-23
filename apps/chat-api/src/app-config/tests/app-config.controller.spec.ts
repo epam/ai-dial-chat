@@ -1276,18 +1276,18 @@ describe('AppConfigController content image origins (integration)', () => {
     app = undefined;
   });
 
-  it('delivers only the content origins through the unchanged v1 field', async () => {
+  it('delivers only the content origins through the contentImageAllowedOrigins field', async () => {
     const { config } = await getConfigBody({
       CONTENT_IMAGE_ALLOWED_ORIGINS:
         'https://img.example.com,https://*.cdn.example.com',
       UI_IMAGE_ALLOWED_ORIGINS: 'https://avatars.example.com',
     });
 
-    expect(config['markdownImageAllowedOrigins']).toEqual([
+    expect(config['contentImageAllowedOrigins']).toEqual([
       'https://img.example.com',
       'https://*.cdn.example.com',
     ]);
-    expect(config).not.toHaveProperty('contentImageAllowedOrigins');
+    expect(config).not.toHaveProperty('markdownImageAllowedOrigins');
     expect(config).not.toHaveProperty('uiImageAllowedOrigins');
     expect(JSON.stringify(config)).not.toContain('avatars.example.com');
   });
@@ -1297,21 +1297,21 @@ describe('AppConfigController content image origins (integration)', () => {
       UI_IMAGE_ALLOWED_ORIGINS: 'https://avatars.example.com',
     });
 
-    expect(config['markdownImageAllowedOrigins']).toEqual([]);
+    expect(config['contentImageAllowedOrigins']).toEqual([]);
   });
 
   it('ignores the retired variable, alone or beside the new one', async () => {
     const retired = await getConfigBody({
       MARKDOWN_IMAGE_ALLOWED_ORIGINS: 'https://old.example.com',
     });
-    expect(retired.config['markdownImageAllowedOrigins']).toEqual([]);
+    expect(retired.config['contentImageAllowedOrigins']).toEqual([]);
 
     await app?.close();
     const mixed = await getConfigBody({
       MARKDOWN_IMAGE_ALLOWED_ORIGINS: 'https://old.example.com',
       CONTENT_IMAGE_ALLOWED_ORIGINS: 'https://new.example.com',
     });
-    expect(mixed.config['markdownImageAllowedOrigins']).toEqual([
+    expect(mixed.config['contentImageAllowedOrigins']).toEqual([
       'https://new.example.com',
     ]);
   });

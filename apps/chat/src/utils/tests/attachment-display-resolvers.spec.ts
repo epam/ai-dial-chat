@@ -139,31 +139,6 @@ describe('isBlockedImageSource and isCanvasImageUrlAllowed', () => {
     ).toBe(true);
   });
 
-  it.each([
-    { type: 'image/png', reference_url: 'https://evil.example/id' },
-    { reference_url: 'https://evil.example/chart%2EPNG?v=1' },
-    {
-      type: 'text/markdown',
-      reference_type: 'image/png',
-      reference_url: 'https://evil.example/id',
-    },
-  ])('checks inferred image references %o', (source) => {
-    expect(isBlockedImageSource(source, deny)).toBe(true);
-  });
-
-  it('checks the reference URL as well as the url', () => {
-    expect(
-      isBlockedImageSource(
-        {
-          type: 'image/png',
-          url: 'files/b/ok.png',
-          reference_url: 'https://evil.example/a.png',
-        },
-        (url) => url.origin === window.location.origin,
-      ),
-    ).toBe(true);
-  });
-
   it('never blocks a non-image or an allowed image', () => {
     expect(
       isBlockedImageSource(
@@ -179,7 +154,7 @@ describe('isBlockedImageSource and isCanvasImageUrlAllowed', () => {
     ).toBe(false);
   });
 
-  it('accepts local blob and data image URLs for the canvas and refuses refused remote ones', () => {
+  it('accepts local blob and data image URLs for the canvas and rejects unapproved remote URLs', () => {
     expect(isCanvasImageUrlAllowed('blob:http://localhost/x', deny)).toBe(true);
     expect(isCanvasImageUrlAllowed('data:image/png;base64,AA', deny)).toBe(
       true,
@@ -207,9 +182,12 @@ describe('resolveGroupedVisualizerUrl', () => {
     );
   });
 
-  it('withholds an image carrying the blocked marker', () => {
+  it('withholds an image with no sources', () => {
     expect(
-      resolveGroupedVisualizerUrl(att({ isPreviewBlocked: true }), () => true),
+      resolveGroupedVisualizerUrl(
+        att({ url: undefined, isPreviewBlocked: true }),
+        () => true,
+      ),
     ).toBeUndefined();
   });
 

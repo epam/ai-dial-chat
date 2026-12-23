@@ -194,7 +194,7 @@ describe('CLIENT_CONFIG_MAPPINGS', () => {
         overlayEnabled: false,
         overlayAllowedOrigins: [],
         allowedConnectOrigins: [],
-        markdownImageAllowedOrigins: [],
+        contentImageAllowedOrigins: [],
         announcementHtml: null,
         announcementTitle: null,
         announcementDescription: null,

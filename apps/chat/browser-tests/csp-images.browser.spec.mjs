@@ -494,6 +494,17 @@ test(
       );
       assert.ok(await page.locator('img[src^="data:image/png"]').count());
       assert.ok(localImages.some((url) => url.includes('/artifacts/plot.png')));
+      const canvasButton = page.getByRole('button', {
+        name: 'Open canvas image',
+      });
+      await canvasButton.click({ timeout: 5000 });
+      await page.waitForFunction(
+        () =>
+          document.querySelector('img[src*="/canvas.png"]')?.naturalWidth > 0,
+        undefined,
+        { timeout: 5000 },
+      );
+      assert.ok(allowed.requests.includes('/canvas.png'));
       await page.evaluate((props) => window.renderMessage(props), {
         ...hosts,
         id: 'read-only',
@@ -506,6 +517,19 @@ test(
         allowed.origin,
         { timeout: 5000 },
       );
+      assert.deepEqual(denied.requests, []);
+      await page
+        .locator('[data-canvas-open="false"]')
+        .waitFor({ timeout: 5000 });
+      const [pdf] = await Promise.all([
+        page.waitForEvent('download', { timeout: 5000 }),
+        page
+          .getByRole('listitem')
+          .filter({ hasText: 'report' })
+          .getByRole('button', { name: 'attachments.downloadFile' })
+          .click({ timeout: 5000 }),
+      ]);
+      assert.equal(new URL(pdf.url()).searchParams.get('path'), 'report.pdf');
       assert.deepEqual(denied.requests, []);
       const file = page
         .getByRole('listitem')

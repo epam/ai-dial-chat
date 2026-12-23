@@ -32,15 +32,7 @@ import type {
   ConversationSourcesPanelStyles,
   QuotationSource,
 } from '@epam/ai-dial-source-panel';
-import {
-  memo,
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type FC,
-} from 'react';
+import { memo, useCallback, useMemo, useState, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   SOURCES_PANEL_DEFAULT_WIDTH,
@@ -65,10 +57,7 @@ import {
   useSourcesPanelMaxWidth,
   useSourcesPanelWidth,
 } from '../../hooks/sources-sidebar/useSourcesPanelWidth';
-import {
-  isRefusedAttachment,
-  resolveAllowedImageUrl,
-} from '../../utils/attachment-display-resolvers';
+import { resolveAllowedImageUrl } from '../../utils/attachment-display-resolvers';
 import { resolveSourcesPanelWidth } from '../../utils/canvas-width';
 import {
   isAttachmentDownloadable,
@@ -101,11 +90,6 @@ const ConversationSourcesPanelContainer: FC = () => {
   const { t } = useTranslation();
   const attachmentDisplayResolvers = useAttachmentDisplayResolvers();
   const { isImageAllowed } = useMarkdownImagePolicy();
-  /* Delayed handlers read the current policy, not the one they were created under. */
-  const isImageAllowedRef = useRef(isImageAllowed);
-  useLayoutEffect(() => {
-    isImageAllowedRef.current = isImageAllowed;
-  }, [isImageAllowed]);
   const { handleClose, isOpen } = useSourcesSidebar();
   const { messages } = useSourcesSidebarData();
   /*
@@ -148,17 +132,14 @@ const ConversationSourcesPanelContainer: FC = () => {
 
   const handleAttachmentClick = useCallback(
     (attachment: DisplayAttachment) => {
-      if (isRefusedAttachment(attachment, isImageAllowedRef.current)) return;
+      if (attachment.isPreviewBlocked) return;
 
       const shouldCommit = startCanvasRequest();
       void openAttachmentCanvas(attachment, undefined, shouldCommit).then(
         (opened) => {
           if (opened) {
             handleClose();
-          } else if (
-            shouldCommit() &&
-            !isRefusedAttachment(attachment, isImageAllowedRef.current)
-          ) {
+          } else if (shouldCommit()) {
             downloadAttachment(attachment);
           }
         },
@@ -202,7 +183,7 @@ const ConversationSourcesPanelContainer: FC = () => {
       );
       const isImage = resolvedContentType.startsWith('image/');
       const previewUrl = isImage
-        ? resolveAllowedImageUrl(url, isImageAllowedRef.current)
+        ? resolveAllowedImageUrl(url, isImageAllowed)
         : undefined;
       if (previewUrl === null) return;
       if (
@@ -265,15 +246,19 @@ const ConversationSourcesPanelContainer: FC = () => {
         return;
       }
       if (!shouldCommit()) return;
-      if (isImage && !resolveAllowedImageUrl(url, isImageAllowedRef.current))
-        return;
-      if (!isDialStoredFileId(url)) {
-        window.open(url, '_blank', 'noopener,noreferrer');
-      } else {
+      if (isDialStoredFileId(url)) {
         downloadAttachment(attachment);
+      } else if (!isImage) {
+        window.open(url, '_blank', 'noopener,noreferrer');
       }
     },
-    [openAttachmentCanvas, startCanvasRequest, downloadAttachment, handleClose],
+    [
+      openAttachmentCanvas,
+      startCanvasRequest,
+      downloadAttachment,
+      handleClose,
+      isImageAllowed,
+    ],
   );
 
   const downloadableAttachments = useMemo(
@@ -289,8 +274,6 @@ const ConversationSourcesPanelContainer: FC = () => {
   const handleDownloadAll = useCallback(() => {
     downloadableAttachments.forEach((attachment, index) => {
       setTimeout(() => {
-        /* Checked at execution time: an origin revoked mid-burst skips only its own items. */
-        if (isRefusedAttachment(attachment, isImageAllowedRef.current)) return;
         triggerAttachmentDownload(attachment, resolveAttachmentDownloadUrl);
       }, index * DOWNLOAD_ALL_STAGGER_MS);
     });

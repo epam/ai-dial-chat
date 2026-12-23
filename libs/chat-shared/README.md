@@ -1627,9 +1627,9 @@ const policy = useMemo<MarkdownImagePolicy>(
 </MarkdownImagePolicyProvider>;
 ```
 
-Attachment previews use the same decision. `classifyMarkdownImageUrl(url, isImageAllowed)` resolves a URL against the page and returns a `MarkdownImageUrlVerdict` (`Allowed`, `Blocked` or `Unfetchable`), so a host can check a final image URL with the policy it already mounted. `messageAttachmentToDisplayAttachment` accepts a `resolvePreviewUrl` that may return `null` to refuse an image: the result then carries `isPreviewBlocked: true` and no `previewUrl`, and consumers must not fall back to `url`, `referenceUrl` or `data`. Returning `undefined` keeps the legacy raw-URL fallback. Image references are also checked by passing the reference as the candidate `url`. This check can block an action without creating a thumbnail.
+Attachment previews use the same decision. `classifyMarkdownImageUrl(url, isImageAllowed)` resolves a URL against the page and returns a `MarkdownImageUrlVerdict` (`Allowed`, `Blocked` or `Unfetchable`), so a host can check a final image URL with the policy it already mounted. When a supplied `resolvePreviewUrl` returns `null`, `undefined` or an empty string, `messageAttachmentToDisplayAttachment` sets `isPreviewBlocked: true` and omits all source fields. The identifier stays stable for editing and deduplication. Only omitting the resolver entirely retains the raw image URL. A separate reference is a link and never supplies a thumbnail.
 
-For a file that cites another resource, `DisplayAttachment.contentType` describes the file and `referenceContentType` describes the resource at `referenceUrl`. The mapper takes the reference type from `reference_type` or the reference path extension. Only a reference without a file URL can inherit the attachment type. Hosts that recheck a queued action should check each URL with its own type.
+For a file that cites another resource, `DisplayAttachment.contentType` describes the primary file. For a reference-only item, the mapper uses the explicit reference MIME type, then the path extension, then the attachment MIME type.
 
 ## Utilities
 

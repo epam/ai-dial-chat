@@ -168,15 +168,20 @@ describe('ConversationMessageItem', () => {
       );
     });
 
-    it('rejects a stage reference with an inferred image type before browser fallback', () => {
+    it('opens an external image reference only on an explicit link click', () => {
       const open = vi.spyOn(window, 'open').mockReturnValue(null);
       try {
         renderWithStageAttachment({
           title: 'Chart',
           reference_url: 'https://external.example/chart%2EPNG?v=1',
         });
-        fireEvent.click(screen.getByRole('button', { name: 'Chart' }));
         expect(open).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'Chart' }));
+        expect(open).toHaveBeenCalledWith(
+          'https://external.example/chart%2EPNG?v=1',
+          '_blank',
+          'noopener,noreferrer',
+        );
         expect(mockOpenCanvas).not.toHaveBeenCalled();
       } finally {
         open.mockRestore();
@@ -232,6 +237,7 @@ describe('ConversationMessageItem', () => {
         reference_type: 'application/pdf',
       },
       { reference_url: 'https://article.example/story' },
+      { reference_url: 'https://example.com/fig.png' },
     ])(
       'opens and downloads a DIAL image with a separate source %o',
       (reference) => {

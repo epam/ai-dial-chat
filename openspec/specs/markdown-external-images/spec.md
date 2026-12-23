@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Render a markdown image only when the host policy allows its URL, so message content cannot trigger third-party requests — directly, or through a same-origin BFF route that forwards to a third party. Cross-origin images are allowed through a host-injected origin allowlist configured with `MARKDOWN_IMAGE_ALLOWED_ORIGINS`.
+Render a markdown image only when the host policy allows its URL, so message content cannot trigger third-party requests — directly, or through a same-origin BFF route that forwards to a third party. Cross-origin images are allowed through a host-injected origin allowlist configured with `CONTENT_IMAGE_ALLOWED_ORIGINS`.
 
 ## Requirements
 
@@ -155,21 +155,21 @@ consumers do not re-render when unrelated host state changes.
 
 ### Requirement: Client config exposes the image allowlist
 
-The public `GET /api/v1/client-config?appId=ai-dial-chat` operation SHALL retain its required app ID query, optional session, role evaluation and no request body. It SHALL return HTTP 200 with a `ClientConfigResponseDto` whose nested `ClientConfigDto` includes `markdownImageAllowedOrigins: string[]` mapped from `content.allowedImageOrigins` by `apps/chat-api/src/app-config/client-config.mapper.ts`. Unset or invalid lists SHALL resolve to `[]`. The UI-only list SHALL be absent. The app-specific name `contentImageAllowedOrigins` SHALL NOT appear as a second wire field. Missing, invalid or unserved app IDs return HTTP 400. Existing server errors keep their 5xx handling.
+The public `GET /api/v1/client-config?appId=ai-dial-chat` operation SHALL retain its required app ID query, optional session, role evaluation and no request body. It SHALL return HTTP 200 with a `ClientConfigResponseDto` whose nested `ClientConfigDto` includes `contentImageAllowedOrigins: string[]` mapped from `content.allowedImageOrigins` by `apps/chat-api/src/app-config/client-config.mapper.ts`. Unset or invalid lists SHALL resolve to `[]`. The UI-only list SHALL be absent. Missing, invalid or unserved app IDs return HTTP 400. Existing server errors keep their 5xx handling.
 
 In `apps/chat-api/src/app-config/dto/client-config-response.dto.ts` the existing property SHALL remain optional in Swagger with `@ApiPropertyOptional({ type: [String] })`. Refresh its description and regenerate `libs/chat-api-client` from Swagger without renaming the SDK field. Keep operationId `getClientConfig`, generated request `GetClientConfigRequest` and the normal `appConfigApi.getClientConfig` call through `apps/chat/src/server-api/app-config.api.ts`. Retain `private, no-store` and the existing per-context server cache. No new cache or roles.
 
 Example response fragment
 
 ```json
-{ "config": { "markdownImageAllowedOrigins": ["https://img.example.com", "https://*.cdn.example.com"] } }
+{ "config": { "contentImageAllowedOrigins": ["https://img.example.com", "https://*.cdn.example.com"] } }
 ```
 
 `AppConfigContext` in `apps/chat/src/context/AppConfigContext.tsx` SHALL map the v1 field to `config.contentImageAllowedOrigins`, defaulting to `[]` before the first successful load and on a missing or malformed field. A failed background refresh retains the last accepted config.
 
 #### Scenario: Configured origins reach the client
 - **WHEN** `CONTENT_IMAGE_ALLOWED_ORIGINS=https://img.example.com`
-- **THEN** `GET /api/v1/client-config?appId=ai-dial-chat` returns `config.markdownImageAllowedOrigins: ["https://img.example.com"]`
+- **THEN** `GET /api/v1/client-config?appId=ai-dial-chat` returns `config.contentImageAllowedOrigins: ["https://img.example.com"]`
 - **AND** the app context exposes the same list as `config.contentImageAllowedOrigins`
 
 #### Scenario: Config still loading
@@ -177,7 +177,7 @@ Example response fragment
 - **THEN** `useAppConfig().config.contentImageAllowedOrigins` is `[]` and external images are blocked
 
 #### Scenario: Absent or malformed v1 field
-- **WHEN** the frontend receives no `markdownImageAllowedOrigins` or a malformed origin list
+- **WHEN** the frontend receives no `contentImageAllowedOrigins` or a malformed origin list
 - **THEN** it uses an empty content list without crashing or falling back to a UI setting
 - **AND** a single invalid entry, including a non-string, a URL with a path or a bad port, invalidates the entire field before normalization
 
@@ -247,7 +247,7 @@ as `ALLOWED_CONNECT_ORIGINS`: a comma-separated list, entries trimmed, empty ent
 ignored, default empty, each entry an HTTP(S) origin (`scheme://host[:port]`) or a
 single leading-wildcard-label origin (`scheme://*.host[:port]`) matching
 `IFRAME_ORIGIN_PATTERN` from `apps/chat-api/src/config/env/env-patterns.ts`.
-Both image settings SHALL also require a browser-parseable origin after removing any wildcard label, including a valid port. Validate syntax before normalizing. Leave connection and iframe settings unchanged. An invalid entry SHALL fail startup validation naming the variable. The variable
+All image, connection and iframe settings SHALL require a browser-parseable origin after removing any wildcard label, including a valid port. Validate syntax before normalizing. An invalid entry SHALL fail startup validation naming the variable. The variable
 SHALL be added to the snapshot in
 `apps/chat-api/src/config/tests/environment-composition.spec.ts`.
 

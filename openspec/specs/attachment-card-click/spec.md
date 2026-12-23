@@ -115,7 +115,7 @@ The path segment SHALL be decoded with `decodeURIComponent` before being set as 
 
 The DIAL-file-id-to-URL step is host-owned — it encodes the application's own file-download endpoint — so it SHALL be injected as the `resolveDownloadUrl` parameter rather than imported by the hook. `apps/chat` passes `resolveAttachmentDownloadUrl`.
 
-If `isPreviewBlocked` is true, the callback SHALL stop before any resolution. Both `isDownloadableAttachment` and `downloadAttachment` SHALL return false without side effects.
+A refused image SHALL reach the callback without any source, so no download or reference resolution is possible. Both `isDownloadableAttachment` and `downloadAttachment` SHALL return false without side effects.
 
 For other attachments, `handleAttachmentClick` follows these rules
 
@@ -181,6 +181,6 @@ The returned callback SHALL be stable across re-renders (wrapped in `useCallback
 - **WHEN** `handleAttachmentClick` is called with an attachment whose `url` is `undefined` and `referenceUrl` is `'https://example.com/source'`
 - **THEN** `window.open` is called with the URL, `"_blank"`, and `"noopener,noreferrer"`, and the canvas is not opened
 
-#### Scenario: Explicit refusal wins over available data
-- **WHEN** a caller supplies a blocked attachment with a DIAL URL, inline data or a reference
+#### Scenario: Refused images have no source
+- **WHEN** the mapper rejects the primary image of a DTO that also contains inline data or a reference
 - **THEN** the hook and both download helpers produce no request, blob, navigation or Canvas action

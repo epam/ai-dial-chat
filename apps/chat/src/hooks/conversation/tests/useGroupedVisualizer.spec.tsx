@@ -81,7 +81,7 @@ describe('useGroupedVisualizer — image policy', () => {
   it('sends only permitted images and keeps refused ones as tiles, in order', () => {
     const ok = image('ok');
     const blocked = image('blocked', {
-      url: 'https://evil.example/b.png',
+      url: undefined,
       isPreviewBlocked: true,
     });
     const ok2 = image('ok2');

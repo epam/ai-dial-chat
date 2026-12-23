@@ -119,19 +119,15 @@ export const useMessageCitations = ({
   const { t } = useTranslation();
   const { openCanvas, isOpen: isCanvasOpen } = useAttachmentCanvas();
   const { isImageAllowed } = useMarkdownImagePolicy();
-  const isCitationBlocked = useCallback(
+  const isPreviewable = useCallback(
     (annotation: Annotation): boolean => {
-      const attachment = annotation.body?.source?.attachment;
+      const source = annotation.body?.source?.attachment;
       return (
-        attachment != null && isBlockedImageSource(attachment, isImageAllowed)
+        isCitationPreviewable(annotation) &&
+        (!source || !isBlockedImageSource(source, isImageAllowed))
       );
     },
     [isImageAllowed],
-  );
-  const isPreviewable = useCallback(
-    (annotation: Annotation): boolean =>
-      !isCitationBlocked(annotation) && isCitationPreviewable(annotation),
-    [isCitationBlocked],
   );
 
   const annotations = useAnnotations(msg, isStreaming);
@@ -165,7 +161,6 @@ export const useMessageCitations = ({
     : undefined;
   const handleCitationPreview = useCallback(
     (annotation: Annotation) => {
-      if (isCitationBlocked(annotation)) return;
       const source = annotation.body?.source?.attachment;
       if (!source) return;
       const contentType = resolveExternalSourceContentType(
@@ -204,18 +199,13 @@ export const useMessageCitations = ({
       openCanvas,
       handleAttachmentClick,
       isImageAllowed,
-      isCitationBlocked,
     ],
   );
-  const handleCitationOpenInBrowser = useCallback(
-    (annotation: Annotation) => {
-      if (isCitationBlocked(annotation)) return;
-      const attachment = annotation.body?.source?.attachment;
-      if (attachment)
-        openAnnotationAttachment(attachment, resolveAttachmentDownloadUrl);
-    },
-    [isCitationBlocked],
-  );
+  const handleCitationOpenInBrowser = useCallback((annotation: Annotation) => {
+    const attachment = annotation.body?.source?.attachment;
+    if (attachment)
+      openAnnotationAttachment(attachment, resolveAttachmentDownloadUrl);
+  }, []);
   const buildCitationLabels = useCallback(
     (group: AnnotationGroup) => {
       const markerLabels = buildCitationMarkerLabels(t, group);

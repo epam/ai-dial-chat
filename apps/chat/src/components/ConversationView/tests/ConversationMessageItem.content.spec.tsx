@@ -268,7 +268,7 @@ describe('ConversationMessageItem', () => {
       expect(mockOpenCanvas).not.toHaveBeenCalled();
     });
 
-    it('drops only the withdrawn image chip and keeps the independent article', () => {
+    it('keeps both reference links available without loading the external image', () => {
       const msg = {
         ...ASSISTANT_WITH_REFERENCE,
         custom_content: {
@@ -293,7 +293,8 @@ describe('ConversationMessageItem', () => {
         });
       expect(markers()).toHaveLength(2);
       rerender(view(false));
-      expect(markers()).toHaveLength(1);
+      expect(markers()).toHaveLength(2);
+      expect(screen.queryByRole('img', { name: 'Image' })).toBeNull();
     });
 
     it('renders a chip for the reference group', () => {

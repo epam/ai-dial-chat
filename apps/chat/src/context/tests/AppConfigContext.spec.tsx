@@ -194,7 +194,7 @@ describe('AppConfigContext', () => {
         overlayEnabled: true,
         overlayAllowedOrigins: ['https://partner.example.com'],
         allowedConnectOrigins: ['https://documents.example.com'],
-        markdownImageAllowedOrigins: ['https://img.example.com'],
+        contentImageAllowedOrigins: ['https://img.example.com'],
       },
       metadata: { resolvedAt: '2026-06-22T00:00:00.000Z', cacheTtlSeconds: 60 },
     } as unknown as ClientConfigResponseDto);
@@ -987,7 +987,7 @@ describe('AppConfigContext', () => {
         ...READY_RESPONSE,
         config: {
           ...(READY_RESPONSE as unknown as { config: object }).config,
-          markdownImageAllowedOrigins: origins,
+          contentImageAllowedOrigins: origins,
         },
       }) as unknown as ClientConfigResponseDto;
 
@@ -1000,7 +1000,7 @@ describe('AppConfigContext', () => {
       return view.result;
     };
 
-    it('maps the v1 markdownImageAllowedOrigins field', async () => {
+    it('maps the v1 contentImageAllowedOrigins field', async () => {
       const result = await loadWith([
         'https://img.example.com',
         'https://*.cdn.example.com:8443',
@@ -1010,9 +1010,6 @@ describe('AppConfigContext', () => {
         'https://img.example.com',
         'https://*.cdn.example.com:8443',
       ]);
-      expect('markdownImageAllowedOrigins' in result.current.config).toBe(
-        false,
-      );
     });
 
     it('is empty while the first load is pending and after it fails', async () => {
@@ -1845,7 +1842,7 @@ describe('AppConfigContext config mapping', () => {
         'overlayEnabled',
         'overlayAllowedOrigins',
         'allowedConnectOrigins',
-        'markdownImageAllowedOrigins',
+        'contentImageAllowedOrigins',
         'enabledUiFeatures',
         'announcementHtml',
         'announcementTitle',
@@ -1964,7 +1961,7 @@ describe('AppConfigContext config mapping', () => {
         overlayEnabled: true,
         overlayAllowedOrigins: ['https://a.example.com'],
         allowedConnectOrigins: ['https://b.example.com'],
-        markdownImageAllowedOrigins: ['https://images.example.com'],
+        contentImageAllowedOrigins: ['https://images.example.com'],
         enabledUiFeatures: [],
         announcementHtml: '',
         announcementTitle: 'Title',

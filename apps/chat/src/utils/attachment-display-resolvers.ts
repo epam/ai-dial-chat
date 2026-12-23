@@ -84,66 +84,22 @@ export const isCanvasImageUrlAllowed = (
   url.startsWith('data:image/') ||
   resolveAllowedImageUrl(url, isImageAllowed) != null;
 
-/**
- * Whether a source or citation points at an image the policy refuses. Checks
- * each candidate URL, so an alternate field cannot slip past; a non-image or
- * a missing URL is never blocked here.
- */
+/** Check the actual image candidate before previewing a citation or a saved frame. */
 export const isBlockedImageSource = (
-  candidate: {
-    type?: string;
-    url?: string;
-    reference_url?: string;
-    reference_type?: string;
-  },
+  { type, url }: { type?: string; url: string },
   isImageAllowed: MarkdownImagePolicy['isImageAllowed'],
 ): boolean =>
-  [
-    { url: candidate.url, type: candidate.type },
-    {
-      url: candidate.reference_url,
-      type:
-        candidate.reference_type ??
-        (candidate.url == null ? candidate.type : undefined),
-    },
-  ].some(
-    ({ url, type }) =>
-      url != null &&
-      resolveExternalSourceContentType(type ?? '', url).startsWith('image/') &&
-      resolveAllowedImageUrl(url, isImageAllowed) == null,
-  );
-
-/** Recheck a display attachment before a stage action or a delayed download. */
-export const isRefusedAttachment = (
-  attachment: DisplayAttachment,
-  isImageAllowed: MarkdownImagePolicy['isImageAllowed'],
-) =>
-  attachment.isPreviewBlocked === true ||
-  isBlockedImageSource(
-    {
-      type:
-        attachment.type === AttachmentType.Image
-          ? 'image/*'
-          : attachment.contentType,
-      url: attachment.url,
-      reference_url: attachment.referenceUrl,
-      reference_type: attachment.referenceContentType,
-    },
-    isImageAllowed,
-  );
+  resolveExternalSourceContentType(type ?? '', url).startsWith('image/') &&
+  resolveAllowedImageUrl(url, isImageAllowed) == null;
 
 /**
  * Absolute URL handed to a separate visualizer frame, or `undefined` to keep
- * the attachment out of the payload. A refused image never leaves the chat:
- * both the blocked marker and the final outgoing URL are checked, including an
- * image MIME type shown as a link.
+ * the attachment out of the payload. Check the final URL even for images shown as links.
  */
 export const resolveGroupedVisualizerUrl = (
   attachment: DisplayAttachment,
   isImageAllowed: MarkdownImagePolicy['isImageAllowed'],
 ): string | undefined => {
-  if (attachment.isPreviewBlocked === true) return undefined;
-
   const url = resolveAbsoluteDialUrl(attachment);
   if (url == null) return undefined;
 

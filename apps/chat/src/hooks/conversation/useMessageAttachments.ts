@@ -1,9 +1,6 @@
 import { useAttachmentAction } from '@epam/ai-dial-chat-hooks/attachments';
 import { attachmentDtosToDisplayAttachments } from '@epam/ai-dial-chat-hooks/file-manager';
-import {
-  type DisplayAttachment,
-  useMarkdownImagePolicy,
-} from '@epam/ai-dial-chat-shared';
+import { type DisplayAttachment } from '@epam/ai-dial-chat-shared';
 import {
   getReferenceAttachmentGroups,
   isReferenceOnlyAttachment,
@@ -15,7 +12,6 @@ import {
   AttachmentsI18nKeys,
   ButtonsI18nKeys,
 } from '../../constants/translation-keys';
-import { isBlockedImageSource } from '../../utils/attachment-display-resolvers';
 import { resolveAttachmentDownloadUrl } from '../../utils/dial-file';
 import { useAttachmentDisplayResolvers } from '../attachment/useAttachmentDisplayResolvers';
 
@@ -45,9 +41,7 @@ export const useMessageAttachments = ({
   });
   const handleIndexedAttachmentClick = useCallback(
     (attachment: DisplayAttachment) =>
-      attachment.isPreviewBlocked === true
-        ? undefined
-        : onAttachmentClickProp?.(attachment, index),
+      onAttachmentClickProp?.(attachment, index),
     [onAttachmentClickProp, index],
   );
   const handleAttachmentClick = onAttachmentClickProp
@@ -64,24 +58,14 @@ export const useMessageAttachments = ({
   const attachmentDownloadLabel = t(AttachmentsI18nKeys.Download);
   const handleDownloadAll = useCallback(
     (attachmentsToDownload: DisplayAttachment[]) => {
-      attachmentsToDownload
-        .filter((attachment) => attachment.isPreviewBlocked !== true)
-        .forEach(handleDownload);
+      attachmentsToDownload.forEach(handleDownload);
     },
     [handleDownload],
   );
 
-  const { isImageAllowed } = useMarkdownImagePolicy();
   const referenceGroups = useMemo(
-    () =>
-      getReferenceAttachmentGroups(
-        msg.custom_content?.attachments?.filter(
-          (dto) =>
-            isReferenceOnlyAttachment(dto) &&
-            !isBlockedImageSource(dto, isImageAllowed),
-        ),
-      ),
-    [msg.custom_content?.attachments, isImageAllowed],
+    () => getReferenceAttachmentGroups(msg.custom_content?.attachments),
+    [msg.custom_content?.attachments],
   );
   const allDisplayAttachments = useMemo(
     () =>

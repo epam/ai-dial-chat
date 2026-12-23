@@ -16,11 +16,8 @@ import {
   parseContentLocaleList,
 } from '../content-locales';
 import { CHAT_APP_ID, canonicalAppId } from './app-ids';
-import {
-  APP_ID_PATTERN,
-  IFRAME_ORIGIN_PATTERN,
-  ONBOARDING_HINT_TARGET_PATTERN,
-} from './env-patterns';
+import { APP_ID_PATTERN, ONBOARDING_HINT_TARGET_PATTERN } from './env-patterns';
+import { IsOriginList, parseOriginList } from './origin-list';
 
 /** The identifiers a deployment serves when `CLIENT_CONFIG_APP_IDS` is absent or blank. */
 export const DEFAULT_CLIENT_CONFIG_APP_IDS: readonly string[] = [CHAT_APP_ID];
@@ -216,18 +213,8 @@ export class ClientUiEnv {
   DEV_DIAL_LOOP_EDITOR_URL?: string;
 
   @IsOptional()
-  @Transform(({ value }) => {
-    if (value == null || value === '') return [];
-    return String(value)
-      .split(',')
-      .map((s: string) => s.trim())
-      .filter((s: string) => s.length > 0);
-  })
-  @Matches(IFRAME_ORIGIN_PATTERN, {
-    each: true,
-    message:
-      'Each allowed iframe origin must be an origin URL (scheme://host[:port], no path or query string) or a single leading-wildcard-label pattern (scheme://*.host[:port])',
-  })
+  @Transform(({ value }) => parseOriginList(value))
+  @IsOriginList()
   ALLOWED_IFRAME_ORIGINS?: string[] = [];
 
   @IsOptional()

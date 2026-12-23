@@ -137,7 +137,6 @@ export const useAttachmentCanvasResolvers = (): {
       ...baseResolvers,
       /* The final image URL is checked again here, so a stale or alternate field never reaches the canvas. */
       resolveImageContent: (attachment) => {
-        if (attachment.isPreviewBlocked === true) return null;
         const content = resolveImageCanvasContent(
           attachment,
           attachmentCanvasUrlResolvers,

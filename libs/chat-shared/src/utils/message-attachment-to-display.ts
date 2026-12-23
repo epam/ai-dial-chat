@@ -13,11 +13,9 @@ import { getAttachmentTypeFromMime, inferMimeTypeFromPath } from './mime-type';
  */
 export interface AttachmentDisplayResolvers {
   /**
-   * Resolves an image candidate. For image references the candidate URL is
-   * supplied as `url` solely to check refusal, never to create a thumbnail.
-   * Returns a string to use it, `null` to refuse the image (the mapper then sets
-   * `isPreviewBlocked` and offers no source, not even the raw `url`), or
-   * `undefined` for the legacy unresolved case, which falls back to `dto.url`.
+   * Resolves the primary image URL. A missing or empty result refuses the
+   * preview and removes all loadable fields from the display model. Only
+   * hosts that omit this callback use the original URL.
    */
   resolvePreviewUrl?(dto: MessageAttachment): string | null | undefined;
   /** Resolves the audio playback URL for an attachment that has a remote `url`. */
@@ -50,49 +48,32 @@ export const messageAttachmentToDisplayAttachment = (
   const isLink = dto.url && dto.reference_url && !dto.reference_type;
   const id = dto.url ?? dto.data ?? dto.title;
 
-  /* Only a reference without its own file can inherit the attachment MIME type. */
-  const referenceType =
-    dto.reference_type ??
-    (dto.reference_url
-      ? inferMimeTypeFromPath(dto.reference_url)
-      : undefined) ??
-    (dto.url == null ? dto.type : undefined);
   const contentType =
     dto.url == null && dto.reference_url != null
-      ? (referenceType ?? '')
+      ? (dto.reference_type ??
+        inferMimeTypeFromPath(dto.reference_url) ??
+        dto.type ??
+        '')
       : (dto.type ?? '');
+  const metadata = {
+    id,
+    name: dto.title,
+    contentType,
+    type: isLink ? AttachmentType.Link : type,
+    status: RequestStatus.Idle,
+  };
 
   let previewUrl: string | undefined;
-  let isPreviewBlocked = false;
   if (isImage) {
     if (dto.url) {
-      const resolved = resolvers.resolvePreviewUrl?.(dto);
-      if (resolved === null) {
-        isPreviewBlocked = true;
-      } else {
-        previewUrl = resolved ?? dto.url;
-      }
-    } else if (dto.data) {
+      const resolved = resolvers.resolvePreviewUrl
+        ? resolvers.resolvePreviewUrl(dto)
+        : dto.url;
+      if (!resolved) return { ...metadata, isPreviewBlocked: true };
+      previewUrl = resolved;
+    } else {
       previewUrl = getInlineDataUrl(dto.type, dto.data, 'image/');
     }
-  }
-
-  /*
-   * References can be dispatched by a stage or a link card even when the
-   * attachment itself has no thumbnail. Keep unrelated citation links intact.
-   */
-  if (
-    !isPreviewBlocked &&
-    dto.reference_url &&
-    getAttachmentTypeFromMime(referenceType) === AttachmentType.Image &&
-    resolvers.resolvePreviewUrl?.({
-      ...dto,
-      type: referenceType,
-      url: dto.reference_url,
-    }) === null
-  ) {
-    isPreviewBlocked = true;
-    previewUrl = undefined;
   }
 
   let playUrl: string | undefined;
@@ -105,18 +86,10 @@ export const messageAttachmentToDisplayAttachment = (
   }
 
   return {
-    id,
-    name: dto.title,
-    contentType,
-    type: isLink ? AttachmentType.Link : type,
-    status: RequestStatus.Idle,
+    ...metadata,
     ...(dto.url ? { url: dto.url } : {}),
     ...(dto.reference_url ? { referenceUrl: dto.reference_url } : {}),
-    ...(dto.reference_url && referenceType
-      ? { referenceContentType: referenceType }
-      : {}),
-    ...(isImage && previewUrl ? { previewUrl } : {}),
-    ...(isPreviewBlocked ? { isPreviewBlocked: true } : {}),
+    ...(previewUrl ? { previewUrl } : {}),
     ...(isAudio && playUrl ? { playUrl } : {}),
     ...(!isImage && !isAudio && dto.data ? { data: dto.data } : {}),
   };

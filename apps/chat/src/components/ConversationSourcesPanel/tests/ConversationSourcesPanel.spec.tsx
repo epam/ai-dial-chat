@@ -15,7 +15,7 @@ import {
   RequestStatus,
 } from '@epam/ai-dial-chat-shared';
 import type { QuotationSource } from '@epam/ai-dial-source-panel';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1286,79 +1286,61 @@ describe('ConversationSourcesPanelContainer — image policy', () => {
     });
   });
 
-  it('skips a revoked image in a pending bulk download and keeps the remaining file', async () => {
-    mockUploaded = [
-      makeAttachment('first.pdf', { url: 'files/b/first.pdf' }),
-      makeAttachment('image.png', {
-        url: 'files/b/image.png',
-        contentType: 'image/png',
-        type: AttachmentType.Link,
-      }),
-      makeAttachment('last.pdf', { url: 'files/b/last.pdf' }),
-    ];
-    const view = (allowed: boolean) => (
-      <MarkdownImagePolicyProvider policy={{ isImageAllowed: () => allowed }}>
-        <CanvasTestWrapper>
-          <ConversationSourcesPanelContainer />
-        </CanvasTestWrapper>
-      </MarkdownImagePolicyProvider>
-    );
-    const { rerender } = render(view(true));
-    await userEvent.click(screen.getByRole('button', { name: 'Download all' }));
-    rerender(view(false));
-    await waitFor(() =>
-      expect(mockDownloadAttachment).toHaveBeenCalledWith(mockUploaded[2]),
-    );
-    expect(
-      mockDownloadAttachment.mock.calls.map(([attachment]) => attachment.name),
-    ).toEqual(['first.pdf', 'last.pdf']);
-  });
-
-  it('keeps a DIAL image with an article source and skips a revoked image reference in a bulk download', async () => {
-    const mapped = (title: string, referenceType: string) =>
-      messageAttachmentToDisplayAttachment(
-        {
-          title,
-          type: 'image/png',
-          url: 'files/demo/' + title,
-          reference_type: referenceType,
-          reference_url: 'https://sources.example/item',
-        },
-        createAttachmentDisplayResolvers(() => true),
+  it.each([
+    ['files/b/chart.png', true],
+    ['https://cdn.example/chart.png', false],
+  ] as const)(
+    'only falls back to a DIAL download if the image preview cannot open for %s',
+    async (url, downloadable) => {
+      mockSources = [{ url, title: 'Chart', contentType: 'image/png' }];
+      renderWithPolicy(() => true);
+      await userEvent.click(screen.getByRole('button', { name: 'Chart' }));
+      expect(mockOpenAttachmentCanvas).toHaveBeenCalledOnce();
+      expect(mockHandleAttachmentClick).toHaveBeenCalledTimes(
+        downloadable ? 1 : 0,
       );
-    const article = mapped('chart.png', 'text/html');
-    const image = mapped('map.png', 'image/png');
-    const last = makeAttachment('last.pdf', { url: 'files/demo/last.pdf' });
-    mockUploaded = [article, image, last];
+      expect(window.open).not.toHaveBeenCalled();
+    },
+  );
+
+  it('opens and downloads the DIAL PDF but excludes a blocked image from bulk downloads', async () => {
+    const resolvers = createAttachmentDisplayResolvers(() => false);
+    const pdf = messageAttachmentToDisplayAttachment(
+      {
+        title: 'report.pdf',
+        type: 'application/pdf',
+        url: 'files/b/report.pdf',
+        reference_url: 'https://example.com/fig.png',
+      },
+      resolvers,
+    );
+    const blocked = messageAttachmentToDisplayAttachment(
+      {
+        title: 'blocked.png',
+        type: 'image/png',
+        url: 'https://example.com/blocked.png',
+        reference_url: 'files/b/other.png',
+        data: 'AAAA',
+      },
+      resolvers,
+    );
+    const last = makeAttachment('last.pdf', { url: 'files/b/last.pdf' });
+    mockUploaded = [pdf, blocked, last];
     mockOpenAttachmentCanvas.mockResolvedValue(true);
-    const view = (allowed: boolean) => (
-      <MarkdownImagePolicyProvider
-        policy={{
-          isImageAllowed: (_url, { isSameOrigin }) => isSameOrigin || allowed,
-        }}
-      >
-        <CanvasTestWrapper>
-          <ConversationSourcesPanelContainer />
-        </CanvasTestWrapper>
-      </MarkdownImagePolicyProvider>
-    );
-    const { rerender } = render(view(true));
-    /* Revoke before even the first queued download can run. */
-    fireEvent.click(screen.getByRole('button', { name: 'Download all' }));
-    rerender(view(false));
+    renderWithPolicy(() => false);
     await userEvent.click(
-      screen.getByRole('button', { name: 'Open chart.png' }),
+      screen.getByRole('button', { name: 'Open report.pdf' }),
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Open map.png' }));
-    expect(mockOpenAttachmentCanvas).toHaveBeenCalledOnce();
-    expect(mockOpenAttachmentCanvas.mock.calls[0][0]).toBe(article);
+    expect(mockOpenAttachmentCanvas.mock.calls[0][0]).toBe(pdf);
+    await userEvent.click(screen.getByRole('button', { name: 'Download all' }));
     await waitFor(() =>
       expect(mockDownloadAttachment).toHaveBeenCalledWith(last),
     );
     expect(mockDownloadAttachment.mock.calls.map(([item]) => item)).toEqual([
-      article,
+      pdf,
       last,
     ]);
+    expect(window.open).not.toHaveBeenCalled();
   });
 
   it('ignores a click on a blocked attachment and starts no canvas or download', async () => {
@@ -1366,7 +1348,6 @@ describe('ConversationSourcesPanelContainer — image policy', () => {
       makeAttachment('blocked.png', {
         type: AttachmentType.Image,
         contentType: 'image/png',
-        url: 'https://evil.example/blocked.png',
         isPreviewBlocked: true,
       }),
     ];

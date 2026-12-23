@@ -20,7 +20,7 @@ import {
   VisualizerConnectorRequests,
 } from '@epam/ai-dial-visualizer-connector';
 import { IconAlertTriangle } from '@tabler/icons-react';
-import { type FC, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type FC, useEffect, useRef, useState } from 'react';
 import type {
   GroupedVisualizerCanvasContent,
   VisualizerCanvasContent,
@@ -78,22 +78,16 @@ export const VisualizerCanvasRenderer: FC<VisualizerCanvasRendererProps> = ({
   /*
    * Read via a ref so a parent re-render that only recreates `mimeType`/
    * `layout`/`data` object identity does not tear down and remount the
-   * iframe. The host can replace a frame by changing its key.
+   * iframe — only a change to `url`/`visualizerName`/`requestTimeout` does.
    */
   const latestPayloadRef = useRef(content);
-  useLayoutEffect(() => {
-    latestPayloadRef.current = content;
-  }, [content]);
+  latestPayloadRef.current = content;
 
   /* Same reason: a new callback identity must not remount the iframe. */
   const onSendMessageRef = useRef(onSendMessage);
   onSendMessageRef.current = onSendMessage;
 
-  /*
-   * Invalidate the handshake during the same commit that removes the frame.
-   * A pending ready() must never send a withdrawn payload after unmount.
-   */
-  useLayoutEffect(() => {
+  useEffect(() => {
     const hostElement = hostRef.current;
     if (!hostElement) {
       return;

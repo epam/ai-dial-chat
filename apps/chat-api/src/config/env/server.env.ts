@@ -1,6 +1,5 @@
 import { Transform } from 'class-transformer';
 import {
-  Equals,
   IsBoolean,
   IsEnum,
   IsInt,
@@ -13,16 +12,8 @@ import {
   Min,
 } from 'class-validator';
 import { CspMode } from '../csp';
-import { API_PREFIX_PATTERN, IFRAME_ORIGIN_PATTERN } from './env-patterns';
-import { IsImageOriginList } from './image-origin.validator';
-
-const parseOriginList = (value: unknown): string[] => {
-  if (value == null || value === '') return [];
-  return String(value)
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter((origin) => origin.length > 0);
-};
+import { API_PREFIX_PATTERN } from './env-patterns';
+import { IsOriginList, parseOriginList } from './origin-list';
 
 export enum ApplicationLogLevel {
   Debug = 'debug',
@@ -51,23 +42,6 @@ export class ServerEnv {
   @IsBoolean()
   CSP_ALLOW_STYLE_ATTRIBUTES?: boolean = false;
 
-  /** @deprecated Validation only. No setting can restore the blanket HTTPS source. */
-  @IsOptional()
-  @Transform(({ obj, key }) => {
-    const raw = (obj as Record<string, unknown>)[key];
-    if (
-      raw === '' ||
-      (typeof raw === 'string' && raw.trim().toLowerCase() === 'false')
-    )
-      return false;
-    return raw;
-  })
-  @Equals(false, {
-    message:
-      'Remove CSP_IMG_SRC_ALLOW_HTTPS and list trusted image origins in CONTENT_IMAGE_ALLOWED_ORIGINS or UI_IMAGE_ALLOWED_ORIGINS.',
-  })
-  CSP_IMG_SRC_ALLOW_HTTPS?: boolean;
-
   @IsOptional()
   @IsUrl({
     require_tld: false,
@@ -81,18 +55,8 @@ export class ServerEnv {
   CSP_REPORT_URI?: string;
 
   @IsOptional()
-  @Transform(({ value }) => {
-    if (value == null || value === '') return [];
-    return String(value)
-      .split(',')
-      .map((origin) => origin.trim())
-      .filter((origin) => origin.length > 0);
-  })
-  @Matches(IFRAME_ORIGIN_PATTERN, {
-    each: true,
-    message:
-      'Each ALLOWED_CONNECT_ORIGINS entry must be an HTTP(S) origin (scheme://host[:port]) or a single leading-wildcard-label origin, without paths, queries, or fragments',
-  })
+  @Transform(({ value }) => parseOriginList(value))
+  @IsOriginList()
   ALLOWED_CONNECT_ORIGINS?: string[] = [];
 
   /*
@@ -102,7 +66,7 @@ export class ServerEnv {
    */
   @IsOptional()
   @Transform(({ value }) => parseOriginList(value))
-  @IsImageOriginList('CONTENT_IMAGE_ALLOWED_ORIGINS')
+  @IsOriginList()
   CONTENT_IMAGE_ALLOWED_ORIGINS?: string[] = [];
 
   /*
@@ -112,7 +76,7 @@ export class ServerEnv {
    */
   @IsOptional()
   @Transform(({ value }) => parseOriginList(value))
-  @IsImageOriginList('UI_IMAGE_ALLOWED_ORIGINS')
+  @IsOriginList()
   UI_IMAGE_ALLOWED_ORIGINS?: string[] = [];
 
   @IsOptional()

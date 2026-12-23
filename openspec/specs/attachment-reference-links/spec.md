@@ -90,7 +90,7 @@ These live beside the inline-citation grouping they reuse, and are host-agnostic
 ### Requirement: Reference-only attachments render as a citation-style chip row on the assistant message
 
 `apps/chat/src/components/ConversationView/ConversationMessageItem.tsx` SHALL, for assistant messages:
-- Compute `referenceGroups` with `getReferenceAttachmentGroups` on reference-only attachments after excluding image sources refused by the current policy. Recompute on changes to the attachments or policy. This processing lives in `apps/chat/src/hooks/conversation/useMessageAttachments.ts`.
+- Compute `referenceGroups` with `getReferenceAttachmentGroups` on reference-only attachments without treating link targets as image previews. This processing lives in `apps/chat/src/hooks/conversation/useMessageAttachments.ts`.
 - Exclude reference-only dtos (per `isReferenceOnlyAttachment`) from the array passed to `attachmentDtosToDisplayAttachments` before it reaches the `AttachmentTray`.
 - When `referenceGroups.length > 0`, render one `CitationDropdown` per group in a wrapping flex row, prepended to the existing `afterContent` slot (ahead of stage/error content), passing:
   - `group` — the `AnnotationGroup`.
@@ -120,8 +120,8 @@ These live beside the inline-citation grouping they reuse, and are host-agnostic
 
 #### Scenario: An image reference loses approval
 - **WHEN** a reference-only image loses permission while a separate article remains in the same message
-- **THEN** the chip for the refused image disappears and the article remains available
-- **AND** neither image preview nor browser fallback occurs for the refused image
+- **THEN** both chips remain available as explicit links
+- **AND** rendering the chip triggers no request to the image host
 
 ### Requirement: Reference-only PDF-page attachments open in the canvas at the referenced page
 

@@ -1379,7 +1379,7 @@ describe('resolveImageCanvasContent', () => {
     URL.createObjectURL = vi.fn().mockReturnValue('blob:mock-image-url');
   });
 
-  it('returns null for a blocked image even when url and previewUrl are present', () => {
+  it('returns null for a blocked image without sources', () => {
     expect(
       resolveImageCanvasContent(
         {
@@ -1388,8 +1388,6 @@ describe('resolveImageCanvasContent', () => {
           contentType: 'image/jpeg',
           type: AttachmentType.Image,
           status: RequestStatus.Idle,
-          url: 'files/bucket/path/photo.jpg',
-          previewUrl: 'https://evil.example/photo.jpg',
           isPreviewBlocked: true,
         } as DisplayAttachment,
         resolvers,

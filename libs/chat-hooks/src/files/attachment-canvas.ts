@@ -398,7 +398,6 @@ const resolveAttachmentBlobUrl = async (
   attachment: DisplayAttachment,
   resolvers: AttachmentCanvasUrlResolvers,
 ): Promise<string | ErrorCanvasContent | undefined> => {
-  if (attachment.isPreviewBlocked === true) return undefined;
   const file =
     'file' in attachment ? (attachment as Attachment).file : undefined;
   const isFileEmpty = file != null && file.size === 0;
@@ -491,9 +490,6 @@ export const resolveImageCanvasContent = (
   attachment: DisplayAttachment,
   resolvers: AttachmentCanvasUrlResolvers,
 ): ImageCanvasContent | null => {
-  /* An explicit host refusal is terminal: no DIAL, preview or inline fallback. */
-  if (attachment.isPreviewBlocked === true) return null;
-
   const file =
     'file' in attachment ? (attachment as Attachment).file : undefined;
   const isFileEmpty = file != null && file.size === 0;
