@@ -203,8 +203,10 @@ export const createHelmetOptions = (
       ],
       scriptSrcAttr: ["'none'"],
       workerSrc: ["'self'", 'blob:'],
-      /* `https:` admits absolute catalog and model icons and OIDC pictures;
-       * a deployment without them drops it (`CSP_IMG_SRC_ALLOW_HTTPS=false`). */
+      /*
+       * `https:` admits absolute catalog and model icons and OIDC pictures;
+       * a deployment without them drops it (`CSP_IMG_SRC_ALLOW_HTTPS=false`).
+       */
       imgSrc: [
         "'self'",
         'data:',
