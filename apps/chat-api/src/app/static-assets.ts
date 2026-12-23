@@ -54,6 +54,7 @@ interface FrontendMiddlewareOptions {
   allowedIframeOrigins?: string[];
   allowedConnectOrigins?: string[];
   allowedImageOrigins?: string[];
+  allowAnyHttpsImages?: boolean;
   secureTransport?: boolean;
   cspMode?: CspMode;
   allowStyleAttributes?: boolean;
@@ -102,6 +103,17 @@ const isWithinPath = (path: string, prefix: string): boolean => {
   }
 };
 
+/*
+ * A request for a file (the last path segment has an extension) that does not
+ * ask for HTML. A browser navigation always lists `text/html` in `Accept`, so
+ * client-side routes keep the SPA fallback; a crawler or scanner asking for
+ * `/robots.txt` or `/crossdomain.xml` with `Accept: *\/*` gets a 404 instead
+ * of the HTML page under a file name.
+ */
+const isNonHtmlFileRequest = (path: string, accept: string | undefined) =>
+  posix.extname(posix.basename(path)) !== '' &&
+  !/\btext\/html\b/i.test(accept ?? '');
+
 /** Caches only the immutable template. Nonces are generated when HTML is sent. */
 export const createFrontendMiddleware = async ({
   frontendRootPath = resolveFrontendRootPath(),
@@ -110,6 +122,7 @@ export const createFrontendMiddleware = async ({
   allowedIframeOrigins = [],
   allowedConnectOrigins = [],
   allowedImageOrigins = [],
+  allowAnyHttpsImages = true,
   secureTransport = true,
   cspMode = CspMode.Enforce,
   allowStyleAttributes = false,
@@ -123,7 +136,12 @@ export const createFrontendMiddleware = async ({
     const { contentSecurityPolicy } = createHelmetOptions(
       allowedIframeOrigins,
       secureTransport,
-      { ...options, allowedConnectOrigins, allowedImageOrigins },
+      {
+        ...options,
+        allowedConnectOrigins,
+        allowedImageOrigins,
+        allowAnyHttpsImages,
+      },
     );
     return helmet.contentSecurityPolicy(
       typeof contentSecurityPolicy === 'object' ? contentSecurityPolicy : {},
@@ -231,7 +249,10 @@ export const createFrontendMiddleware = async ({
       }),
     );
     staticRouter.get(SPA_RENDER_PATH, (req, res, next) => {
-      if (isWithinPath(req.path, '/assets')) {
+      if (
+        isWithinPath(req.path, '/assets') ||
+        isNonHtmlFileRequest(req.path, req.headers.accept)
+      ) {
         next();
       } else {
         serveHtml(req, res, next);
