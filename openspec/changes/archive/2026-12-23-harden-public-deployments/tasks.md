@@ -19,4 +19,4 @@
 
 - [x] 4.1 `apps/chat-api/README.md` (no-sign-in mode, CORS, CSP, static serving, env table) and `apps/chat-api/.env.template`.
 - [x] 4.2 `npm run validate:specs`, `npm run validate:docs`, chat-api tests, typecheck and lint.
-- [ ] 4.3 Browser check of a no-sign-in page with `CSP_IMG_SRC_ALLOW_HTTPS=false`, and a rescan of the deployed page after release.
+After release, outside this change: a browser check of a no-sign-in page with `CSP_IMG_SRC_ALLOW_HTTPS=false`, and a rescan of the deployed page.

@@ -2,7 +2,7 @@
 
 ### Requirement: Non-asset client-side routes still receive the SPA fallback
 
-Requests to paths outside `/api/**`, `/overlay-sandbox/**`, and `/assets/**` (or `/overlay-sandbox/assets/**`) that do not match a static file SHALL continue to receive HTTP 200 with the SPA `index.html`, preserving client-side routing, with one exception: a `GET` whose last path segment has a file extension and whose `Accept` header does not contain `text/html` SHALL receive HTTP 404 instead of `index.html`. A browser navigation always lists `text/html`, so it keeps the fallback even for a route that contains a dot.
+Requests to paths outside `/api/**`, `/overlay-sandbox/**`, and `/assets/**` (or `/overlay-sandbox/assets/**`) that do not match a static file SHALL continue to receive HTTP 200 with the SPA `index.html`, preserving client-side routing, with one exception: a `GET` whose last path segment has a file extension and whose `Accept` header does not contain `text/html` SHALL receive HTTP 404 instead of `index.html`.
 
 #### Scenario: Unknown client-side route still serves index.html
 
