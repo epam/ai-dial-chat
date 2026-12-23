@@ -1,5 +1,5 @@
 import type { Cache } from 'cache-manager';
-import { vi } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import type { DeploymentsService } from '../../deployments/deployments.service';
 import { DeploymentsDetailsService } from '../../deployments/details/deployments-details.service';
 import type { DialClientService } from '../../dial/dial-client.service';
@@ -28,34 +28,34 @@ export const DEPENDENT_RESOURCE_BODY = 'Failed to access application resource';
 export const makeDeps = () => {
   const dialClient = {
     client: {
-      getApplications: vi.fn(),
-      getUserBucket: vi
-        .fn()
-        .mockResolvedValue(okResponse({ bucket: 'test-bucket' })),
-      saveCustomApplication: vi.fn(),
-      getCustomApplication: vi.fn(),
-      deleteCustomApplication: vi.fn(),
-      getApplicationMetadata: vi.fn(),
-      moveResource: vi.fn(),
-      copyResource: vi.fn(),
+      getApplications: vi.fn() as Mock,
+      getUserBucket: (vi.fn() as Mock).mockResolvedValue(
+        okResponse({ bucket: 'test-bucket' }),
+      ),
+      saveCustomApplication: vi.fn() as Mock,
+      getCustomApplication: vi.fn() as Mock,
+      deleteCustomApplication: vi.fn() as Mock,
+      getApplicationMetadata: vi.fn() as Mock,
+      moveResource: vi.fn() as Mock,
+      copyResource: vi.fn() as Mock,
     },
     baseUrl: 'http://dial-core',
     dialApiVersion: '2024-10-21',
   } as unknown as DialClientService;
 
   const cacheManager = {
-    get: vi.fn().mockResolvedValue(undefined),
-    set: vi.fn().mockResolvedValue(undefined),
-    del: vi.fn().mockResolvedValue(undefined),
+    get: (vi.fn() as Mock).mockResolvedValue(undefined),
+    set: (vi.fn() as Mock).mockResolvedValue(undefined),
+    del: (vi.fn() as Mock).mockResolvedValue(undefined),
   };
 
   const deploymentsService = {
-    invalidateListCache: vi.fn().mockResolvedValue(undefined),
-    listDeployments: vi.fn().mockResolvedValue({ deployments: [] }),
+    invalidateListCache: (vi.fn() as Mock).mockResolvedValue(undefined),
+    listDeployments: (vi.fn() as Mock).mockResolvedValue({ deployments: [] }),
   } as unknown as DeploymentsService;
 
   const deploymentsDetailsService = {
-    invalidateDetailsCache: vi.fn().mockResolvedValue(undefined),
+    invalidateDetailsCache: (vi.fn() as Mock).mockResolvedValue(undefined),
   } as unknown as DeploymentsDetailsService;
 
   return {
@@ -67,7 +67,7 @@ export const makeDeps = () => {
 };
 
 export const makeToolsetsListing = () => ({
-  listToolsets: vi.fn().mockResolvedValue({ data: [] }),
+  listToolsets: (vi.fn() as Mock).mockResolvedValue({ data: [] }),
 });
 
 export const makeIdentity = (
@@ -148,10 +148,10 @@ export const makeIntegrationDeps = () => {
   };
 
   const sdkClient = {
-    getApplication: vi.fn(),
-    getCustomApplication: vi.fn(),
-    saveCustomApplication: vi.fn(),
-    getUserBucket: vi.fn(),
+    getApplication: vi.fn() as Mock,
+    getCustomApplication: vi.fn() as Mock,
+    saveCustomApplication: vi.fn() as Mock,
+    getUserBucket: vi.fn() as Mock,
   };
   const dialClient = {
     client: sdkClient,
@@ -160,13 +160,13 @@ export const makeIntegrationDeps = () => {
   } as unknown as DialClientService;
 
   const deploymentsService = {
-    invalidateListCache: vi.fn().mockResolvedValue(undefined),
+    invalidateListCache: (vi.fn() as Mock).mockResolvedValue(undefined),
   } as unknown as DeploymentsService;
 
   const deploymentsDetailsService = new DeploymentsDetailsService(
     dialClient,
     cacheManager as never,
-    { get: vi.fn() } as never,
+    { get: vi.fn() as Mock } as never,
   );
   const { service: applicationsService, resources } = createApplicationsService(
     dialClient,
