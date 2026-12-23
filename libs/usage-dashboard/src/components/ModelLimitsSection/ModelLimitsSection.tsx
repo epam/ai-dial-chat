@@ -49,8 +49,10 @@ const DEFAULT_COL_DEF: ModelLimitsColDef = {
 };
 const GRID_OPTIONS: GridProps<ModelLimitRow>['additionalGridOptions'] = {
   domLayout: 'autoHeight',
-  /* Five columns: keeping all of them in the DOM keeps the reading order
-     complete when a narrow screen scrolls some of them out of view. */
+  /*
+   * Five columns: keeping all of them in the DOM keeps the reading order
+   * complete when a narrow screen scrolls some of them out of view.
+   */
   suppressColumnVirtualisation: true,
   headerHeight: HEADER_HEIGHT,
   rowHeight: ROW_HEIGHT,

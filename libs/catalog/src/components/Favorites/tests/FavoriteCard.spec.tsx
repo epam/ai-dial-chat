@@ -29,8 +29,10 @@ describe('FavoriteCard — selected state', () => {
     const card = screen.getByLabelText('Claude');
     expect(card.className).toContain('border-transparent');
     expect(card.className).not.toContain('selectedCard');
-    /* Checkmark icon is aria-hidden with no accessible role, so no semantic query can find it.
-       Scope to direct children — the star button's icon is aria-hidden too. */
+    /*
+     * Checkmark icon is aria-hidden with no accessible role, so no semantic query can find it.
+     * Scope to direct children — the star button's icon is aria-hidden too.
+     */
     // eslint-disable-next-line testing-library/no-node-access
     expect(card.querySelector(':scope > svg[aria-hidden]')).toBeNull();
   });
@@ -94,8 +96,10 @@ describe('FavoriteCard — name and version', () => {
     const name = screen.getByText('Anthropic Claude 3.5 Sonnet');
     expect(name.textContent).not.toContain('V2');
 
-    /* The version and star share the meta row below the name. DOM traversal
-       is the only way to assert which row each sits on. */
+    /*
+     * The version and star share the meta row below the name. DOM traversal
+     * is the only way to assert which row each sits on.
+     */
     // eslint-disable-next-line testing-library/no-node-access
     const metaRow = screen.getByText('V2').parentElement as HTMLElement;
     expect(

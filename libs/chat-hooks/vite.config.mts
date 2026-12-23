@@ -46,8 +46,10 @@ export default defineConfig(({ command }) => ({
       entryRoot: 'src',
       tsconfigPath: path.join(import.meta.dirname, 'tsconfig.lib.json'),
       insertTypesEntry: true,
-      /* resolve.alias points these packages at sibling sources for the JS
-       * build only; published declarations must keep the package names. */
+      /*
+       * resolve.alias points these packages at sibling sources for the JS
+       * build only; published declarations must keep the package names.
+       */
       aliasesExclude: [
         '@epam/ai-dial-attachment-canvas',
         '@epam/ai-dial-mcp-apps',

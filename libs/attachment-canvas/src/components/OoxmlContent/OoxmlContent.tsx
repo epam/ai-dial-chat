@@ -312,10 +312,12 @@ export const OoxmlContent: FC<OoxmlContentProps> = ({
   const { highlights, selectedHighlightId } = content;
   const hasHighlights = highlights != null && highlights.length > 0;
   const surfaceRef = useRef<OoxmlHighlightSurface>(undefined);
-  /* Read by `recompute` so a new `highlights` array (a fresh reference on every
+  /*
+   * Read by `recompute` so a new `highlights` array (a fresh reference on every
    * citation click, per `annotationToOoxmlCanvasContent`) re-measures rectangles
    * against the still-open surface below, instead of the main effect reloading
-   * the whole document because `highlights` sits in that effect's deps. */
+   * the whole document because `highlights` sits in that effect's deps.
+   */
   const highlightsRef = useRef(highlights);
   highlightsRef.current = highlights;
   const scheduleRecomputeRef = useRef<() => void>(undefined);
@@ -336,8 +338,10 @@ export const OoxmlContent: FC<OoxmlContentProps> = ({
     setRects([]);
     setHasNavigated(false);
 
-    /* A wheel-zoom or drag-scroll burst fires many invalidations per frame; all
-     * of them collapse into one recompute. */
+    /*
+     * A wheel-zoom or drag-scroll burst fires many invalidations per frame; all
+     * of them collapse into one recompute.
+     */
     const scheduleRecompute = (): void => {
       if (disposed || pendingFrame != null) return;
       pendingFrame = requestAnimationFrame(() => {
@@ -355,8 +359,10 @@ export const OoxmlContent: FC<OoxmlContentProps> = ({
         const next = await highlightSurface.measure(currentHighlights);
         if (!disposed) setRects(next);
       } catch {
-        /* A location that cannot be resolved is not a render failure: the
-         * document opens fine, it simply carries no highlight. */
+        /*
+         * A location that cannot be resolved is not a render failure: the
+         * document opens fine, it simply carries no highlight.
+         */
         if (!disposed) setRects([]);
       }
     };
@@ -461,8 +467,10 @@ export const OoxmlContent: FC<OoxmlContentProps> = ({
       }
     };
 
-    /* Scroll events do not bubble, but they do reach a capturing listener on an
-     * ancestor, which avoids reaching into the viewer for its private host. */
+    /*
+     * Scroll events do not bubble, but they do reach a capturing listener on an
+     * ancestor, which avoids reaching into the viewer for its private host.
+     */
     container.addEventListener('scroll', scheduleRecompute, true);
     scheduleRecomputeRef.current = scheduleRecompute;
     void loadDocument();
@@ -473,8 +481,10 @@ export const OoxmlContent: FC<OoxmlContentProps> = ({
       if (pendingFrame != null) cancelAnimationFrame(pendingFrame);
       scheduleRecomputeRef.current = undefined;
       resizeObserver?.disconnect();
-      /* Order matters: a viewer built by `fromDocument`/`fromPresentation`
-       * leaves its borrowed engine alive, so the engine is released after it. */
+      /*
+       * Order matters: a viewer built by `fromDocument`/`fromPresentation`
+       * leaves its borrowed engine alive, so the engine is released after it.
+       */
       surface?.viewer.destroy();
       surface?.engine?.destroy();
       surfaceRef.current = undefined;
@@ -483,9 +493,11 @@ export const OoxmlContent: FC<OoxmlContentProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reloads for a new document only; highlights are read through `highlightsRef`
   }, [content.format, content.url, hasHighlights]);
 
-  /* Re-measures rectangles against the already-open surface whenever the
+  /*
+   * Re-measures rectangles against the already-open surface whenever the
    * caller passes a new `highlights` array for the same document, instead of
-   * the effect above reloading the whole viewer — see the `highlightsRef` note. */
+   * the effect above reloading the whole viewer — see the `highlightsRef` note.
+   */
   useEffect(() => {
     scheduleRecomputeRef.current?.();
   }, [highlights]);
@@ -502,9 +514,11 @@ export const OoxmlContent: FC<OoxmlContentProps> = ({
    * the user can scroll, zoom, and resize freely without being pulled back.
    */
   useEffect(() => {
-    /* Reset per selection so a second (or later) citation is announced too,
+    /*
+     * Reset per selection so a second (or later) citation is announced too,
      * instead of the live region staying silent because the first citation
-     * already flipped this flag once. */
+     * already flipped this flag once.
+     */
     setHasNavigated(false);
 
     const highlightSurface = surfaceRef.current;
@@ -522,12 +536,16 @@ export const OoxmlContent: FC<OoxmlContentProps> = ({
       try {
         outcome = await highlightSurface.navigate(location);
       } catch {
-        /* Navigation is best-effort; a failure leaves the document where it
-         * is rather than reporting an error the file did not cause. */
+        /*
+         * Navigation is best-effort; a failure leaves the document where it
+         * is rather than reporting an error the file did not cause.
+         */
         return;
       }
-      /* A superseded or unresolved outcome announces nothing — only a
-       * completed navigation for the still-current selection does. */
+      /*
+       * A superseded or unresolved outcome announces nothing — only a
+       * completed navigation for the still-current selection does.
+       */
       if (disposed || outcome !== OoxmlNavigationOutcome.Navigated) return;
       setHasNavigated(true);
     };

@@ -1,5 +1,7 @@
-/* The catalog renders the publish flow, so its documented stylesheet includes
- * the CSS Modules of its publish-panel dependency. */
+/*
+ * The catalog renders the publish flow, so its documented stylesheet includes
+ * the CSS Modules of its publish-panel dependency.
+ */
 import '@epam/ai-dial-publish-panel/styles.css';
 
 /*

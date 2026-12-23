@@ -141,8 +141,10 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
           setSelectedThemeId(resolveStoredSelection(data));
           setOsScheme(getOsPreferredTheme());
           setConfig(data);
-          /* The cache records how this catalog resolves every theme, so the
-             next load's first paint matches what this load paints. */
+          /*
+           * The cache records how this catalog resolves every theme, so the
+           * next load's first paint matches what this load paints.
+           */
           cacheThemePreload(data);
         } catch (err) {
           console.error('Failed to fetch theme configuration:', err);

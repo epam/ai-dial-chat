@@ -317,8 +317,10 @@ export class ConversationCompletionsResponder {
       req.user as SessionUser,
       req.authSource,
     );
-    /* A non-background generation running here is stopped from the registry alone, as
-       before; any other Stop must consult the stored message. */
+    /*
+     * A non-background generation running here is stopped from the registry alone, as
+     * before; any other Stop must consult the stored message.
+     */
     if (
       !this.generationService.hasLocalForegroundGeneration(
         ownerKey,
@@ -343,8 +345,10 @@ export class ConversationCompletionsResponder {
         return;
       }
       if (backgroundStop === BackgroundStopResult.Handled) {
-        /* When this instance also runs the relay, end it now: Core cancel is not
-           always honoured, and the stopping tab must not keep receiving tokens. */
+        /*
+         * When this instance also runs the relay, end it now: Core cancel is not
+         * always honoured, and the stopping tab must not keep receiving tokens.
+         */
         this.generationService.abort(ownerKey, path, dto.generationId);
         setResponseStatus(res, 204);
         endResponse(res);
@@ -415,12 +419,16 @@ export class ConversationCompletionsResponder {
     const sink = createSseSink(res);
     if (sink.isDestroyed || sink.isEnded) return;
 
-    /* A non-background generation running here is replayed from the registry alone,
-       as before; any other attach must consult the stored message. */
+    /*
+     * A non-background generation running here is replayed from the registry alone,
+     * as before; any other attach must consult the stored message.
+     */
     if (!this.generationService.hasLocalForegroundGeneration(ownerKey, path)) {
       const backgroundAbort = new AbortController();
-      /* The client can leave during lookup, before either stream owns the
-         close listener. Only the replay belongs to this subscriber. */
+      /*
+       * The client can leave during lookup, before either stream owns the
+       * close listener. Only the replay belongs to this subscriber.
+       */
       const unsubscribe = sink.onClose(() => backgroundAbort.abort());
       let backgroundPlan: BackgroundAttachPlan | null;
       try {

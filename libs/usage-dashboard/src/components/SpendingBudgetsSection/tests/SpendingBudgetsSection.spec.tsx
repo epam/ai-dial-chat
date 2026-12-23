@@ -31,8 +31,10 @@ vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => {
   return { ...actual, Skeleton: vi.fn(actual.Skeleton) };
 });
 
-/* Whether `from` or an ancestor carries `className`; the reveal class sits on
-   a wrapper that has no role of its own. */
+/*
+ * Whether `from` or an ancestor carries `className`; the reveal class sits on
+ * a wrapper that has no role of its own.
+ */
 const hasAncestorWithClass = (from: Element, className: string): boolean =>
   // eslint-disable-next-line testing-library/no-node-access -- see above
   from.closest(`[class*="${className}"]`) != null;
@@ -342,8 +344,10 @@ describe('SpendingBudgetsSection — loading skeleton', () => {
     expect(screen.queryByRole('heading')).toBeNull();
     expect(screen.queryByRole('note')).toBeNull();
     expect(screen.queryByRole('region')).toBeNull();
-    /* Mounted, so nothing moves down when the budgets arrive, but hidden
-       from sight and from assistive technology. */
+    /*
+     * Mounted, so nothing moves down when the budgets arrive, but hidden
+     * from sight and from assistive technology.
+     */
     for (const text of [
       'Budgets',
       'How budgets are charged',

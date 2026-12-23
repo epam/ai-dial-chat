@@ -55,8 +55,10 @@ export const ConversationListSection: FC<ConversationListSectionProps> = memo(
       [onFilterChange],
     );
 
-    /* Searching a collapsed list would filter rows nobody can see, so a search
-       that opens or has text brings the list back. */
+    /*
+     * Searching a collapsed list would filter rows nobody can see, so a search
+     * that opens or has text brings the list back.
+     */
     const handleSearchChange = useCallback((query: string) => {
       setSearchQuery(query);
       if (query !== '') setIsListExpanded(true);

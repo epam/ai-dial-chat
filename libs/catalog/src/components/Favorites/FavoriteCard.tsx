@@ -75,11 +75,13 @@ export const FavoriteCard: FC<FavoriteCardProps> = ({
 
   const handleClick = onClick && !isLeaving ? () => onClick(item) : undefined;
 
-  /* `CardShell` renders an `<article>`, which may not take `role="button"`
+  /*
+   * `CardShell` renders an `<article>`, which may not take `role="button"`
    * (axe `aria-allowed-role`), and the star inside would be nested in it
    * (`nested-interactive`). The pointer clicks the card itself; keyboard and
    * screen-reader users get the visually hidden native button below, whose
-   * click bubbles to the same handler. */
+   * click bubbles to the same handler.
+   */
   return (
     <CardShell
       data-card-id={item.id}

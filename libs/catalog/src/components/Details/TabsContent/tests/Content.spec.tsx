@@ -467,8 +467,10 @@ describe('ContentTab — file selector', () => {
       vi.advanceTimersByTime(SKELETON_DELAY_MS);
     });
 
-    /* Queried by its text rather than by the bare status role: the shimmer
-       adds a status region of its own, so the role alone is not unique here. */
+    /*
+     * Queried by its text rather than by the bare status role: the shimmer
+     * adds a status region of its own, so the role alone is not unique here.
+     */
     const status = screen.getByText('Loading file');
     expect(status.getAttribute('role')).toBe('status');
   });
@@ -697,8 +699,10 @@ describe('ContentTab — file preview', () => {
       <ContentTab content="Base" filePreview={preview} />,
     );
 
-    /* Syntax highlighting splits the code into per-token <span> elements, so
-     * only the container's combined text content can be matched. */
+    /*
+     * Syntax highlighting splits the code into per-token <span> elements, so
+     * only the container's combined text content can be matched.
+     */
 
     expect(container.textContent).toContain('def f():');
     expect(screen.queryByLabelText('Download code')).toBeNull();

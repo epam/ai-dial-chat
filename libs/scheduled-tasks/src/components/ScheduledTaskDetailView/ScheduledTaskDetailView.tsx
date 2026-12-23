@@ -230,8 +230,10 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
     setIsRevealFadeDone(true);
   };
   const startNowBusyReasonId = useId();
-  /* The "Starting…" label already explains the pending POST, so the busy
-   * reason applies only to an already-running task. */
+  /*
+   * The "Starting…" label already explains the pending POST, so the busy
+   * reason applies only to an already-running task.
+   */
   const startNowBusyReason =
     isStartNowBusy && !isStarting ? labels.startNowBusyLabel : undefined;
 
@@ -700,10 +702,12 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
                 maxWidth: '100%',
               }}
               className={mergeClasses(
-                /* min-w-0 lets the column shrink below its content's
+                /*
+                 * min-w-0 lets the column shrink below its content's
                  * min-content width, matching the Configuration column, so
                  * a long unbreakable field value wraps instead of pushing
-                 * the three-column row past the viewport. */
+                 * the three-column row past the viewport.
+                 */
                 'flex min-h-0 w-full min-w-0 flex-col gap-5 overflow-y-auto border-e px-8 py-6',
                 styles.detailsColumn,
               )}

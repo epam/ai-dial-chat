@@ -915,8 +915,10 @@ describe('PublishPanel — public class names', () => {
   it('stamps the panel body', () => {
     const { container } = renderPanel();
 
-    /* The body carries no role of its own; it is the rendered root, so the
-       container's first element child is the element under test. */
+    /*
+     * The body carries no role of its own; it is the rendered root, so the
+     * container's first element child is the element under test.
+     */
     // eslint-disable-next-line testing-library/no-node-access -- see above
     expect(container.firstElementChild!.classList).toContain(
       PUBLISH_PANEL_CLASS.panel,

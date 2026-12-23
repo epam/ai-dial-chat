@@ -42,8 +42,10 @@ const sceneResult = (env) => ({
   cycles: { complete: cycleMode(), cancel: cycleMode() },
 });
 
-/* Writes results.json under <cwd>/tmp/celebrations-baseline/<id>/ and runs the
-   summarizer from <cwd>, as it runs from the repository root. */
+/*
+ * Writes results.json under <cwd>/tmp/celebrations-baseline/<id>/ and runs the
+ * summarizer from <cwd>, as it runs from the repository root.
+ */
 const summarize = (results) => {
   const cwd = mkdtempSync(join(tmpdir(), 'summarize-baseline-'));
   const id = 'fixture';

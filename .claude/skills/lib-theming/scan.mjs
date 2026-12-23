@@ -20,8 +20,10 @@ const ROOT = process.cwd();
 const LIBS_DIR = join(ROOT, 'libs');
 const KIT_CSS = join(ROOT, 'node_modules/@epam/ai-dial-ui-kit/dist/index.css');
 
-/* `chat-api-client` renders nothing. `celebrations` is decorative scene
-   artwork whose colors are part of the drawing, not themable UI. */
+/*
+ * `chat-api-client` renders nothing. `celebrations` is decorative scene
+ * artwork whose colors are part of the drawing, not themable UI.
+ */
 const SKIPPED_LIBS = new Set(['chat-api-client', 'celebrations']);
 
 const args = process.argv.slice(2);
@@ -60,8 +62,10 @@ const loadKitColorClasses = () => {
   return classes;
 };
 
-/* The kit CSS only holds classes the kit itself uses; the workspace Tailwind
-   theme declares the full color set (`--background-color-error` → `bg-error`). */
+/*
+ * The kit CSS only holds classes the kit itself uses; the workspace Tailwind
+ * theme declares the full color set (`--background-color-error` → `bg-error`).
+ */
 const THEME_CSS = join(ROOT, 'tools/tailwind/theme.css');
 const THEME_NAMESPACES = {
   color: [
@@ -172,29 +176,37 @@ const stripComments = (text) =>
     (c, prefix = '') => prefix + c.slice(prefix.length).replace(/[^\n]/g, ' '),
   );
 
-/* Line by line rather than by string literal: an apostrophe in JSX text would
-   otherwise shift the quote pairing and misplace or hide hits. */
+/*
+ * Line by line rather than by string literal: an apostrophe in JSX text would
+ * otherwise shift the quote pairing and misplace or hide hits.
+ */
 const SCALE_CLASS_RE = /^dial-[a-z0-9-]+-text$/;
-/* A camelCase `*className` prop default (`titleClassName = '…'`, Prettier puts
-   spaces around a default's `=` but none in a JSX attribute), a `*ClassName:`
-   key in a styles object, or a `??`/`||` fallback after a prop is the allowed
-   place for a scale class: the host can replace it. A SCREAMING_CASE constant
-   or a JSX `className="…"` is not. */
+/*
+ * A camelCase `*className` prop default (`titleClassName = '…'`, Prettier puts
+ * spaces around a default's `=` but none in a JSX attribute), a `*ClassName:`
+ * key in a styles object, or a `??`/`||` fallback after a prop is the allowed
+ * place for a scale class: the host can replace it. A SCREAMING_CASE constant
+ * or a JSX `className="…"` is not.
+ */
 const DEFAULT_CONTEXT_RE =
   /\b(?:[a-z]\w*)?[cC]lassName\??\s+=\s|\b(?:[a-z]\w*)?[cC]lassName\??:\s|(\?\?|\|\|)\s*['"`]/;
 const DEFAULT_OPENER_RE =
   /(\b(?:[a-z]\w*)?[cC]lassName\??\s+=|\?\?|\|\||\b(?:[a-z]\w*)?[cC]lassName\??:)\s*(mergeClasses\()?\s*$/;
 
-/* A JSX `className="…dial-x-text…"` (no spaces around `=`) is hardcoded even
-   when a `?? '…'` fallback elsewhere on the line makes it look like a default. */
+/*
+ * A JSX `className="…dial-x-text…"` (no spaces around `=`) is hardcoded even
+ * when a `?? '…'` fallback elsewhere on the line makes it look like a default.
+ */
 const isInJsxClassAttribute = (lineText, className) =>
   new RegExp(
     `\\b(?:[a-z]\\w*)?[cC]lassName=(?:"[^"]*|\\{\\s*['"\`][^'"\`]*)\\b${className}\\b`,
   ).test(lineText);
 
-/* A constant typed as a `*ClassNames` map (`DEFAULT_MARKDOWN_CLASS_NAMES:
-   MarkdownRendererClassNames = {…}`) is the default or a preset of that map
-   prop, which the host replaces — so its body counts as a default. */
+/*
+ * A constant typed as a `*ClassNames` map (`DEFAULT_MARKDOWN_CLASS_NAMES:
+ * MarkdownRendererClassNames = {…}`) is the default or a preset of that map
+ * prop, which the host replaces — so its body counts as a default.
+ */
 const CLASS_NAMES_MAP_OPEN_RE =
   /\bconst\s+\w+\s*:\s*\w*ClassNames\b[^=]*=\s*\{/;
 

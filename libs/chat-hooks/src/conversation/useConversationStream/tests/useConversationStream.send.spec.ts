@@ -663,8 +663,10 @@ describe('useConversationStream', () => {
         'gen-1',
       );
     });
-    /* The stopped generation's own callbacks, captured before the re-submit
-     * replaces the harness's capturedOptions. */
+    /*
+     * The stopped generation's own callbacks, captured before the re-submit
+     * replaces the harness's capturedOptions.
+     */
     const stoppedOptions = capturedOptions;
 
     await act(async () => {

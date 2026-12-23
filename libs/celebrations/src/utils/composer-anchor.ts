@@ -50,9 +50,11 @@ type AnchorGeometry = Pick<
 const clampScale = (width: number, { scale, anchorRect }: AnchorGeometry) =>
   Math.min(scale.max, Math.max(scale.min, width / anchorRect.width));
 
-/* Viewport space the stage needs above a composer `height` px tall at scale
-   `s`: the stage top lies `y·s` above the aligned top edge, or `(y + h)·s`
-   above the aligned bottom edge. */
+/*
+ * Viewport space the stage needs above a composer `height` px tall at scale
+ * `s`: the stage top lies `y·s` above the aligned top edge, or `(y + h)·s`
+ * above the aligned bottom edge.
+ */
 const headroomAbove = (
   { anchorRect, edge }: AnchorGeometry,
   s: number,

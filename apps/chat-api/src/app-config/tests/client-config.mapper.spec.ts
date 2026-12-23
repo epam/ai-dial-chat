@@ -13,8 +13,10 @@ import {
 import { CONFIG_DEFINITIONS } from '../config-registry/config-registry.constants';
 import { ClientConfigDto } from '../dto/client-config-response.dto';
 
-/* `app.version` is resolved by AppConfigService ahead of the loop and is the
- * only client config key the table deliberately leaves out. */
+/*
+ * `app.version` is resolved by AppConfigService ahead of the loop and is the
+ * only client config key the table deliberately leaves out.
+ */
 const SPECIAL_CLIENT_KEYS = new Set(['app.version']);
 
 /* Response fields AppConfigService assembles itself rather than mapping. */
@@ -453,8 +455,10 @@ describe('CLIENT_CONFIG_MAPPINGS', () => {
       href: 'https://docs.example.com/',
     };
 
-    /* Applies the environment value first, then the two managed lists, in the
-     * order AppConfigService walks the registry. */
+    /*
+     * Applies the environment value first, then the two managed lists, in the
+     * order AppConfigService walks the registry.
+     */
     const build = (
       customVariables: unknown,
       lists: { applications?: unknown; resources?: unknown },

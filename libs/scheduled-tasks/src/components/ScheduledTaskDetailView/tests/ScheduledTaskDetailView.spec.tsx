@@ -45,8 +45,10 @@ vi.mock('@epam/ai-dial-chat-shared', async (importOriginal) => {
 });
 
 vi.mock('@epam/ai-dial-ui-kit', async () => ({
-  /* The real skeleton primitives and timing, so the bars, delay, minimum
-   * display time and shimmer status region are the kit's own. */
+  /*
+   * The real skeleton primitives and timing, so the bars, delay, minimum
+   * display time and shimmer status region are the kit's own.
+   */
   ...(await vi
     .importActual<typeof import('@epam/ai-dial-ui-kit')>('@epam/ai-dial-ui-kit')
     .then(
@@ -148,8 +150,10 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
   Spinner: ({ ariaLabel }: { ariaLabel?: string }) => (
     <div role="progressbar" aria-label={ariaLabel} />
   ),
-  /* Mirrors the surface the view exercises: the span that carries the title
-   * text, truncation, and the overflow tooltip in the real kit. */
+  /*
+   * Mirrors the surface the view exercises: the span that carries the title
+   * text, truncation, and the overflow tooltip in the real kit.
+   */
   EllipsisTooltip: ({
     text,
     className,
@@ -396,14 +400,16 @@ describe('ScheduledTaskDetailView', () => {
       />,
     );
 
-    /* Both title copies (desktop header, mobile/tablet row) wrap their text
+    /*
+     * Both title copies (desktop header, mobile/tablet row) wrap their text
      * in the kit's EllipsisTooltip — the same truncation + tooltip-on-clip
      * mechanism as the card title — and carry the same width contract:
      * min-w-0 to let the title shrink below its nowrap min-content width,
      * and the 600px cap so a long line never sprawls (the desktop header
      * copy keeps the action buttons in place, the tablet copy stops a
      * single line from running the full row width). The contract sits on
-     * the title slot that also holds the title's loading placeholder. */
+     * the title slot that also holds the title's loading placeholder.
+     */
     const titles = screen.getAllByRole('heading', { level: 1 });
     expect(titles).toHaveLength(2);
     for (const title of titles) {
@@ -427,9 +433,11 @@ describe('ScheduledTaskDetailView', () => {
       />,
     );
 
-    /* CSS custom property on the view root, which carries no accessible
+    /*
+     * CSS custom property on the view root, which carries no accessible
      * role of its own; the Details section's stylesheet reads it as the
-     * description ink (default #161b2d). */
+     * description ink (default #161b2d).
+     */
     // eslint-disable-next-line testing-library/no-node-access -- asserting a CSS custom property on the root element
     const root = container.firstElementChild as HTMLElement;
     expect(root.style.getPropertyValue('--stdv-description-text')).toBe(
@@ -1122,8 +1130,10 @@ describe('ScheduledTaskDetailView', () => {
       />,
     );
 
-    /* A long unbreakable field value must wrap inside the column, not push
-     * the three-column row past the viewport. */
+    /*
+     * A long unbreakable field value must wrap inside the column, not push
+     * the three-column row past the viewport.
+     */
     expect(screen.getByRole('group', { name: 'Details' }).className).toContain(
       'min-w-0',
     );

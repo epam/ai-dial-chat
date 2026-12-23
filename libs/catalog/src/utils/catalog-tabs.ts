@@ -61,8 +61,10 @@ export const scrollSelectedTabIntoView = (row: HTMLElement): void => {
     '[role="tab"][aria-selected="true"]',
   );
   if (tab == null) return;
-  /* Rect deltas rather than `scrollIntoView`, which would also scroll the
-     page vertically; deltas hold in RTL too, whatever sign `scrollLeft` has. */
+  /*
+   * Rect deltas rather than `scrollIntoView`, which would also scroll the
+   * page vertically; deltas hold in RTL too, whatever sign `scrollLeft` has.
+   */
   const rowRect = row.getBoundingClientRect();
   const tabRect = tab.getBoundingClientRect();
   const style = getComputedStyle(row);

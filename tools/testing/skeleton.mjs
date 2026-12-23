@@ -13,8 +13,10 @@
 import { act, renderHook, screen } from '@testing-library/react';
 import { expect, vi } from 'vitest';
 
-/* Read from the real kit, so a spec that mocks `@epam/ai-dial-ui-kit` without
-   these exports still gets the delays the component actually uses. */
+/*
+ * Read from the real kit, so a spec that mocks `@epam/ai-dial-ui-kit` without
+ * these exports still gets the delays the component actually uses.
+ */
 const {
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
@@ -90,8 +92,10 @@ export const expectDrawnSkeletonLifecycle = ({
   expect(querySettled()).toBeTruthy();
   expect(findAnnouncingRegion(loadingLabel)).toBeNull();
   if (crossfade) {
-    /* With `crossfade` the leaving skeleton stays over the settled state for
-       the reveal, still busy, and only then goes. */
+    /*
+     * With `crossfade` the leaving skeleton stays over the settled state for
+     * the reveal, still busy, and only then goes.
+     */
     expect(queryBusyRegion()).toBeTruthy();
     advanceSkeletonTime(SKELETON_REVEAL_DURATION_MS);
   }
@@ -121,9 +125,11 @@ export const expectFastLoadWithoutSkeleton = ({
       expect(regionsBefore).toContain(region);
     }
   };
-  /* Checked just past the moment a skeleton started at render would have been
-     drawn, and again once its minimum display time would have ended, so a
-     late flash from an uncancelled timer fails as well as a lasting one. */
+  /*
+   * Checked just past the moment a skeleton started at render would have been
+   * drawn, and again once its minimum display time would have ended, so a
+   * late flash from an uncancelled timer fails as well as a lasting one.
+   */
   advanceSkeletonTime(SKELETON_DELAY_MS - halfDelay + 1);
   expectSettledWithoutSkeleton();
   advanceSkeletonTime(SKELETON_MIN_DURATION_MS);

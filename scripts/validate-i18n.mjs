@@ -74,13 +74,17 @@ const LITERAL_ATTR_RE = new RegExp(
 );
 /* `{'Save'}` / `{"Save"}` as a JSX child. */
 const JSX_STRING_CHILD_RE = />\s*\{\s*(['"`])([^'"`]*[A-Za-z][^'"`]*)\1\s*\}/g;
-/* `>Save</`, `>Save {` or `} items <`. A `<` glued to a word (`Promise<T>`) is
-   a generic, not JSX, and `=>` is an arrow, not a tag end. */
+/*
+ * `>Save</`, `>Save {` or `} items <`. A `<` glued to a word (`Promise<T>`) is
+ * a generic, not JSX, and `=>` is an arrow, not a tag end.
+ */
 const JSX_INLINE_TEXT_RE =
   /(?:(?<!=)>|\})([^<>{}]*[A-Za-z][^<>{}]*?)(?=<\/|\s*\{|\s+<)/g;
 const RAW_KEY_RE = /\bt\(\s*['"`]/g;
-/* App only: `message: 'Name must not be blank.'` in an object (a label map,
-   an error, a notification). In a lib the same shape is an English default. */
+/*
+ * App only: `message: 'Name must not be blank.'` in an object (a label map,
+ * an error, a notification). In a lib the same shape is an English default.
+ */
 const LITERAL_TEXT_FIELD_RE = new RegExp(
   `(?:^|[\\s{,])(${TEXT_ATTRS.filter((a) => !a.includes('-')).join('|')}|text|errorMessage|[a-z]\\w*(?:Label|Title|Text|Message|Placeholder|Tooltip))\\s*:\\s*(['"\`])([A-Z][^'"\`]*\\s[^'"\`]*)\\2`,
   'g',
@@ -272,8 +276,10 @@ const flattenMessages = (obj, prefix = '', out = {}) => {
 /* i18next plural forms of one key (`x_one` / `x_other`) share text by design. */
 const pluralBase = (key) => key.replace(/_(zero|one|two|few|many|other)$/, '');
 
-/* The same English text under two keys of en.json. With --base, only groups
-   with a key the branch added — old duplicates do not block a review. */
+/*
+ * The same English text under two keys of en.json. With --base, only groups
+ * with a key the branch added — old duplicates do not block a review.
+ */
 const scanDuplicateMessages = (findings) => {
   const text = readFileSync(EN_JSON, 'utf8');
   const messages = flattenMessages(JSON.parse(text));
@@ -335,8 +341,10 @@ if (isAppInScope) {
 
 const ALLOWLIST = join(ROOT, 'scripts', 'i18n.allow.json');
 
-/* An entry names a finding without its line, which moves on every edit. A
-   duplicate's detail lists its keys, so a new key with the same text is new. */
+/*
+ * An entry names a finding without its line, which moves on every edit. A
+ * duplicate's detail lists its keys, so a new key with the same text is new.
+ */
 const findingId = ({ signal, file, detail }) => `${signal} ${file} ${detail}`;
 
 const HOW_TO_FIX = `

@@ -90,8 +90,10 @@ async function bootstrap() {
   const configService = app.get(ConfigService<EnvironmentVariables, true>);
 
   app.use(createRequestTimingMiddleware(runtimeEnvironment));
-  /* JSON API bodies only: SSE streams, proxied files and the frontend's
-     static assets pass through as they are (`response-compression.ts`). */
+  /*
+   * JSON API bodies only: SSE streams, proxied files and the frontend's
+   * static assets pass through as they are (`response-compression.ts`).
+   */
   app.use(createResponseCompressionMiddleware());
   app.use(cookieParser());
   app.use(createLegacyCookieMiddleware(configService));

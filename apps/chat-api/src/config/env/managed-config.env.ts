@@ -32,8 +32,10 @@ const parseCommaList = (value: unknown): string[] =>
     .map((entry) => entry.trim())
     .filter((entry) => entry.length > 0);
 
-/* Trims each side of every pair and replaces the legacy application
- * identifier, so the cross-variable checks see only canonical identifiers. */
+/*
+ * Trims each side of every pair and replaces the legacy application
+ * identifier, so the cross-variable checks see only canonical identifiers.
+ */
 const parsePairList = (value: unknown): string[] =>
   parseCommaList(value).map((pair) => {
     const [appId = '', ...rest] = pair.split('=').map((part) => part.trim());
@@ -53,9 +55,11 @@ export class ManagedConfigEnv {
   })
   MANAGED_CONFIG_MODE?: ManagedConfigMode = ManagedConfigMode.Off;
 
-  /* `appId=instanceId` pairs: which Config Studio instance each served
+  /*
+   * `appId=instanceId` pairs: which Config Studio instance each served
    * application identifier reads. Only this trusted mapping names an
-   * instance; no request input can. */
+   * instance; no request input can.
+   */
   @IsOptional()
   @Transform(({ value }) => (value == null ? [] : parsePairList(value)))
   @IsArray()
@@ -69,14 +73,18 @@ export class ManagedConfigEnv {
   })
   MANAGED_CONFIG_INSTANCES?: string[] = [];
 
-  /* Chat's own Core API key for the runtime read. Its Core roles must be in
-   * each instance's userRoles and readerRoles. Server-only; never logged. */
+  /*
+   * Chat's own Core API key for the runtime read. Its Core roles must be in
+   * each instance's userRoles and readerRoles. Server-only; never logged.
+   */
   @IsOptional()
   @IsString()
   MANAGED_CONFIG_API_KEY?: string;
 
-  /* How long a snapshot stays usable after its last successful
-   * verification. No default: the value is an operator decision. */
+  /*
+   * How long a snapshot stays usable after its last successful
+   * verification. No default: the value is an operator decision.
+   */
   @IsOptional()
   // Preserve fractional or malformed values so validation rejects them.
   @Transform(({ value }) => Number(value))
@@ -99,8 +107,10 @@ export class ManagedConfigEnv {
   })
   MANAGED_CONFIG_REFRESH_INTERVAL_SECONDS?: number = 60;
 
-  /* The interval browsers refresh client config at while a tab is visible,
-   * sent to them as `metadata.nextRefreshAt`. */
+  /*
+   * The interval browsers refresh client config at while a tab is visible,
+   * sent to them as `metadata.nextRefreshAt`.
+   */
   @IsOptional()
   @Transform(({ value }) => Number(value))
   @IsInt({
@@ -114,8 +124,10 @@ export class ManagedConfigEnv {
   })
   MANAGED_CONFIG_CLIENT_REFRESH_SECONDS?: number = 120;
 
-  /* Full registry keys whose managed value or policy applies in `active`
-   * mode. Every other key keeps its environment behavior. */
+  /*
+   * Full registry keys whose managed value or policy applies in `active`
+   * mode. Every other key keeps its environment behavior.
+   */
   @IsOptional()
   @Transform(({ value }) =>
     value == null ? [] : [...new Set(parseCommaList(value))],

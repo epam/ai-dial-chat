@@ -91,8 +91,10 @@ export const useProjectActions = (
           name: deleted.name,
         },
       );
-      /* The BFF already removed the pin; mirror it so a recreated project of
-       * the same name does not show as pinned. */
+      /*
+       * The BFF already removed the pin; mirror it so a recreated project of
+       * the same name does not show as pinned.
+       */
       replacePinnedProjectId(deleted.id, null);
       if (!leaveOnDelete) return;
       /* Replace the deleted project's entry, so Back does not reopen it. */

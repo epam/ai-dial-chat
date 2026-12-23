@@ -131,8 +131,10 @@ export const OnboardingAnchorMap: FC<OnboardingAnchorMapProps> = ({
               </h3>
               <ul
                 id={missingListId}
-                /* `hidden` keeps it out of the accessibility tree; the class
-                 * wins over `flex` for the eye. */
+                /*
+                 * `hidden` keeps it out of the accessibility tree; the class
+                 * wins over `flex` for the eye.
+                 */
                 hidden={!isMissingExpanded}
                 className={mergeClasses(
                   isMissingExpanded ? 'flex' : 'hidden',

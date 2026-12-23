@@ -18,8 +18,10 @@ const UsageLimitBanner: FC<Props> = ({
   deploymentId,
   isGenerationInProgress = false,
 }) => {
-  /* Widened to the plain key/params signature the hook's `t` takes,
-     matching `UsageLimitsControl`'s own cast. */
+  /*
+   * Widened to the plain key/params signature the hook's `t` takes,
+   * matching `UsageLimitsControl`'s own cast.
+   */
   const { t } = useTranslation() as {
     t: (key: string, params?: Record<string, unknown>) => string;
   };

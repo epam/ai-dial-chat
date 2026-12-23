@@ -48,8 +48,10 @@ export const useCatalogScrollToTop = ({
   }, [recompute]);
 
   useEffect(() => {
-    /* The hidden grid reports no scroll when shown again, so an offset kept
-       from before would surface the control with nothing scrolled. */
+    /*
+     * The hidden grid reports no scroll when shown again, so an offset kept
+     * from before would surface the control with nothing scrolled.
+     */
     if (!isListView) rowsTopRef.current = 0;
     isListViewRef.current = isListView;
     recompute();
@@ -82,8 +84,10 @@ export const useCatalogScrollToTop = ({
     if (isListViewRef.current) {
       listViewRef.current?.scrollToTop();
     }
-    /* Focus moves before the button unmounts, so keyboard focus never drops to
-       the page body; `preventScroll` keeps it from fighting the smooth scroll. */
+    /*
+     * Focus moves before the button unmounts, so keyboard focus never drops to
+     * the page body; `preventScroll` keeps it from fighting the smooth scroll.
+     */
     searchInputRef.current?.focus({ preventScroll: true });
   }, [scrollBody, listViewRef, searchInputRef]);
 

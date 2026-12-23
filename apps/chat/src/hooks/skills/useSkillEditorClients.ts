@@ -21,8 +21,10 @@ const skillEditorLoadClient: SkillEditorLoadClient = {
   listSkillFiles,
 };
 
-/* Used while creation is not allowed: the reusable submit workflow (its
- * retry included) then has no way to create, without knowing why. */
+/*
+ * Used while creation is not allowed: the reusable submit workflow (its
+ * retry included) then has no way to create, without knowing why.
+ */
 const blockedCreateSkill: SkillEditorSubmitClient['createSkill'] = () =>
   Promise.reject(new Error('Skill creation is not allowed'));
 

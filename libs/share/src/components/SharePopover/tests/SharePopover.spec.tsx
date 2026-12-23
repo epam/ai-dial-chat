@@ -190,8 +190,10 @@ describe('SharePopover', () => {
     await user.click(screen.getByRole('button', { name: 'Can view' }));
     const viewOption = screen.getByRole('menuitemradio', { name: 'Can view' });
     const editOption = screen.getByRole('menuitemradio', { name: 'Can edit' });
-    /* The menu places its initial focus a tick after opening; wait for it so
-       that deferred focus does not land after the first key press. */
+    /*
+     * The menu places its initial focus a tick after opening; wait for it so
+     * that deferred focus does not land after the first key press.
+     */
     await waitFor(() => expect(viewOption.matches(':focus')).toBe(true));
 
     await user.keyboard('{ArrowDown}');

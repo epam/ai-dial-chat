@@ -3,8 +3,10 @@ import type { CSSProperties, FC } from 'react';
 import type { BuilderFormBodyProps } from '../../models/builder-form-body-props';
 import styles from './BuilderFormBody.module.scss';
 
-/* Shared width of the start/end columns, so every builder form lines its side
- * columns up on the same grid. */
+/*
+ * Shared width of the start/end columns, so every builder form lines its side
+ * columns up on the same grid.
+ */
 const SIDE_COLUMN_CLASS_NAME = mergeClasses(
   'flex flex-col desktop:min-h-0 desktop:overflow-y-auto',
   styles.sideColumn,

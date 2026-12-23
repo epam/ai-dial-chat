@@ -96,14 +96,18 @@ export class AppConfigService {
   async getClientConfig(
     requestContext: AppConfigEvalContext,
   ): Promise<ClientConfigResponseDto> {
-    /* Before the cache lookup, so an unserved identifier never gets an entry.
+    /*
+     * Before the cache lookup, so an unserved identifier never gets an entry.
      * Outside managed `active` mode the response does not depend on which
-     * served identifier asked. */
+     * served identifier asked.
+     */
     if (!this.servedAppIds.has(requestContext.appId)) {
       throw new BadRequestException('Unknown appId');
     }
-    /* Captured once, before the cache lookup: the cache key and every key of
-     * the response depend on this one view. */
+    /*
+     * Captured once, before the cache lookup: the cache key and every key of
+     * the response depend on this one view.
+     */
     const context = this.withManagedView(requestContext);
     const delivered = this.deliveredManagedView(context);
     const cacheKey = this.getClientConfigCacheKey(context, delivered);
@@ -113,11 +117,13 @@ export class AppConfigService {
       return cached;
     }
 
-    /* `app.version` is resolved ahead of the loop instead of inside it: both the
+    /*
+     * `app.version` is resolved ahead of the loop instead of inside it: both the
      * `appVersion` response field and the `%%VERSION%%` token inside
      * `footer.html` read it, and relying on CONFIG_DEFINITIONS ordering to have
      * it ready would be brittle. It is filtered out below so it is still
-     * resolved exactly once per request. */
+     * resolved exactly once per request.
+     */
     const appVersion = await this.resolveConfiguredVersion(context);
 
     const clientDefinitions = CONFIG_DEFINITIONS.filter(
@@ -153,8 +159,10 @@ export class AppConfigService {
       context.roles,
     );
 
-    /* THEMES_CONFIG_URL is often an in-cluster address, so only the
-     * explicitly public URL reaches the client. */
+    /*
+     * THEMES_CONFIG_URL is often an in-cluster address, so only the
+     * explicitly public URL reaches the client.
+     */
     const themesBaseUrl =
       this.configService
         .get('THEMES_PUBLIC_URL', { infer: true })

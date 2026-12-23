@@ -357,10 +357,12 @@ const ENVIRONMENT_VARIABLE_NAMES: readonly string[] = [
   ),
 ];
 
-/* Schema 1.2.0 adds the welcome text, the File Manager tabs, the two usage
+/*
+ * Schema 1.2.0 adds the welcome text, the File Manager tabs, the two usage
  * values and features.usageLimitsControl, the only managed feature, to the
  * 1.1.0 announcements, celebrations and onboarding tour. Schema 1.4.0 adds the
- * two account menu lists. */
+ * two account menu lists.
+ */
 const MANAGED_1_4_0_KEYS = [
   'accountMenu.applications',
   'accountMenu.resources',
@@ -381,8 +383,10 @@ const MANAGED_1_4_0_KEYS = [
   'welcomeScreen.description',
 ];
 
-/* Every string either has an upper length bound or an enum, and every array
- * an upper item bound, at every nesting level. */
+/*
+ * Every string either has an upper length bound or an enum, and every array
+ * an upper item bound, at every nesting level.
+ */
 const collectUnboundedNodes = (
   schema: ManagedValueSchema,
   path: string,

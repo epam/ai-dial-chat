@@ -97,13 +97,17 @@ const ScheduledTaskEditPage: FC = () => {
   const [values, setValues] = useState<ScheduledTaskCreateFormValues | null>(
     null,
   );
-  /* Values the form was hydrated with; unsaved changes are measured against
-   * them, and none exist before the task has loaded. */
+  /*
+   * Values the form was hydrated with; unsaved changes are measured against
+   * them, and none exist before the task has loaded.
+   */
   const [initialValues, setInitialValues] =
     useState<ScheduledTaskCreateFormValues | null>(null);
-  /* Activity-window boundaries the form was hydrated with. The past-date rule
+  /*
+   * Activity-window boundaries the form was hydrated with. The past-date rule
    * exempts them, so an older task whose window already started stays editable
-   * while a boundary changed into the past is still rejected. */
+   * while a boundary changed into the past is still rejected.
+   */
   const [originalWindowDates, setOriginalWindowDates] = useState<{
     startDate?: string;
     endDate?: string;
@@ -145,8 +149,10 @@ const ScheduledTaskEditPage: FC = () => {
     selectedSkills.some((skill) => skill.isLoading);
   const hasUnavailableSelection =
     hasUnavailableSkills || modelPreview.isUnavailable;
-  /* A capability change invalidates a prior server rejection. Local validation
-   * below continues to block a selected skill until support is confirmed. */
+  /*
+   * A capability change invalidates a prior server rejection. Local validation
+   * below continues to block a selected skill until support is confirmed.
+   */
   useEffect(() => {
     setErrors((previous) =>
       previous.skillUrls ? { ...previous, skillUrls: undefined } : previous,
@@ -181,8 +187,10 @@ const ScheduledTaskEditPage: FC = () => {
   const hasBudgetField = budget != null;
   const labels = useScheduledTaskFormLabels('edit');
 
-  /* The page owns the unsaved-changes guard, so the form gets no
-   * `initialValues` and shows no dialog of its own. */
+  /*
+   * The page owns the unsaved-changes guard, so the form gets no
+   * `initialValues` and shows no dialog of its own.
+   */
   const { allowNextNavigation } = useBuilderLeaveGuard({
     isDirty:
       values != null &&

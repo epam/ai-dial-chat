@@ -62,7 +62,9 @@ export const normalizeEnabledUiFeatures = (
     return null;
   }
 
-  /* A deprecated alias can resolve onto a value the list already carries, so
-   * dedupe before the response goes out. */
+  /*
+   * A deprecated alias can resolve onto a value the list already carries, so
+   * dedupe before the response goes out.
+   */
   return [...new Set(filtered)];
 };

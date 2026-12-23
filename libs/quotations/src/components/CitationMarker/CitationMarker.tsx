@@ -61,8 +61,10 @@ export const CitationMarker: FC<CitationMarkerProps> = ({
       </span>
     }
     aria-label={labels.ariaLabel}
-    /* The popup state a wrapping `Dropdown` hands its trigger; without it the
-       button never reports whether the citation card is open. */
+    /*
+     * The popup state a wrapping `Dropdown` hands its trigger; without it the
+     * button never reports whether the citation card is open.
+     */
     {...popupAria}
     onClick={onOpen}
   />

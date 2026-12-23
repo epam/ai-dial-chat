@@ -220,8 +220,10 @@ describe('ui-kit-review scan-diff loading-state signals', () => {
   });
 });
 
-/* The `--pr` path: a diff between two revisions, read at the head while HEAD
-   lacks the file, still sees the unchanged lines around an added one. */
+/*
+ * The `--pr` path: a diff between two revisions, read at the head while HEAD
+ * lacks the file, still sees the unchanged lines around an added one.
+ */
 describe('ui-kit-review scan-diff --base with --head', () => {
   const PANEL = 'libs/demo/src/Panel.tsx';
   const BEFORE = `export const Panel = ({ isLoading }) => {

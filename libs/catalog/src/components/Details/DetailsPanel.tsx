@@ -413,8 +413,10 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
                   }
                   value={selectedUnpublishFolder ?? undefined}
                   onChange={setSelectedUnpublishFolder}
-                  /* Locked in flight so the choice cannot drift away from the
-                   * folder path the request already captured. */
+                  /*
+                   * Locked in flight so the choice cannot drift away from the
+                   * folder path the request already captured.
+                   */
                   disabled={isConfirming}
                   items={publishedFolders.map((folder) => ({
                     value: folder.key,

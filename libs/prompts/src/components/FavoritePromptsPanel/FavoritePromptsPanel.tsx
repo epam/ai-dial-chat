@@ -120,14 +120,14 @@ export const FavoritePromptsPanel: FC<FavoritePromptsPanelProps> = ({
   };
 
   const renderRow = (item: FavoritePromptItem) => {
+    /*
+     * The kit's own select-list row, so its rest, hover and focus states come
+     * from the design's list-item spec. The star goes through `rightControl`:
+     * it is a button, and a button nested inside the row's own button would be
+     * invalid markup, swallow the row's click, and land inside the row's
+     * accessible name.
+     */
     const row = (
-      /*
-        The kit's own select-list row, so its rest, hover and focus states come
-        from the design's list-item spec. The star goes through `rightControl`:
-        it is a button, and a button nested inside the row's own button would be
-        invalid markup, swallow the row's click, and land inside the row's
-        accessible name.
-      */
       <MenuItem
         /* The panel renders inside the Add menu's submenu, whose arrow-key navigation moves between `menuitem` rows. */
         role="menuitem"

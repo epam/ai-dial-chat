@@ -134,8 +134,10 @@ export const useOfflineCredentialsGate = ({
         if (controller.signal.aborted) return null;
         setStatus(OfflineCredentialsGateStatus.Error);
         setConnect(undefined);
-        /* A failed check asserts no connection state, so the consent resets
-         * rather than surfacing a stale limited-access value. */
+        /*
+         * A failed check asserts no connection state, so the consent resets
+         * rather than surfacing a stale limited-access value.
+         */
         setSchedulerServiceConsent(SchedulerServiceConsentStatus.Unknown);
         return null;
       }

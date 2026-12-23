@@ -621,15 +621,19 @@ describe('ScheduledTaskEditPage', () => {
     useAppConfigMock.mockReturnValue({ status: 'ready', config: {} });
     getApiErrorStatusMock.mockReturnValue(undefined);
     getApiErrorDetailsMock.mockResolvedValue({ traceId: undefined });
-    /* Matches the real check's non-throwing contract — it never resolves
-       undefined, so an unconfigured mock must not model that impossible
-       state (the handler dereferences the result unguarded). */
+    /*
+     * Matches the real check's non-throwing contract — it never resolves
+     * undefined, so an unconfigured mock must not model that impossible
+     * state (the handler dereferences the result unguarded).
+     */
     checkScheduledTaskAuthSessionErrorMock.mockResolvedValue({
       isAuthSessionError: false,
     });
   });
-  /* Always restores real timers, even when a fake-timer test times out
-   and skips its own cleanup. */
+  /*
+   * Always restores real timers, even when a fake-timer test times out
+   * and skips its own cleanup.
+   */
   afterEach(() => {
     vi.useRealTimers();
   });

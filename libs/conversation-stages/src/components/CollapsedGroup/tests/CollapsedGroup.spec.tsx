@@ -194,8 +194,10 @@ describe('CollapsedGroup — collapsed states', () => {
         isStreaming
       />,
     );
-    /* The same name also renders in the expanded StagesPanel row, so scope the
-       query to the summary line inside the toggle button. */
+    /*
+     * The same name also renders in the expanded StagesPanel row, so scope the
+     * query to the summary line inside the toggle button.
+     */
     const liveName = within(screen.getByRole('button')).getByText(longName);
     expect(liveName.className).toContain('truncate');
   });

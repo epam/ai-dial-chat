@@ -151,8 +151,10 @@ export const admitApplicationVisualizers = (
     return {};
   }
 
-  /* Prototype-less: an operator key of `__proto__` would otherwise mutate
-   * the accumulator's prototype instead of adding an entry. */
+  /*
+   * Prototype-less: an operator key of `__proto__` would otherwise mutate
+   * the accumulator's prototype instead of adding an entry.
+   */
   const entries: Record<string, ApplicationVisualizerDto> = Object.create(
     null,
   ) as Record<string, ApplicationVisualizerDto>;
@@ -177,9 +179,11 @@ export const admitApplicationVisualizers = (
         return;
       }
 
-      /* `contentType` is optional here, so the "no usable MIME" check only
+      /*
+       * `contentType` is optional here, so the "no usable MIME" check only
        * applies when the field is present — an absent one legitimately
-       * means "claim every attachment that carries a URL". */
+       * means "claim every attachment that carries a URL".
+       */
       if (
         dto.contentType != null &&
         dto.contentType

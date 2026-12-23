@@ -18,13 +18,17 @@ import {
 
 export const OVERLAY_SANDBOX_ROUTE = '/overlay-sandbox';
 const SPA_RENDER_PATH = '/{*frontendRoute}';
-/* Vite emits this same-origin PDF worker as an asset. The policy on the
- * worker script controls its execution; the policy on a PDF download does not. */
+/*
+ * Vite emits this same-origin PDF worker as an asset. The policy on the
+ * worker script controls its execution; the policy on a PDF download does not.
+ */
 const PDF_WORKER_PATH = /^\/assets\/pdf\.worker\.min-[\w-]+\.mjs$/;
 
-/* Vite names every file under `assets/` after a hash of its content, so a
+/*
+ * Vite names every file under `assets/` after a hash of its content, so a
  * changed file always gets a new URL and an existing one never changes. A warm
- * reload can then reuse them without revalidating each one. */
+ * reload can then reuse them without revalidating each one.
+ */
 export const HASHED_ASSET_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
 type PathExists = (path: string) => boolean;
@@ -154,9 +158,11 @@ export const createFrontendMiddleware = async ({
   ): Promise<Router> => {
     const staticRouter = Router();
     const indexPath = join(rootPath, 'index.html');
-    /* API-only development is supported without a frontend build. Legacy builds
+    /*
+     * API-only development is supported without a frontend build. Legacy builds
      * remain usable during report-only rollout, but cannot enable enforcement
-     * until their templates and runtime styles support the nonce. */
+     * until their templates and runtime styles support the nonce.
+     */
     const template = existsSync(indexPath)
       ? await readFile(indexPath, 'utf8')
       : null;
@@ -203,8 +209,10 @@ export const createFrontendMiddleware = async ({
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Content-Length', Buffer.byteLength(html));
-      /* res.send() can apply Express's ETag/conditional-GET handling. A nonce
-       * document must always deliver the full matching body and policy. */
+      /*
+       * res.send() can apply Express's ETag/conditional-GET handling. A nonce
+       * document must always deliver the full matching body and policy.
+       */
       res.end(req.method === 'HEAD' ? undefined : html);
     };
 

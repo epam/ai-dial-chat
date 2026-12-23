@@ -280,10 +280,12 @@ describe('ConversationRoute — route-driven skill selection (issue #9109)', () 
   it('consumes the routed skillId once and renders without a render-depth error', async () => {
     renderHarness('skills/my-bucket/my-skill');
 
-    /* The real textarea is `aria-hidden` while a mention is tracked (its text
-       is painted by the invisible mirror overlay instead — see
-       Decision 3 in the multi-skill-message-mentions design), so it is
-       queried by placeholder rather than role. */
+    /*
+     * The real textarea is `aria-hidden` while a mention is tracked (its text
+     * is painted by the invisible mirror overlay instead — see
+     * Decision 3 in the multi-skill-message-mentions design), so it is
+     * queried by placeholder rather than role.
+     */
     await waitFor(() => {
       expect(
         (screen.getByPlaceholderText('chat.placeholder') as HTMLTextAreaElement)
@@ -291,9 +293,11 @@ describe('ConversationRoute — route-driven skill selection (issue #9109)', () 
       ).toBe('/my-skill ');
     });
 
-    /* If the render loop regresses, React throws "Maximum update depth
-       exceeded" synchronously during render/commit — surfacing as a thrown
-       error from `render`/`waitFor` above rather than reaching this line. */
+    /*
+     * If the render loop regresses, React throws "Maximum update depth
+     * exceeded" synchronously during render/commit — surfacing as a thrown
+     * error from `render`/`waitFor` above rather than reaching this line.
+     */
     expect(
       (screen.getByPlaceholderText('chat.placeholder') as HTMLTextAreaElement)
         .value,

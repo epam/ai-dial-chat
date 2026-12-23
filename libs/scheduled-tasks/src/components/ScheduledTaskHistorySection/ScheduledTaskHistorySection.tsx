@@ -11,10 +11,12 @@ import { ScheduledTaskHistorySectionVariant } from '../../types/scheduled-task-h
 import { ScheduledTaskRunHistoryList } from '../ScheduledTaskRunHistoryList/ScheduledTaskRunHistoryList';
 import styles from './ScheduledTaskHistorySection.module.scss';
 
-/* Reads the `--stdv-*` vars the parent ScheduledTaskDetailView sets on its
+/*
+ * Reads the `--stdv-*` vars the parent ScheduledTaskDetailView sets on its
  * root, so the card background and text color stay overridable through the
  * view's `styles.colors` without this section taking matching color props
- * (the status-icon/dot colors it does take are forwarded to the run list). */
+ * (the status-icon/dot colors it does take are forwarded to the run list).
+ */
 /** History run list with its "Show more" footer, rendered as the desktop self-scrolling card or as standard mobile/tablet page flow. */
 export const ScheduledTaskHistorySection: FC<
   ScheduledTaskHistorySectionProps

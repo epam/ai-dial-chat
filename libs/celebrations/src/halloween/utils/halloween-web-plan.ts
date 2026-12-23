@@ -114,8 +114,10 @@ const attachTargets = (
     .filter((target) => target !== null)
     .slice(0, 12);
 
-  /* Give every visible target one web before spending spare anchors on a
-     second corner. A distant second corner must not empty another screen area. */
+  /*
+   * Give every visible target one web before spending spare anchors on a
+   * second corner. A distant second corner must not empty another screen area.
+   */
   for (let corner = 0; corner < 2; corner++) {
     for (const target of eligible) {
       const destination = target.corners[corner];

@@ -48,8 +48,10 @@ const HalloweenRavens: FC = () => {
   useEffect(() => {
     let disposed = false;
     const prepare = async () => {
-      /* Measure after this commit: a disposed StrictMode rehearsal or an
-         early interaction must never read layout. */
+      /*
+       * Measure after this commit: a disposed StrictMode rehearsal or an
+       * early interaction must never read layout.
+       */
       await Promise.resolve();
       /* History and pumpkin anchors still work for hosts without a composer. */
       if (!disposed)

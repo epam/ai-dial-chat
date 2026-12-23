@@ -78,8 +78,10 @@ export class ThemeAssetService {
 
     const cacheKey = `${ASSET_CACHE_PREFIX}${assetId}`;
     const cached = await this.cacheManager.get<ThemeAsset>(cacheKey);
-    /* The ID pins the bytes, not the media type: a later revision may
-       correct it, and the current registration is what the route serves. */
+    /*
+     * The ID pins the bytes, not the media type: a later revision may
+     * correct it, and the current registration is what the route serves.
+     */
     if (cached) return { body: cached.body, mediaType: registered.mediaType };
 
     if (!this.base) {
@@ -104,8 +106,10 @@ export class ThemeAssetService {
     }
   }
 
-  /* The normalizer already rejects `.`/`..` segments; this is a second,
-   * URL-level guard that the resolved URL stays under the themes directory. */
+  /*
+   * The normalizer already rejects `.`/`..` segments; this is a second,
+   * URL-level guard that the resolved URL stays under the themes directory.
+   */
   private resolve(base: URL, assetId: string, path: string): URL {
     const url = new URL(path, base);
     if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) {

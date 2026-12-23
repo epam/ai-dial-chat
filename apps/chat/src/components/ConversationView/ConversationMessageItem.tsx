@@ -98,8 +98,10 @@ import {
 
 const preloadEditInput = () => void loadConversationInput();
 
-/* Fallback inline-frame height when the registry entry declares neither
-   `height` nor `mobileHeight`. */
+/*
+ * Fallback inline-frame height when the registry entry declares neither
+ * `height` nor `mobileHeight`.
+ */
 /*
  * Shared empty array for the default `fallbackCitationGroups`: a default
  * parameter's `[]` is a fresh array on every render, which would break
@@ -412,8 +414,10 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
   const isEditing =
     msg.role === MessageRole.User && !!editingMessageIndexes?.has(index);
 
-  /* Complete arrays without indexes take positional identities, which their
-     `parent_stage_index` refers to; keyed on the stored array reference. */
+  /*
+   * Complete arrays without indexes take positional identities, which their
+   * `parent_stage_index` refers to; keyed on the stored array reference.
+   */
   const stages = useMemo(
     () => mapStages(msg.custom_content?.stages) ?? [],
     [msg.custom_content?.stages],
@@ -485,8 +489,10 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
 
   const handleStageAttachmentClick = useCallback(
     (attachment: DisplayAttachment) => {
-      /* A stage file opens like a message file: in the canvas when the host
-         wires it, otherwise through the default download action. */
+      /*
+       * A stage file opens like a message file: in the canvas when the host
+       * wires it, otherwise through the default download action.
+       */
       if (attachment.url != null) {
         handleAttachmentClick(attachment);
         return;
@@ -701,11 +707,13 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
             ariaLabels,
             copyContent,
           ),
-          /* Regenerate/copy/like/dislike stay mounted while a response streams,
-             so they have to be disabled — otherwise a second generation or a
-             rating can be triggered mid-stream. User-message Copy is
-             non-mutating and Edit/Delete are not rendered while typing, so
-             user toolbars stay enabled. */
+          /*
+           * Regenerate/copy/like/dislike stay mounted while a response streams,
+           * so they have to be disabled — otherwise a second generation or a
+           * rating can be triggered mid-stream. User-message Copy is
+           * non-mutating and Edit/Delete are not rendered while typing, so
+           * user toolbars stay enabled.
+           */
           isDisabled: isAssistantTyping && msg.role !== MessageRole.User,
         }}
         timestamp={hasTimestamp ? msg.timestamp : undefined}

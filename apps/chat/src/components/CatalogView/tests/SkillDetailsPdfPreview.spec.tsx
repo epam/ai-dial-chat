@@ -62,8 +62,10 @@ vi.mock('../../../context/SourcesSidebarContext', () => ({
   useSourcesSidebar: () => ({ handleClose: vi.fn() }),
 }));
 
-/* A stable array — a fresh one per render would re-create the resolver
- * options and re-fire the open effect on every render. */
+/*
+ * A stable array — a fresh one per render would re-create the resolver
+ * options and re-fire the open effect on every render.
+ */
 const NO_VISUALIZERS: never[] = [];
 
 vi.mock('../../../hooks/attachment/useCustomVisualizers', () => ({

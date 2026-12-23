@@ -642,9 +642,11 @@ export const buildSkeletonPlan = (
   };
   const grabFacing = wordBox && wordBox.x >= backX + 50 * sB ? 1 : -1;
   const grip = wordBox && { x: wordBox.x, y: wordBox.top + 2 };
-  /* A high word needs a jump with a raised arm; a word within standing reach
-     (the real chat's greeting sits right above the composer) needs only a
-     small hop, with the arm angle solved for the word. */
+  /*
+   * A high word needs a jump with a raised arm; a word within standing reach
+   * (the real chat's greeting sits right above the composer) needs only a
+   * small hop, with the arm angle solved for the word.
+   */
   const raised = grip && reach(grip, yB, 0, grabFacing, SKELETON_GRAB_ARM);
   const hopY = yB - SKELETON_MIN_HOP * sB;
   const lowered =

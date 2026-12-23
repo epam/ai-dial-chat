@@ -440,10 +440,12 @@ describe('CitationDropdown', () => {
     await userEvent.click(markers[1]);
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
 
-    /* Occurrence B now owns the popup. A `closePopup` call naming a key
-       that is not B's own `useId()` value — e.g. a stale dismissal
-       delivered late from occurrence A's tooltip — must leave B's card
-       open, per the citation-card requirement's owner-scoped `closePopup`. */
+    /*
+     * Occurrence B now owns the popup. A `closePopup` call naming a key
+     * that is not B's own `useId()` value — e.g. a stale dismissal
+     * delivered late from occurrence A's tooltip — must leave B's card
+     * open, per the citation-card requirement's owner-scoped `closePopup`.
+     */
     citationCard?.closePopup('some-other-occurrences-key');
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
   });
@@ -500,8 +502,10 @@ describe('CitationDropdown — public class names', () => {
 });
 
 describe('CitationDropdown — touch-only device', () => {
-  /* A touch-only device reports `hover: none`, the query the kit's tooltips
-     use to render nothing — the card must still open from a tap there. */
+  /*
+   * A touch-only device reports `hover: none`, the query the kit's tooltips
+   * use to render nothing — the card must still open from a tap there.
+   */
   beforeEach(() => {
     vi.stubGlobal(
       'matchMedia',
