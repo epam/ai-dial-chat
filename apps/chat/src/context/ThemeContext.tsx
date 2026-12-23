@@ -160,7 +160,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
       };
     }
     return undefined;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loads the catalog once on mount; this load is what sets `config`
   }, []);
 
   /*

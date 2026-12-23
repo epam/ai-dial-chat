@@ -68,10 +68,6 @@ import { useUrlEntityPreselection } from '../../hooks/useUrlEntityPreselection/u
 import { ROUTES } from '../../types/routes';
 import { resolveLocalizedText } from '../../utils/locale';
 
-/*
- * TODO: rename page and component
- * TODO: review component after ConversationPage implementation, maybe move ConversationInput here and remove ConversationInput component
- */
 const ConversationRoute: FC = () => {
   const { t } = useTranslation();
   const { language } = useLanguage();
@@ -316,7 +312,7 @@ const ConversationRoute: FC = () => {
     if (!overlay || isLoading || hasNotifiedOverlayRef.current) return;
     hasNotifiedOverlayRef.current = true;
     overlay.notifyConversationLoaded();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on overlay presence; the ref makes it notify once
   }, [Boolean(overlay), isLoading]);
 
   const { toolsMenuItems, onToolToggle, toolConfigurationValue } = useToolsMenu(

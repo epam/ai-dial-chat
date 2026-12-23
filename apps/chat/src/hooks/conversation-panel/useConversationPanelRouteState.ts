@@ -79,7 +79,7 @@ export const useConversationPanelRouteState = ({
 
   useEffect(() => {
     onCloseCanvas();
-  }, [pathname, isOpenByDefault]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pathname, isOpenByDefault]); // eslint-disable-line react-hooks/exhaustive-deps -- closes the canvas on navigation, not on a new callback
 
   /* Applies the stored choice, or the default, once the desktop layout is in
      use, and again if the default itself changes — never on navigation. */
@@ -102,7 +102,7 @@ export const useConversationPanelRouteState = ({
     if (isCanvasOpen) {
       onCloseSourcesPanel();
     }
-  }, [isCanvasOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isCanvasOpen]); // eslint-disable-line react-hooks/exhaustive-deps -- reacts to the canvas opening, not to a new callback
 
   return { isPanelOpen, closePanel, togglePanel };
 };
