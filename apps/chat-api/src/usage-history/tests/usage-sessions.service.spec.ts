@@ -16,6 +16,7 @@ import type {
   UsageQuery,
 } from '../queries/usage-history.queries';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { UsageSessionsModelCall } from '../types/usage-sessions-model-call';
 import { UsageSessionsSort } from '../types/usage-sessions-sort';
 import { UsageSessionsSource } from '../types/usage-sessions-source';
 import { resolveUsageWindow } from '../usage-period';
@@ -504,29 +505,47 @@ describe('UsageSessionsService', () => {
         expect(analytics.requests).toHaveLength(5);
       });
 
-      it('sends no MCP count and names event_kind in one warn line without it, for a budget', async () => {
-        analytics.setHandler(
-          adas({
-            schema: schemaOf([
-              ...SESSION_COLUMNS,
-              ...BUDGET_COLUMNS,
-              'prompt_tokens',
-              'cached_prompt_tokens',
-              'mcp_method',
-            ]),
-          }),
-        );
+      it.each<[string, UsageBudgetRequest | undefined]>([
+        ['for a budget', BUDGET],
+        ['without a budget', undefined],
+      ])(
+        'sends no MCP count and names event_kind in one warn line without it, %s',
+        async (_scope, budget) => {
+          analytics.setHandler(
+            adas({
+              schema: schemaOf([
+                ...new Set([
+                  ...USER_SCOPE_COLUMNS.filter((name) => name !== 'event_kind'),
+                  ...BUDGET_COLUMNS,
+                  'prompt_tokens',
+                  'cached_prompt_tokens',
+                  'mcp_method',
+                ]),
+              ]),
+            }),
+          );
 
-        const result = await sessions(UsageHistoryPeriod.Week, BUDGET);
+          const result = await sessions(UsageHistoryPeriod.Week, budget);
 
-        expect(result.sessions?.[0]).not.toHaveProperty('mcpCalls');
-        expect(result.sessions?.[0]).not.toHaveProperty('promptTokens');
-        expect(analytics.requests).toHaveLength(6);
-        expect(logs.warn).toHaveBeenCalledOnce();
-        const line = String(logs.warn.mock.calls[0][0]);
-        expect(line).toContain('mcpCalls');
-        expect(occurrences(line, 'event_kind')).toBe(1);
-      });
+          expect(result.available).toBe(true);
+          expect(result.sessions?.[0]).not.toHaveProperty('mcpCalls');
+          expect(result.sessions?.[0]).not.toHaveProperty('promptTokens');
+          expect(analytics.requests).toHaveLength(6);
+          expect(logs.warn).toHaveBeenCalledOnce();
+          const line = String(logs.warn.mock.calls[0][0]);
+          expect(line).toContain('mcpCalls');
+          expect(occurrences(line, 'event_kind')).toBe(1);
+          /* Only the user scope reads the model-call rule. */
+          expect(line.includes('failed calls without a price')).toBe(
+            budget === undefined,
+          );
+          for (const request of executed(analytics)) {
+            expect(JSON.stringify(request.body)).not.toContain(
+              '"name":"event_kind"',
+            );
+          }
+        },
+      );
 
       it('sends no MCP count without mcp_method and keeps the tokens', async () => {
         analytics.setHandler(
@@ -937,6 +956,157 @@ describe('UsageSessionsService', () => {
     });
   });
 
+  /*
+   * A schema without a column of the user scope's model-call rule narrows the
+   * rule instead of answering sessions_unsupported
+   * (openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md, D1, D4).
+   */
+  describe('without a model-call column', () => {
+    const PRICED_OR_OUTCOME = `{"op":"or","args":[${PRICED},{"op":"ne","args":[{"type":"field","name":"budget_outcome"},{"type":"value","value_type":"string","value":""}]}]}`;
+
+    /* Every column but `hidden`, the token and MCP columns included. */
+    const schemaWithout = (...hidden: string[]): FakeResponse =>
+      schemaOf(
+        [
+          ...new Set([...USER_SCOPE_COLUMNS, ...TOKEN_COLUMNS, 'mcp_method']),
+        ].filter((name) => !hidden.includes(name)),
+      );
+
+    const ruleLines = () =>
+      logs.warn.mock.calls.filter(([line]: unknown[]) =>
+        String(line).includes('failed calls without a price'),
+      );
+
+    it('lists the sessions without success and logs one warn line naming it', async () => {
+      analytics.setHandler(adas({ schema: schemaWithout('success') }));
+
+      const result = await sessions();
+
+      expect(result).toMatchObject({
+        available: true,
+        sessions: [expect.objectContaining({ id: SESSION_ID })],
+      });
+      expect(result).not.toHaveProperty('reason');
+      expect(logs.warn).toHaveBeenCalledOnce();
+      const line = String(logs.warn.mock.calls[0][0]);
+      expect(line).toBe(
+        "Usage sessions (week): failed calls without a price are not counted, the caller's " +
+          'DIAL Analytics schema of dial_usage_log does not list success; add them to the ' +
+          'columns allowlist of its `*` grant to read them',
+      );
+    });
+
+    it.each(['event_kind', 'success', 'deployment'])(
+      'counts the price or the budget outcome in every document but the MCP count without %s',
+      async (hidden) => {
+        analytics.setHandler(adas({ schema: schemaWithout(hidden) }));
+
+        await sessions();
+
+        const queries = executed(analytics);
+        expect(queries.map((request) => docOf(request.body)).sort()).toEqual(
+          hidden === 'event_kind'
+            ? ['bounds', 'daily', 'page', 'totals']
+            : ['bounds', 'daily', 'mcp', 'page', 'totals'],
+        );
+        for (const request of queries) {
+          const filter = JSON.stringify(
+            (request.body as { filter: unknown }).filter,
+          );
+          expect(filter).not.toContain(`"name":"${hidden}"`);
+          if (docOf(request.body) !== 'mcp') {
+            expect(filter).toContain(`${OWN_ROWS},${PRICED_OR_OUTCOME}`);
+            expect(filter).not.toContain('"name":"success"');
+          }
+        }
+        expect(ruleLines()).toHaveLength(1);
+        expect(String(ruleLines()[0][0])).toContain(`does not list ${hidden}`);
+      },
+    );
+
+    it('counts the price alone without budget_outcome, and says refused calls are not counted either', async () => {
+      analytics.setHandler(adas({ schema: schemaWithout('budget_outcome') }));
+
+      await sessions();
+
+      for (const request of executed(analytics)) {
+        if (docOf(request.body) === 'mcp') continue;
+        const filter = JSON.stringify(
+          (request.body as { filter: unknown }).filter,
+        );
+        expect(filter).toContain(`${OWN_ROWS},${PRICED}`);
+        expect(filter).not.toContain('budget_outcome');
+        expect(filter).not.toContain('"name":"success"');
+      }
+      expect(logs.warn).toHaveBeenCalledOnce();
+      const line = String(logs.warn.mock.calls[0][0]);
+      expect(line).toContain(
+        'failed calls without a price are not counted, nor refused calls',
+      );
+      expect(line).toContain('does not list budget_outcome');
+    });
+
+    it('logs one line for the narrowed rule and the omitted fields, naming event_kind once', async () => {
+      analytics.setHandler(
+        adas({ schema: schemaWithout('event_kind', 'mcp_method') }),
+      );
+
+      const result = await sessions();
+
+      expect(result.available).toBe(true);
+      expect(logs.warn).toHaveBeenCalledOnce();
+      expect(String(logs.warn.mock.calls[0][0])).toBe(
+        'Usage sessions (week): failed calls without a price are not counted; ' +
+          "promptTokens, cachedPromptTokens, mcpCalls omitted, the caller's DIAL Analytics " +
+          'schema of dial_usage_log does not list event_kind, mcp_method; add them to the ' +
+          'columns allowlist of its `*` grant to read them',
+      );
+    });
+
+    it('still answers sessions_unsupported for a hidden session column, naming only that column', async () => {
+      analytics.setHandler(
+        adas({ schema: schemaWithout('trace_id', 'success') }),
+      );
+
+      await expect(sessions()).resolves.toEqual({
+        available: false,
+        reason: 'sessions_unsupported',
+      });
+      expect(executed(analytics)).toHaveLength(0);
+      expect(logs.warn).toHaveBeenCalledOnce();
+      const line = String(logs.warn.mock.calls[0][0]);
+      expect(line).toContain('trace_id');
+      expect(line).not.toContain('success');
+    });
+
+    it('keeps the documents of a budget and logs no rule line without success', async () => {
+      analytics.setHandler(adas());
+      await sessions(UsageHistoryPeriod.Week, BUDGET);
+      const full = executed(analytics).map((request) => request.body);
+
+      analytics.requests.length = 0;
+      logs.warn.mockClear();
+      analytics.setHandler(
+        adas({
+          schema: schemaOf(
+            [
+              ...new Set([
+                ...USER_SCOPE_COLUMNS,
+                ...BUDGET_COLUMNS,
+                ...TOKEN_COLUMNS,
+                'mcp_method',
+              ]),
+            ].filter((name) => name !== 'success'),
+          ),
+        }),
+      );
+      await sessions(UsageHistoryPeriod.Week, BUDGET);
+
+      expect(executed(analytics).map((request) => request.body)).toEqual(full);
+      expect(ruleLines()).toHaveLength(0);
+    });
+  });
+
   describe('unavailable states', () => {
     it('logs a refused connection as unreachable, not as a 503 ADAS never sent', async () => {
       vi.stubEnv('ANALYTICS_URL', await refusedAnalyticsUrl());
@@ -965,7 +1135,7 @@ describe('UsageSessionsService', () => {
       expect(analytics.requests).toHaveLength(0);
     });
 
-    it.each(USER_SCOPE_COLUMNS)(
+    it.each(SESSION_COLUMNS)(
       'answers sessions_unsupported at warn and runs no query when the schema hides %s',
       async (hidden) => {
         analytics.setHandler(
@@ -1469,6 +1639,7 @@ describe('UsageSessionsService', () => {
       source: UsageSessionsSource.Log,
       tokens: true,
       mcp: true,
+      modelCall: UsageSessionsModelCall.Full,
       key: '2026-12-02 09:59:00.000',
       id: 'previous-session',
       ...overrides,
@@ -1696,6 +1867,7 @@ describe('UsageSessionsService', () => {
         source: UsageSessionsSource.Log,
         tokens: true,
         mcp: true,
+        modelCall: UsageSessionsModelCall.Full,
         key: '2026-12-02 09:58:41.007',
         id: 'a',
       });
@@ -1736,6 +1908,95 @@ describe('UsageSessionsService', () => {
 
     it('gives no cursor to a page that holds every session', async () => {
       expect(await sessions()).not.toHaveProperty('nextCursor');
+    });
+
+    /*
+     * The narrowed model-call rule of a log first page travels in its cursor,
+     * so a later page, which reads no schema, sends the same rule
+     * (openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md, D3).
+     */
+    it('names the narrowed model-call rule, and the later page sends it with no schema read and no rule warn', async () => {
+      analytics.setHandler(
+        adas({
+          schema: schemaOf(
+            [
+              ...new Set([
+                ...USER_SCOPE_COLUMNS,
+                ...TOKEN_COLUMNS,
+                'mcp_method',
+              ]),
+            ].filter((name) => name !== 'budget_outcome'),
+          ),
+          queries: {
+            page: rows(
+              ...['b', 'a'].map((id) => ({
+                ...(EXAMPLE.page.body as { rows: object[] }).rows[0],
+                usage_session_id: id,
+              })),
+            ),
+            mcp: rows(),
+          },
+        }),
+      );
+      const span = { period: UsageHistoryPeriod.Week };
+
+      const first = await service.getUsageSessions(TOKEN, span, undefined, {
+        limit: 1,
+      });
+      const cursor = decodeSessionsCursor(first.nextCursor);
+
+      expect(cursor).toMatchObject({
+        source: UsageSessionsSource.Log,
+        modelCall: UsageSessionsModelCall.Priced,
+      });
+      analytics.requests.length = 0;
+      logs.warn.mockClear();
+
+      const later = await service.getUsageSessions(TOKEN, span, undefined, {
+        limit: 1,
+        cursor,
+      });
+
+      expect(later.available).toBe(true);
+      expect(analytics.requests.map((request) => request.path)).not.toContain(
+        SCHEMA_PATH,
+      );
+      const page = executed(analytics).find(
+        (request) => docOf(request.body) === 'page',
+      );
+      const filter = JSON.stringify((page?.body as { filter: unknown }).filter);
+      expect(filter).toContain(`${OWN_ROWS},${PRICED},`);
+      expect(filter).not.toContain('budget_outcome');
+      expect(filter).not.toContain('"name":"success"');
+      expect(logs.warn).not.toHaveBeenCalled();
+    });
+
+    it('names no model-call rule in the cursor of a first page with every column', async () => {
+      analytics.setHandler(
+        adas({
+          queries: {
+            page: rows(
+              ...['b', 'a'].map((id) => ({
+                ...(EXAMPLE.page.body as { rows: object[] }).rows[0],
+                usage_session_id: id,
+              })),
+            ),
+          },
+        }),
+      );
+
+      const result = await service.getUsageSessions(
+        TOKEN,
+        { period: UsageHistoryPeriod.Week },
+        undefined,
+        { limit: 1 },
+      );
+
+      expect(
+        JSON.parse(
+          Buffer.from(result.nextCursor ?? '', 'base64url').toString('utf8'),
+        ),
+      ).not.toHaveProperty('mc');
     });
   });
 });

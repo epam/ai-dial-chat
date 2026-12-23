@@ -1978,8 +1978,12 @@ conversation id, else the Claude Code, Codex or OpenCode session header). Its `s
 values over its rows, as the ADAS `sessions` rollup takes them. A row counts when it has a non-empty session id and is
 a model call, at any depth of the call chain, by the rule of the recommended catalog's `user_sessions_daily`: it has a
 `deployment_price` or a budget outcome (paid or refused), or it is a chat-completions, Messages, Responses or embedding
-call (`event_kind` `llm_call` or `embedding`) that failed outside `applications/`. With a budget it must be that
-budget's paid row, failed ones included, as in its history. Every priced row counts, so Anthropic Messages and OpenAI
+call (`event_kind` `llm_call` or `embedding`) that failed outside `applications/`. That last branch reads `event_kind`,
+`success` and `deployment`. When the caller's schema of `dial_usage_log` lacks one of them or `budget_outcome`, the log
+keeps only a `deployment_price` or a budget outcome (the price alone without `budget_outcome`): a failed call without a
+price is not counted, nor, without `budget_outcome`, a refused one, and one `warn` names the missing columns. With a
+budget it must be that budget's paid row, failed ones included, as in its history.
+Every priced row counts, so Anthropic Messages and OpenAI
 Responses calls that ADAS ingested before it labelled them `llm_call` (epam/ai-dial-analytics#111) count too. An
 application's own row, an MCP request, a route call and a `count_tokens` call are not model calls. Each session has `firstRequestAt`,
 `lastRequestAt`, `turns` (distinct `trace_id`), `requests` and `spend`. These differ from the history: a request to an
@@ -2016,8 +2020,9 @@ without `pricing` and spending budgets no successful call has a price or a budge
 **Paging.** A truncated page carries `nextCursor`. Send it back as `cursor`, with the same `period` or `date`, budget and
 `sort`, to read the page after it; `limit` may change between pages. Keep following `nextCursor` until a page has none,
 and the walk reaches every session of a window that no longer changes (see below for one that does). The cursor is opaque base64url and holds no authority: it names the
-last listed session (its sort key and id), the source and optional fields of the first page, and the first page's
-window end. Every later page reads `[from, that end)`, so its `period.to` is the first page's. A later page leaves out
+last listed session (its sort key and id), the source and optional fields of the first page, its narrowed model-call
+rule on the log when it had one, and the first page's window end. Every later page reads `[from, that end)`, so its
+`period.to` is the first page's. A later page leaves out
 `totals`, `withoutSession` and `daily`, which the first page returned once for the whole window. It reads no schema
 and costs one ADAS query, or two when the first page read the MCP count (one for the page's `mcpCalls`), behind the
 same limit of four in flight. The next page is found by a `having` condition on the sort key and the session id (a
@@ -2182,7 +2187,8 @@ No line carries the token, the query document or any body.
     The enrichment follows the `dial_usage_log` grants, so no new grant is needed. A `columns` allowlist on the `*`
     grant must list the sessions route's columns. Without any of them the route answers `sessions_unsupported` and
     logs one `warn` naming the missing columns. The per-session `promptTokens` and `cachedPromptTokens` and
-    `mcpCalls` need their own columns too.
+    `mcpCalls` need their own columns too, and failed calls without a price count only with the columns of the
+    model-call rule (`event_kind`, `success`, `deployment`, `budget_outcome`).
 
 11. For the hourly rollup: the recommended catalog's `user_usage_hourly` table and its `user_usage_rollup` pipeline.
     The history and totals routes read it instead of `dial_usage_log` whenever the caller's schema of it lists the
@@ -2243,13 +2249,17 @@ query" applies to all of them.
 
 - **A budget named by `budget`.** Its row comes on top of the budget history or sessions row. Such a request does not read
   `budget_cost_object`: the instance id starts with the cost object.
-- **Sessions without a budget** read the columns of the model-call rule; a schema that hides one of them answers
-  `sessions_unsupported`. A budget's sessions do not read them: its paid outcome already selects the model calls.
+- **Sessions without a budget** read the columns of the model-call rule. They are optional: a schema that hides one of
+  them still lists the sessions, but counts only calls with a `deployment_price` or a budget outcome, so failed calls
+  without a price are not counted. Without `budget_outcome` only priced calls count, so refused calls are not counted
+  either. One `warn` per first page names the missing columns. A budget's sessions do not read them: its paid outcome
+  already selects the model calls.
 - **A missing column.** A required column of the history that is missing makes it unavailable: `forbidden`,
   `budget_unsupported` for a budget column, or `unavailable` for `root_deployment` in a root mode. The totals route
-  answers `budget_unsupported`. A missing session column answers `sessions_unsupported`, and a missing budget column
-  on a budget's sessions page `budget_unsupported`. A missing column of an optional field (`byClient`, `tokens`, the
-  session token sums, `mcpCalls`) drops that field, with one `warn`.
+  answers `budget_unsupported`. A missing column of the "Sessions route" row answers `sessions_unsupported`, and a
+  missing budget column on a budget's sessions page `budget_unsupported`. A missing column of an optional field
+  (`byClient`, `tokens`, the session token sums, `mcpCalls`) drops that field, and a missing column of "Sessions without
+  a budget" narrows what a session counts, each with one `warn`.
 - **Version and catalog.** ADAS refuses (`422`) an allowlist that names a column it does not store. List
   `root_deployment` only on ADAS 0.24 or later, and the `usage_client_identity.*` columns only once the recommended
   catalog's enrichment is imported.

@@ -11,8 +11,12 @@ import {
   type UsageQuery,
 } from '../queries/usage-history.queries';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { UsageSessionsModelCall } from '../types/usage-sessions-model-call';
 import { UsageSessionsSort } from '../types/usage-sessions-sort';
 import { resolveUsageWindow } from '../usage-period';
+
+/* The whole model-call rule, which a schema with every model-call column allows. */
+const FULL = UsageSessionsModelCall.Full;
 
 /*
  * The page documents of the sessions route in every sort and page size, on
@@ -47,8 +51,10 @@ const SCOPES: [Scope, UsageBudgetRequest | undefined][] = [
 ];
 const SORTS = Object.values(UsageSessionsSort);
 
-const BUILDERS: Record<Source, typeof buildSessionPageQuery> = {
-  log: buildSessionPageQuery,
+/* The log page with the whole model-call rule, so both sources take the same options. */
+const BUILDERS: Record<Source, typeof buildDailySessionPageQuery> = {
+  log: (window, budget, options) =>
+    buildSessionPageQuery(window, budget, { ...options, modelCall: FULL }),
   rollup: buildDailySessionPageQuery,
 };
 
@@ -280,6 +286,7 @@ describe('usage sessions paging queries', () => {
 
   it('ranks the spend on the log as the spec writes it, an unpriced row as 0', () => {
     const query = buildSessionPageQuery(MONTH, undefined, {
+      modelCall: FULL,
       tokens: false,
       sort: UsageSessionsSort.SpendAsc,
     });
