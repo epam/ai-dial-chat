@@ -18,7 +18,9 @@ const COUNTED_ROWS =
   "`user_sessions_daily` rollup when the caller's DIAL Analytics schema of it lists the request's " +
   'columns, and from the usage log otherwise. The rollup does not count a priced call without a ' +
   'budget outcome whose `event_kind` is neither `llm_call` nor `embedding` (Messages and Responses ' +
-  'calls ingested before DIAL Analytics 0.24.0) as a request or a turn.';
+  "calls ingested before DIAL Analytics 0.24.0) as a request or a turn. When the caller's schema " +
+  'of the usage log does not list `event_kind`, `success`, `deployment` or `budget_outcome`, the ' +
+  'usage log counts no failed call without a price, nor, without `budget_outcome`, a refused one.';
 
 const SPEND_DESCRIPTION =
   'Spend in USD, the sum of `deployment_price` over the counted rows, rounded on its own to 6 ' +

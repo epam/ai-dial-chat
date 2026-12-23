@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
 import type { UsageBudgetRequest } from './queries/usage-history.queries';
+import { UsageSessionsModelCall } from './types/usage-sessions-model-call';
 import { UsageSessionsSort } from './types/usage-sessions-sort';
 import { UsageSessionsSource } from './types/usage-sessions-source';
 import type { UsageSessionsSpan } from './types/usage-sessions-span';
@@ -13,6 +14,9 @@ import type { UsageInterval } from './usage-period';
  * a typed literal, and every document keeps the own-rows predicate. It is
  * never logged
  * (openspec/changes/archive/2026-12-22-add-usage-sessions-paging/design.md, D2).
+ * A log first page whose model-call rule was narrowed adds `mc`, so its later
+ * pages send the same rule; every other cursor has no `mc` and keeps its bytes
+ * (openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md, D3).
  */
 
 /** The message of a cursor that is not a `nextCursor` of this route. */
@@ -42,6 +46,23 @@ const LATEST_KEY_PATTERN =
 const SPEND_KEY_PATTERN = /^-?\d{1,30}(?:\.\d{1,30})?$/;
 const REQUESTS_KEY_PATTERN = /^\d{1,15}$/;
 const CURSOR_KEYS = ['h', 'id', 'k', 'mcp', 'src', 'to', 'tok', 'v'];
+/* The same keys with the narrowed model-call rule, in sorted order. */
+const CURSOR_KEYS_WITH_MODEL_CALL = [
+  'h',
+  'id',
+  'k',
+  'mc',
+  'mcp',
+  'src',
+  'to',
+  'tok',
+  'v',
+];
+/* The rules `mc` may hold: `full` is never written, so it has one encoding. */
+const NARROWED_MODEL_CALLS: readonly unknown[] = [
+  UsageSessionsModelCall.PricedOrOutcome,
+  UsageSessionsModelCall.Priced,
+];
 
 /** A decoded cursor. */
 export interface UsageSessionsCursor {
@@ -54,6 +75,11 @@ export interface UsageSessionsCursor {
   tokens: boolean;
   /** Whether the first page read the MCP count. */
   mcp: boolean;
+  /**
+   * The first page's model-call rule on the log; `Full` on the rollup. Only a
+   * narrowed rule is written, as `mc`.
+   */
+  modelCall: UsageSessionsModelCall;
   /** The last listed session's sort key, as ADAS wrote it. */
   key: string;
   /** The last listed session's id. */
@@ -135,6 +161,9 @@ export const encodeSessionsCursor = (cursor: UsageSessionsCursor): string =>
       src: cursor.source,
       tok: cursor.tokens,
       mcp: cursor.mcp,
+      ...(cursor.modelCall !== UsageSessionsModelCall.Full && {
+        mc: cursor.modelCall,
+      }),
       k: cursor.key,
       id: cursor.id,
     }),
@@ -163,6 +192,21 @@ const parseCursorJson = (text: string): Record<string, unknown> | undefined => {
   }
 };
 
+/*
+ * The model-call rule `mc` names: `Full` when absent; undefined for any other
+ * value, and for `mc` on a rollup cursor, whose documents have no such rule.
+ */
+const modelCallOf = (
+  json: Record<string, unknown>,
+  source: UsageSessionsSource,
+): UsageSessionsModelCall | undefined => {
+  if (!('mc' in json)) return UsageSessionsModelCall.Full;
+  return source === UsageSessionsSource.Log &&
+    NARROWED_MODEL_CALLS.includes(json.mc)
+    ? (json.mc as UsageSessionsModelCall)
+    : undefined;
+};
+
 /**
  * The cursor a `nextCursor` text names, or undefined for any other text: not
  * base64url, not JSON, another version, a missing or extra key, or a value of
@@ -176,8 +220,10 @@ export const decodeSessionsCursor = (
   const json = parseCursorJson(text);
   if (json === undefined) return undefined;
   const { v, h, to, src, tok, mcp, k, id } = json;
+  const keys = Object.keys(json).sort().join();
   if (
-    Object.keys(json).sort().join() !== CURSOR_KEYS.join() ||
+    (keys !== CURSOR_KEYS.join() &&
+      keys !== CURSOR_KEYS_WITH_MODEL_CALL.join()) ||
     v !== CURSOR_VERSION ||
     typeof h !== 'string' ||
     !SCOPE_HASH_PATTERN.test(h) ||
@@ -195,7 +241,18 @@ export const decodeSessionsCursor = (
   ) {
     return undefined;
   }
-  return { scope: h, to, source: src, tokens: tok, mcp, key: k, id };
+  const modelCall = modelCallOf(json, src);
+  if (modelCall === undefined) return undefined;
+  return {
+    scope: h,
+    to,
+    source: src,
+    tokens: tok,
+    mcp,
+    modelCall,
+    key: k,
+    id,
+  };
 };
 
 /**
