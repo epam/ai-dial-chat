@@ -1307,7 +1307,7 @@ describe('ScheduledTaskCreatePage', () => {
       );
 
       expect(createScheduledTaskMock.mock.calls[0][0]).not.toHaveProperty(
-        'budget',
+        'dial',
       );
     });
 
@@ -1326,7 +1326,7 @@ describe('ScheduledTaskCreatePage', () => {
       );
 
       expect(createScheduledTaskMock.mock.calls[0][0]).not.toHaveProperty(
-        'budget',
+        'dial',
       );
     });
 
@@ -1352,7 +1352,9 @@ describe('ScheduledTaskCreatePage', () => {
         screen.getByRole('button', { name: 'buttons.create' }),
       );
 
-      expect(createScheduledTaskMock.mock.calls[0][0].budget).toBeNull();
+      expect(createScheduledTaskMock.mock.calls[0][0].dial).toEqual({
+        budget: null,
+      });
     });
 
     it('submits the picked budget id', async () => {
@@ -1369,7 +1371,7 @@ describe('ScheduledTaskCreatePage', () => {
         screen.getByRole('button', { name: 'buttons.create' }),
       );
 
-      expect(createScheduledTaskMock.mock.calls[0][0].budget).toBe(
+      expect(createScheduledTaskMock.mock.calls[0][0].dial?.budget).toBe(
         'ORG/personal',
       );
     });
@@ -1385,7 +1387,9 @@ describe('ScheduledTaskCreatePage', () => {
         screen.getByRole('button', { name: 'buttons.create' }),
       );
 
-      expect(createScheduledTaskMock.mock.calls[0][0].budget).toBeNull();
+      expect(createScheduledTaskMock.mock.calls[0][0].dial).toEqual({
+        budget: null,
+      });
     });
 
     it('shows the localized field error when the BFF refuses the budget', async () => {

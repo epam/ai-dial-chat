@@ -3873,11 +3873,11 @@ export interface CreateScheduledTaskBodyDto {
    */
   description?: string;
   /**
-   * Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget the task already holds.
-   * @type {string}
+   * DIAL settings of the task. Omitted on create, the task follows the Scheduled tasks default; omitted on update, the task keeps its budget.
+   * @type {ScheduledTaskDialDto}
    * @memberof CreateScheduledTaskBodyDto
    */
-  budget?: string | null;
+  dial?: ScheduledTaskDialDto;
 }
 /**
  *
@@ -4158,11 +4158,11 @@ export interface CreatedScheduledTaskDto {
    */
   skillUrls?: Array<string>;
   /**
-   * The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
-   * @type {string}
+   * The task's DIAL settings: `budget` is the task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
+   * @type {ScheduledTaskDialDto}
    * @memberof CreatedScheduledTaskDto
    */
-  budget?: string | null;
+  dial?: ScheduledTaskDialDto;
   /**
    * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
    * @type {boolean}
@@ -9952,6 +9952,19 @@ export interface ScheduledTaskBudgetListDto {
 /**
  *
  * @export
+ * @interface ScheduledTaskDialDto
+ */
+export interface ScheduledTaskDialDto {
+  /**
+   * Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget. In a create body an omitted value means `null`; in an update body an omitted value keeps the budget the task already holds; a body budget id must be one the caller holds.
+   * @type {string}
+   * @memberof ScheduledTaskDialDto
+   */
+  budget?: string | null;
+}
+/**
+ *
+ * @export
  * @interface ScheduledTaskDto
  */
 export interface ScheduledTaskDto {
@@ -10058,11 +10071,11 @@ export interface ScheduledTaskDto {
    */
   skillUrls?: Array<string>;
   /**
-   * The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
-   * @type {string}
+   * The task's DIAL settings: `budget` is the task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
+   * @type {ScheduledTaskDialDto}
    * @memberof ScheduledTaskDto
    */
-  budget?: string | null;
+  dial?: ScheduledTaskDialDto;
   /**
    * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
    * @type {boolean}
@@ -12347,11 +12360,11 @@ export interface UpdateScheduledTaskBodyDto {
    */
   description?: string;
   /**
-   * Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget the task already holds.
-   * @type {string}
+   * DIAL settings of the task. Omitted on create, the task follows the Scheduled tasks default; omitted on update, the task keeps its budget.
+   * @type {ScheduledTaskDialDto}
    * @memberof UpdateScheduledTaskBodyDto
    */
-  budget?: string | null;
+  dial?: ScheduledTaskDialDto;
 }
 /**
  *
@@ -12500,11 +12513,11 @@ export interface UpdatedScheduledTaskDto {
    */
   skillUrls?: Array<string>;
   /**
-   * The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
-   * @type {string}
+   * The task's DIAL settings: `budget` is the task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
+   * @type {ScheduledTaskDialDto}
    * @memberof UpdatedScheduledTaskDto
    */
-  budget?: string | null;
+  dial?: ScheduledTaskDialDto;
   /**
    * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
    * @type {boolean}

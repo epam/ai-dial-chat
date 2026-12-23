@@ -743,7 +743,7 @@ describe('ScheduledTasksService', () => {
 
         await service.createScheduledTask('user-1', 'token', {
           ...taskBody,
-          budget: 'PRJ/team-a',
+          dial: { budget: 'PRJ/team-a' },
         });
 
         const { body, headers } = sentCall('POST');
@@ -761,7 +761,7 @@ describe('ScheduledTasksService', () => {
 
       it.each([
         ['omits budget', taskBody],
-        ['has budget null', { ...taskBody, budget: null }],
+        ['has budget null', { ...taskBody, dial: { budget: null } }],
       ])(
         'writes Default without a header or a Core read when the body %s',
         async (_name, createBody) => {
@@ -798,12 +798,12 @@ describe('ScheduledTasksService', () => {
         await expect(
           service.createScheduledTask('user-1', 'token', {
             ...taskBody,
-            budget: 'PRJ/other',
+            dial: { budget: 'PRJ/other' },
           }),
         ).rejects.toMatchObject({
           response: {
             code: UserBudgetErrorCode.BudgetNotHeld,
-            field: 'budget',
+            field: 'dial.budget',
           },
         });
 
@@ -821,7 +821,7 @@ describe('ScheduledTasksService', () => {
         await expect(
           service.createScheduledTask('user-1', 'token', {
             ...taskBody,
-            budget: 'PRJ/team-a',
+            dial: { budget: 'PRJ/team-a' },
           }),
         ).rejects.toBeInstanceOf(BadGatewayException);
 
@@ -846,7 +846,7 @@ describe('ScheduledTasksService', () => {
 
         await service.updateScheduledTask('user-1', 'token', 'sched_123', {
           ...taskBody,
-          budget: 'PRJ/team-b',
+          dial: { budget: 'PRJ/team-b' },
         });
 
         const { body, headers } = sentCall('PUT');
@@ -878,7 +878,7 @@ describe('ScheduledTasksService', () => {
 
         await service.updateScheduledTask('user-1', 'token', 'sched_123', {
           ...taskBody,
-          budget: 'PRJ/team-b',
+          dial: { budget: 'PRJ/team-b' },
         });
 
         const { properties } = sentCall('PUT').body;
@@ -900,7 +900,7 @@ describe('ScheduledTasksService', () => {
 
         await service.updateScheduledTask('user-1', 'token', 'sched_123', {
           ...taskBody,
-          budget: null,
+          dial: { budget: null },
         });
 
         const { body } = sentCall('PUT');
@@ -1007,7 +1007,7 @@ describe('ScheduledTasksService', () => {
         await expect(
           service.updateScheduledTask('user-1', 'token', 'sched_123', {
             ...taskBody,
-            budget: 'PRJ/other',
+            dial: { budget: 'PRJ/other' },
           }),
         ).rejects.toMatchObject({
           response: { code: UserBudgetErrorCode.BudgetNotHeld },
@@ -1039,7 +1039,7 @@ describe('ScheduledTasksService', () => {
         await service.createScheduledTask(
           'user-1',
           'token',
-          { ...taskBody, budget: 'ORG/personal' },
+          { ...taskBody, dial: { budget: 'ORG/personal' } },
           '',
           flagOffWithHeader('PRJ/team-a'),
         );
@@ -1079,7 +1079,7 @@ describe('ScheduledTasksService', () => {
           'user-1',
           'token',
           'sched_123',
-          { ...taskBody, budget: 'PRJ/team-b' },
+          { ...taskBody, dial: { budget: 'PRJ/team-b' } },
           '',
           flagOffWithHeader('PRJ/team-a'),
         );

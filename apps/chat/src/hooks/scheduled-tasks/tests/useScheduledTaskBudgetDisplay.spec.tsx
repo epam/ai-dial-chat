@@ -24,7 +24,7 @@ vi.mock(
 const personal = makeBudget('ORG/personal', 'Personal');
 const teamA = makeBudget('PRJ/team-a', 'Team A');
 
-type TaskFields = Pick<ScheduledTaskDto, 'budget'>;
+type TaskFields = Pick<ScheduledTaskDto, 'dial'>;
 
 const display = (task: TaskFields | null) =>
   renderHook(() => useScheduledTaskBudgetDisplay(task)).result.current;
@@ -38,7 +38,7 @@ describe('useScheduledTaskBudgetDisplay', () => {
   it('is absent while the scheduled-task budgets feature is off', () => {
     mocks.isBudgetsFeatureOn = false;
 
-    expect(display({ budget: 'ORG/personal' })).toBeUndefined();
+    expect(display({ dial: { budget: 'ORG/personal' } })).toBeUndefined();
   });
 
   it('is absent before the task loads', () => {
@@ -48,10 +48,10 @@ describe('useScheduledTaskBudgetDisplay', () => {
   it('is absent when the user holds no budget', () => {
     holdBudgets([]);
 
-    expect(display({ budget: 'ORG/personal' })).toBeUndefined();
+    expect(display({ dial: { budget: 'ORG/personal' } })).toBeUndefined();
   });
 
-  it('is absent when the task carries no budget fields', () => {
+  it('is absent when the task carries no dial', () => {
     expect(display({})).toBeUndefined();
   });
 
@@ -62,7 +62,7 @@ describe('useScheduledTaskBudgetDisplay', () => {
       }),
     );
 
-    expect(display({ budget: null })).toMatchObject({
+    expect(display({ dial: { budget: null } })).toMatchObject({
       title: 'Team A',
       costObject: 'PRJ',
       icon: 'neutral',
@@ -71,14 +71,14 @@ describe('useScheduledTaskBudgetDisplay', () => {
   });
 
   it('shows plain Default for a task that follows Default', () => {
-    expect(display({ budget: null })).toEqual({
+    expect(display({ dial: { budget: null } })).toEqual({
       title: 'settings.budgets.defaultOptionNone',
       icon: 'neutral',
     });
   });
 
   it('shows an explicit held budget with a tinted icon', () => {
-    expect(display({ budget: 'ORG/personal' })).toMatchObject({
+    expect(display({ dial: { budget: 'ORG/personal' } })).toMatchObject({
       title: 'Personal',
       costObject: 'ORG',
       icon: 'tinted',
@@ -86,6 +86,8 @@ describe('useScheduledTaskBudgetDisplay', () => {
   });
 
   it('shows an explicit budget that is not held as its raw id only', () => {
-    expect(display({ budget: 'PRJ/old' })).toEqual({ title: 'PRJ/old' });
+    expect(display({ dial: { budget: 'PRJ/old' } })).toEqual({
+      title: 'PRJ/old',
+    });
   });
 });
