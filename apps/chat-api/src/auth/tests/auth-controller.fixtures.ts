@@ -12,7 +12,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
 import cookieParser from 'cookie-parser';
 import { CompactEncrypt } from 'jose';
-import { vi } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { AdminRoleService } from '../admin-role.service';
 import { AuthController } from '../auth.controller';
@@ -49,33 +49,33 @@ export const PROVIDER_ISSUER = 'https://kc.example.com/realms/chat';
 export const JWKS_URI = 'https://kc.example.com/realms/chat/jwks';
 
 export const MOCK_CLIENT = {
-  authorizationUrl: vi
-    .fn()
-    .mockReturnValue('https://keycloak.example.com/auth?state=s&nonce=n'),
-  callbackParams: vi.fn(),
-  callback: vi.fn(),
-  refresh: vi.fn(),
-  userinfo: vi.fn(),
-  revoke: vi.fn().mockResolvedValue(undefined),
-  endSessionUrl: vi
-    .fn()
-    .mockReturnValue('https://keycloak.example.com/end-session'),
+  authorizationUrl: (vi.fn() as Mock).mockReturnValue(
+    'https://keycloak.example.com/auth?state=s&nonce=n',
+  ),
+  callbackParams: vi.fn() as Mock,
+  callback: vi.fn() as Mock,
+  refresh: vi.fn() as Mock,
+  userinfo: vi.fn() as Mock,
+  revoke: (vi.fn() as Mock).mockResolvedValue(undefined),
+  endSessionUrl: (vi.fn() as Mock).mockReturnValue(
+    'https://keycloak.example.com/end-session',
+  ),
   issuer: {
     metadata: { jwks_uri: JWKS_URI } as Record<string, string | undefined>,
   },
 };
 
 export const MOCK_REFRESH_SERVICE = {
-  refresh: vi.fn(),
+  refresh: vi.fn() as Mock,
 };
 
 export const MOCK_BUCKET_SERVICE = {
-  getUserBucket: vi.fn().mockResolvedValue({ bucket: 'test-bucket' }),
+  getUserBucket: (vi.fn() as Mock).mockResolvedValue({ bucket: 'test-bucket' }),
 };
 
 const MOCK_CACHE_MANAGER = {
-  get: vi.fn().mockResolvedValue(undefined),
-  set: vi.fn(),
+  get: (vi.fn() as Mock).mockResolvedValue(undefined),
+  set: vi.fn() as Mock,
 };
 
 /** The spec file's reassignable overrides, read lazily at request time. */
@@ -110,10 +110,10 @@ export const buildAuthApp = async (
   );
 
   const registryMock: Partial<ProviderRegistryService> = {
-    listProviders: vi
-      .fn()
-      .mockReturnValue([{ id: 'keycloak', label: 'Keycloak' }]),
-    getProvider: vi.fn().mockImplementation((id: string) => {
+    listProviders: (vi.fn() as Mock).mockReturnValue([
+      { id: 'keycloak', label: 'Keycloak' },
+    ]),
+    getProvider: (vi.fn() as Mock).mockImplementation((id: string) => {
       if (id !== 'keycloak') {
         const { NotFoundException } = require('@nestjs/common');
         throw new NotFoundException(`Unknown provider: ${id}`);
@@ -130,7 +130,7 @@ export const buildAuthApp = async (
         },
       };
     }),
-    findByIssuer: vi.fn().mockImplementation((issuer: string) => {
+    findByIssuer: (vi.fn() as Mock).mockImplementation((issuer: string) => {
       if (issuer !== PROVIDER_ISSUER) return undefined;
       return {
         client: MOCK_CLIENT,

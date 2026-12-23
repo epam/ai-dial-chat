@@ -13,8 +13,8 @@ import { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs';
 import type { IMetricReader } from '@opentelemetry/sdk-metrics';
 import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
 import { NodeSDK } from '@opentelemetry/sdk-node';
-import type { SpanProcessor } from '@opentelemetry/sdk-trace-base';
-import { BatchSpanProcessor } from '@opentelemetry/sdk-trace-base';
+import type { SpanProcessor } from '@opentelemetry/sdk-trace';
+import { BatchSpanProcessor } from '@opentelemetry/sdk-trace';
 import {
   ATTR_SERVICE_NAME,
   ATTR_SERVICE_VERSION,
@@ -68,7 +68,7 @@ export const buildSpanProcessors = (
 ): SpanProcessor[] =>
   tracesExporter === SingleSignalExporter.None
     ? []
-    : [new BatchSpanProcessor(new OTLPTraceExporter())];
+    : [new BatchSpanProcessor({ exporter: new OTLPTraceExporter() })];
 
 /**
  * Builds log record processors for the selected logs exporter.

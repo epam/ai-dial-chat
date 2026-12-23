@@ -1,7 +1,8 @@
 import { type Conversation } from '@epam/ai-dial-chat-shared';
 import { useRef, useState } from 'react';
-import { vi } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import type {
+  ConversationGenerationLifecycle,
   ConversationStreamChannel,
   ConversationStreamOverlayNotifier,
   ConversationStreamTransport,
@@ -62,7 +63,12 @@ export const useHookHarness = ({
   const conversationRef = useRef<Conversation | null>(conversation);
   conversationRef.current = conversation;
 
-  const generation = {
+  const generation: {
+    startGeneration: Mock<ConversationGenerationLifecycle['startGeneration']>;
+    completeGeneration: Mock<
+      ConversationGenerationLifecycle['completeGeneration']
+    >;
+  } = {
     startGeneration: vi.fn(generationOverride ?? (() => new AbortController())),
     completeGeneration: vi.fn(),
   };

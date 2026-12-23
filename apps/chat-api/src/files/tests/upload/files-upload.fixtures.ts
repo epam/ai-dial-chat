@@ -1,5 +1,5 @@
 import type { ConfigService } from '@nestjs/config';
-import { vi } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import type { EnvironmentVariables } from '../../../config/environment.config';
 import type { DialClientService } from '../../../dial/dial-client.service';
 
@@ -21,9 +21,9 @@ export const makeUploadServiceDeps = (
   } as unknown as ConfigService<EnvironmentVariables>;
 
   const sdkClient: SdkClient = {
-    uploadFile: vi.fn(),
+    uploadFile: vi.fn() as Mock,
   };
-  const fetchCore = vi.fn();
+  const fetchCore = vi.fn() as Mock;
 
   const dialClient = {
     client: sdkClient,

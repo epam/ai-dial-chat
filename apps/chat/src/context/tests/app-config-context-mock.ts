@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { vi } from 'vitest';
+import { vi, type Mock } from 'vitest';
 
 /*
  * Shared mock surface for `context/AppConfigContext`. A spec mocks the real
@@ -20,7 +20,7 @@ import { vi } from 'vitest';
  * default return value on purpose: a spec that renders something reading the
  * config must state the state it wants.
  */
-export const useAppConfig = vi.fn();
+export const useAppConfig = vi.fn() as Mock;
 
 export const useFeatureFlag = vi.fn((_key?: string): boolean => false);
 

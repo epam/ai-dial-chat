@@ -7,9 +7,14 @@ import { loginToolset } from '../../../server-api/toolsets';
 import { useOAuthCallbackCompletion } from '../useOAuthCallbackCompletion';
 
 const exchange = vi.hoisted(() => vi.fn());
+/* The exchange is built when the module loads; Vitest clears mock calls before each test. */
+const exchangeFactoryCalls = vi.hoisted((): unknown[][] => []);
 
 vi.mock('@epam/ai-dial-chat-hooks/oauth', () => ({
-  createOAuthCallbackExchange: vi.fn(() => exchange),
+  createOAuthCallbackExchange: vi.fn((...args: unknown[]) => {
+    exchangeFactoryCalls.push(args);
+    return exchange;
+  }),
   useOAuthCallbackCompletion: vi.fn(),
 }));
 vi.mock('../../../server-api/external-services', () => ({
@@ -31,11 +36,9 @@ describe('useOAuthCallbackCompletion', () => {
 
     renderHook(() => useOAuthCallbackCompletion(options));
 
-    expect(chatHooks.createOAuthCallbackExchange).toHaveBeenCalledWith({
-      loginToolset,
-      signInExternalService,
-      signInOfflineCredentials,
-    });
+    expect(exchangeFactoryCalls).toEqual([
+      [{ loginToolset, signInExternalService, signInOfflineCredentials }],
+    ]);
     expect(chatHooks.useOAuthCallbackCompletion).toHaveBeenCalledWith({
       ...options,
       exchange,
