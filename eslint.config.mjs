@@ -97,8 +97,10 @@ export default [
         'error',
         {
           enforceBuildableLibDependency: true,
-          /* `tools/testing/*.mjs` holds unpublished, test-only helpers that
-             specs across apps and libs share (`skeleton.mjs`). */
+          /*
+           * `tools/testing/*.mjs` holds unpublished, test-only helpers that
+           * specs across apps and libs share (`skeleton.mjs`).
+           */
           allow: [
             '^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$',
             '^.*/tools/testing/[^/]+\\.mjs$',
@@ -165,13 +167,17 @@ export default [
     },
     settings: {
       tailwindcss: {
-        // Absolute: a relative path is resolved against the nearest
-        // package.json of each linted file, and every app and lib has its own.
+        /*
+         * Absolute: a relative path is resolved against the nearest
+         * package.json of each linted file, and every app and lib has its own.
+         */
         cssConfigPath: fileURLToPath(
           new URL('./tools/tailwind/index.css', import.meta.url),
         ),
-        // Replaces the plugin's default list, so the defaults are repeated;
-        // `mergeClasses` (ui-kit) is how most class strings here are built.
+        /*
+         * Replaces the plugin's default list, so the defaults are repeated;
+         * `mergeClasses` (ui-kit) is how most class strings here are built.
+         */
         functions: [
           'mergeClasses',
           'classnames',
@@ -646,8 +652,10 @@ export default [
     },
   },
   {
-    // React Testing Library rules apply only to spec files (this repo's
-    // convention is co-located `*.spec.ts(x)`, never `*.test.ts(x)`).
+    /*
+     * React Testing Library rules apply only to spec files (this repo's
+     * convention is co-located `*.spec.ts(x)`, never `*.test.ts(x)`).
+     */
     files: ['**/*.spec.ts', '**/*.spec.tsx'],
     plugins: {
       'testing-library': testingLibrary,
@@ -665,6 +673,14 @@ export default [
          */
         { assertFunctionNames: ['expect*', '**.expect'] },
       ],
+    },
+  },
+  {
+    // The TypeScript block above covers .ts/.tsx/.js/.jsx only
+    files: ['**/*.{mjs,cjs,mts,cts}'],
+    plugins: { '@stylistic': stylistic },
+    rules: {
+      '@stylistic/multiline-comment-style': ['error', 'starred-block'],
     },
   },
   prettierConfig,

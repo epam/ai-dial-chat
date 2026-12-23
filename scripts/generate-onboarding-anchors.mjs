@@ -28,8 +28,10 @@ const render = () => {
     ({ target, page, element, lookup }) =>
       `| \`${target}\` | ${escapeCell(page)} | ${escapeCell(element)} | ${escapeCell(lookup)} |`,
   );
-  /* One hint per anchor, so an operator can paste the whole catalog into
-   * .env and walk every anchor; titles reuse the catalog's element column. */
+  /*
+   * One hint per anchor, so an operator can paste the whole catalog into
+   * .env and walk every anchor; titles reuse the catalog's element column.
+   */
   const hints = anchors.map(({ target, page, element }) => ({
     id: target,
     target,

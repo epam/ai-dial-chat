@@ -18,8 +18,10 @@ import {
 } from 'node:fs';
 import { join, relative } from 'node:path';
 
-/* The harness matrix in capture order. PenguinStar took the first slot when
-   Sleigh was removed (#9631); the S0 capture at 1cfb11468 keeps Sleigh. */
+/*
+ * The harness matrix in capture order. PenguinStar took the first slot when
+ * Sleigh was removed (#9631); the S0 capture at 1cfb11468 keeps Sleigh.
+ */
 const CURRENT_SCENES = ['penguin-star', 'gift-wrapping', 'cat'];
 const LEGACY_SCENES = ['sleigh', 'gift-wrapping', 'cat'];
 const captureId = process.argv[2];
@@ -40,8 +42,10 @@ if (unknown.length) {
   process.exit(1);
 }
 
-/* Captures from S1 on carry provenance per scene; the 1cfb11468 layout has
-   one top-level record. */
+/*
+ * Captures from S1 on carry provenance per scene; the 1cfb11468 layout has
+ * one top-level record.
+ */
 const sceneEnvironments = SCENES.filter(
   (scene) => results[scene]?.environment,
 ).map((scene) => [scene, results[scene].environment]);

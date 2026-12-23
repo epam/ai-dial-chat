@@ -65,9 +65,11 @@ await Promise.all(
           'return new runtime.TextApiResponse(response) as any;',
           'return new runtime.TextApiResponse(response);',
         )
-        // Fix multipart/form-data generator gap: replace untyped formParams declaration.
-        // Method-shorthand syntax is bivariant in TypeScript, so URLSearchParams (string-only
-        // append) and FormData (string | Blob append) both satisfy this interface.
+        /*
+         * Fix multipart/form-data generator gap: replace untyped formParams declaration.
+         * Method-shorthand syntax is bivariant in TypeScript, so URLSearchParams (string-only
+         * append) and FormData (string | Blob append) both satisfy this interface.
+         */
         .replaceAll(
           'let formParams: { append(param: string, value: any): any };',
           'let formParams: { append(name: string, value: string | Blob): void };',

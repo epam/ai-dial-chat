@@ -86,8 +86,10 @@ export default defineConfig(() => ({
     lib: {
       entry: {
         index: 'src/index.ts',
-        /* Published as `./mcp-app-renderer`, for hosts that load the MCP App
-         * renderer on demand. */
+        /*
+         * Published as `./mcp-app-renderer`, for hosts that load the MCP App
+         * renderer on demand.
+         */
         'mcp-app-renderer': 'src/mcp-app-renderer.ts',
       },
       name: '@epam/ai-dial-attachment-canvas',
