@@ -2645,7 +2645,7 @@ describe('ScheduledTaskDetailPage — completed state', () => {
 
     it('renders no Budget row while the scheduled-task budgets feature is off', async () => {
       holdBudgets([personal, teamA]);
-      loadTask({ dial: { budget: 'ORG/personal' } });
+      loadTask({ properties: { dial: { budget: 'ORG/personal' } } });
       useFeatureFlagMock.mockImplementation(
         (key?: string) => key !== 'scheduledTaskBudgetsEnabled',
       );
@@ -2660,7 +2660,7 @@ describe('ScheduledTaskDetailPage — completed state', () => {
           tasksDefaultBudget: 'PRJ/team-a',
         }),
       );
-      loadTask({ dial: { budget: null } });
+      loadTask({ properties: { dial: { budget: null } } });
       await screen.findByText('displayName:Daily summary');
 
       expect(readBudget()).toMatchObject({
@@ -2674,7 +2674,7 @@ describe('ScheduledTaskDetailPage — completed state', () => {
 
     it('reads Default alone when the task follows Default', async () => {
       holdBudgets([personal, teamA]);
-      loadTask({ dial: { budget: null } });
+      loadTask({ properties: { dial: { budget: null } } });
       await screen.findByText('displayName:Daily summary');
 
       expect(readBudget()).toEqual({
@@ -2685,7 +2685,7 @@ describe('ScheduledTaskDetailPage — completed state', () => {
 
     it('shows an explicit held budget with a tinted icon and its cost object', async () => {
       holdBudgets([personal, teamA]);
-      loadTask({ dial: { budget: 'ORG/personal' } });
+      loadTask({ properties: { dial: { budget: 'ORG/personal' } } });
       await screen.findByText('displayName:Daily summary');
 
       expect(readBudget()).toMatchObject({
@@ -2697,14 +2697,14 @@ describe('ScheduledTaskDetailPage — completed state', () => {
 
     it('shows an explicit budget the user no longer holds as its raw id only', async () => {
       holdBudgets([personal, teamA]);
-      loadTask({ dial: { budget: 'PRJ/old' } });
+      loadTask({ properties: { dial: { budget: 'PRJ/old' } } });
       await screen.findByText('displayName:Daily summary');
 
       expect(readBudget()).toEqual({ title: 'PRJ/old' });
     });
 
     it('passes no budget when the user holds none', async () => {
-      loadTask({ dial: { budget: 'ORG/personal' } });
+      loadTask({ properties: { dial: { budget: 'ORG/personal' } } });
       await screen.findByText('displayName:Daily summary');
 
       expect(screen.getByText('budget:null')).toBeTruthy();
@@ -2720,7 +2720,7 @@ describe('ScheduledTaskDetailPage — completed state', () => {
 
     it('passes the translated field label to the view', async () => {
       holdBudgets([personal]);
-      loadTask({ dial: { budget: 'ORG/personal' } });
+      loadTask({ properties: { dial: { budget: 'ORG/personal' } } });
 
       expect(
         await screen.findByText(

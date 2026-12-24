@@ -1317,7 +1317,7 @@ describe('ScheduledTaskCreatePage', () => {
       );
 
       expect(createScheduledTaskMock.mock.calls[0][0]).not.toHaveProperty(
-        'dial',
+        'properties',
       );
     });
 
@@ -1336,7 +1336,7 @@ describe('ScheduledTaskCreatePage', () => {
       );
 
       expect(createScheduledTaskMock.mock.calls[0][0]).not.toHaveProperty(
-        'dial',
+        'properties',
       );
     });
 
@@ -1362,8 +1362,8 @@ describe('ScheduledTaskCreatePage', () => {
         screen.getByRole('button', { name: 'buttons.create' }),
       );
 
-      expect(createScheduledTaskMock.mock.calls[0][0].dial).toEqual({
-        budget: null,
+      expect(createScheduledTaskMock.mock.calls[0][0].properties).toEqual({
+        dial: { budget: null },
       });
     });
 
@@ -1381,9 +1381,9 @@ describe('ScheduledTaskCreatePage', () => {
         screen.getByRole('button', { name: 'buttons.create' }),
       );
 
-      expect(createScheduledTaskMock.mock.calls[0][0].dial?.budget).toBe(
-        'ORG/personal',
-      );
+      expect(
+        createScheduledTaskMock.mock.calls[0][0].properties?.dial.budget,
+      ).toBe('ORG/personal');
     });
 
     it('shows one budget read-only and submits Default', async () => {
@@ -1397,8 +1397,8 @@ describe('ScheduledTaskCreatePage', () => {
         screen.getByRole('button', { name: 'buttons.create' }),
       );
 
-      expect(createScheduledTaskMock.mock.calls[0][0].dial).toEqual({
-        budget: null,
+      expect(createScheduledTaskMock.mock.calls[0][0].properties).toEqual({
+        dial: { budget: null },
       });
     });
 
