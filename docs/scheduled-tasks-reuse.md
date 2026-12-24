@@ -77,12 +77,12 @@ choose the budget:
   DIAL Core's default budget while held, else no name), computed from data the host already holds (user config and the
   budget list); no request is made for it;
 - sends `properties: { dial: { budget } }` in the create body (`budget: null` for Default) and in the update body
-  only when the user changed it, because an update without `properties` keeps the stored budget.
+  only when the user changed it, because an update without `properties.dial` keeps the stored budget.
   `mapFormValuesToCreateBody` includes `properties` whenever the form value is not `undefined`, and
   `mapScheduledTaskDtoToFormValues` hydrates it from the DTO's `properties.dial.budget` (`null` follows Default).
-  `dial` and `budget` are required whenever `properties` is present, so the BFF refuses `properties: {}`,
-  `properties: { dial: {} }` and a top-level `budget` or `dial` with `400`. The global `X-DIAL-BUDGET` header is
-  ignored on these routes;
+  The presence of `properties.dial` alone says whether a body sets the budget: `budget` is required whenever `dial`
+  is present, so the BFF refuses `properties: { dial: {} }` and a top-level `budget` or `dial` with `400`, and treats
+  `properties: {}` like no `properties`. The global `X-DIAL-BUDGET` header is ignored on these routes;
 - maps the `budgetNotHeld` error code to `errors.budget`;
 - passes the detail view's `budget` display and shows a warning when an update answers `repauseFailed: true`.
 

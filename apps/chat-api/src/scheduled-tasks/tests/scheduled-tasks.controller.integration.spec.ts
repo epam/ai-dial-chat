@@ -230,14 +230,13 @@ describe('scheduled task routes: task budget (integration)', () => {
     ['create', 'post', '/api/v1/scheduled-tasks'],
     ['update', 'put', '/api/v1/scheduled-tasks/sched_123'],
   ] as const)(
-    'returns 400 on %s for a top-level budget or dial, or properties without dial.budget, before any upstream call',
+    'returns 400 on %s for a top-level budget or dial, or a properties.dial without budget, before any upstream call',
     async (_name, method, url) => {
       for (const extra of [
         { budget: 'PRJ/team-a' },
         { dial: { budget: 'PRJ/team-a' } },
         { properties: null },
         { properties: 'PRJ/team-a' },
-        { properties: {} },
         { properties: { dial: null } },
         { properties: { dial: {} } },
       ]) {
@@ -251,18 +250,24 @@ describe('scheduled task routes: task budget (integration)', () => {
     },
   );
 
-  it('returns the stored budget under properties.dial', async () => {
-    const response = await request(app.getHttpServer())
-      .put('/api/v1/scheduled-tasks/sched_123')
-      .send(TASK)
-      .expect(200);
+  it.each([
+    ['without properties', {}],
+    ['with properties but no dial', { properties: {} }],
+  ])(
+    'keeps and returns the stored budget under properties.dial on an update %s',
+    async (_name, extra) => {
+      const response = await request(app.getHttpServer())
+        .put('/api/v1/scheduled-tasks/sched_123')
+        .send({ ...TASK, ...extra })
+        .expect(200);
 
-    expect(response.body.properties).toEqual({
-      dial: { budget: 'PRJ/team-a' },
-    });
-    expect(response.body).not.toHaveProperty('dial');
-    expect(response.body).not.toHaveProperty('budget');
-  });
+      expect(response.body.properties).toEqual({
+        dial: { budget: 'PRJ/team-a' },
+      });
+      expect(response.body).not.toHaveProperty('dial');
+      expect(response.body).not.toHaveProperty('budget');
+    },
+  );
 
   it('returns 400 budgetNotHeld on create for a budget the caller does not hold', async () => {
     const response = await request(app.getHttpServer())

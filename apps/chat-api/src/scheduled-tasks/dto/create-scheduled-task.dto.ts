@@ -18,7 +18,7 @@ import {
   ENTITY_NAME_MAX_LENGTH,
 } from '../../common/validators/entity-field-limits';
 import { ScheduleTriggerDto } from './schedule-trigger.dto';
-import { ScheduledTaskPropertiesDto } from './scheduled-task-properties.dto';
+import { ScheduledTaskPropertiesBodyDto } from './scheduled-task-properties.dto';
 import { ScheduledTaskDto } from './scheduled-task.dto';
 import { IsValidSkillPathLength } from './skill-path-length.validator';
 import {
@@ -104,15 +104,15 @@ export class CreateScheduledTaskBodyDto {
   description?: string;
 
   @ApiPropertyOptional({
-    type: ScheduledTaskPropertiesDto,
+    type: ScheduledTaskPropertiesBodyDto,
     description:
-      'Schedule properties of the task; `properties.dial.budget` is its budget. Omitted on create, the task follows the Scheduled tasks default; omitted on update, the task keeps its budget.',
+      'Schedule properties of the task; `properties.dial.budget` is its budget. Without `properties.dial`, a new task follows the Scheduled tasks default and an updated task keeps its budget.',
   })
   @ValidateIf((_object, value) => value !== undefined)
   @IsObject()
   @ValidateNested()
-  @Type(() => ScheduledTaskPropertiesDto)
-  properties?: ScheduledTaskPropertiesDto;
+  @Type(() => ScheduledTaskPropertiesBodyDto)
+  properties?: ScheduledTaskPropertiesBodyDto;
 }
 
 export class CreatedScheduledTaskDto extends ScheduledTaskDto {}

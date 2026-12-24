@@ -11060,7 +11060,7 @@
         "tags": ["scheduled-tasks"]
       },
       "put": {
-        "description": "Updates an existing DIAL Scheduler schedule for the authenticated session user. Omitting skillUrls preserves saved references; [] removes them. With `features.scheduledTaskBudgetsEnabled` on, omitting `properties` keeps the stored budget; with it off, `properties.dial.budget` is ignored and a valid `X-DIAL-BUDGET` request header replaces the stored header (an update without it keeps the stored one). A task that was paused stays paused; when the BFF cannot pause it again the response carries `repauseFailed: true`. Invalidates the scheduled tasks list cache on success.",
+        "description": "Updates an existing DIAL Scheduler schedule for the authenticated session user. Omitting skillUrls preserves saved references; [] removes them. With `features.scheduledTaskBudgetsEnabled` on, omitting `properties.dial` keeps the stored budget; with it off, `properties.dial.budget` is ignored and a valid `X-DIAL-BUDGET` request header replaces the stored header (an update without it keeps the stored one). A task that was paused stays paused; when the BFF cannot pause it again the response carries `repauseFailed: true`. Invalidates the scheduled tasks list cache on success.",
         "operationId": "updateScheduledTask",
         "parameters": [
           {
@@ -23990,7 +23990,7 @@
         "type": "object",
         "properties": {
           "dial": {
-            "description": "DIAL settings of the task (`properties.dial` of the schedule). Required whenever `properties` is present.",
+            "description": "DIAL settings of the task (`properties.dial` of the schedule).",
             "allOf": [
               {
                 "$ref": "#/components/schemas/ScheduledTaskDialDto"
@@ -24189,6 +24189,19 @@
         },
         "required": ["statusCode", "message", "error"]
       },
+      "ScheduledTaskPropertiesBodyDto": {
+        "type": "object",
+        "properties": {
+          "dial": {
+            "description": "DIAL settings of the task (`properties.dial` of the schedule). Present, it sets the budget; omitted, a new task follows the Scheduled tasks default and an updated task keeps its budget.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ScheduledTaskDialDto"
+              }
+            ]
+          }
+        }
+      },
       "CreateScheduledTaskBodyDto": {
         "type": "object",
         "properties": {
@@ -24230,10 +24243,10 @@
             "example": "Summarizes unread inbox items every morning"
           },
           "properties": {
-            "description": "Schedule properties of the task; `properties.dial.budget` is its budget. Omitted on create, the task follows the Scheduled tasks default; omitted on update, the task keeps its budget.",
+            "description": "Schedule properties of the task; `properties.dial.budget` is its budget. Without `properties.dial`, a new task follows the Scheduled tasks default and an updated task keeps its budget.",
             "allOf": [
               {
-                "$ref": "#/components/schemas/ScheduledTaskPropertiesDto"
+                "$ref": "#/components/schemas/ScheduledTaskPropertiesBodyDto"
               }
             ]
           }
@@ -24575,10 +24588,10 @@
             "example": "Summarizes unread inbox items every morning"
           },
           "properties": {
-            "description": "Schedule properties of the task; `properties.dial.budget` is its budget. Omitted on create, the task follows the Scheduled tasks default; omitted on update, the task keeps its budget.",
+            "description": "Schedule properties of the task; `properties.dial.budget` is its budget. Without `properties.dial`, a new task follows the Scheduled tasks default and an updated task keeps its budget.",
             "allOf": [
               {
-                "$ref": "#/components/schemas/ScheduledTaskPropertiesDto"
+                "$ref": "#/components/schemas/ScheduledTaskPropertiesBodyDto"
               }
             ]
           }

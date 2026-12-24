@@ -1,6 +1,6 @@
 ## 1. Chat API contract
 
-- [x] 1.1 Replace `ScheduledTaskDialDto` as the body and DTO field with `ScheduledTaskPropertiesDto` (`properties.dial.budget`, `dial` and `budget` required) in `CreateScheduledTaskBodyDto` and `ScheduledTaskDto`; read `body.properties?.dial.budget` in the service, report `properties.dial.budget` in `budgetNotHeld`, and map the stored budget to `properties.dial` in `fromUpstreamSchedule`.
+- [x] 1.1 Replace `ScheduledTaskDialDto` as the body and DTO field with `ScheduledTaskPropertiesBodyDto` in `CreateScheduledTaskBodyDto` (`properties.dial.budget`, `dial` optional, `budget` required whenever `dial` is present) and `ScheduledTaskPropertiesDto` in `ScheduledTaskDto` (`dial` and `budget` required); read `body.properties?.dial?.budget` in the service and key an update's kept budget on `properties.dial`, report `properties.dial.budget` in `budgetNotHeld`, and map the stored budget to `properties.dial` in `fromUpstreamSchedule`.
 
   **Verification**
 

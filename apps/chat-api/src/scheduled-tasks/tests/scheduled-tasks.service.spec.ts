@@ -914,26 +914,30 @@ describe('ScheduledTasksService', () => {
         expect(userBudgets.getUserBudgets).not.toHaveBeenCalled();
       });
 
-      it('keeps the stored dial budget and reads no DIAL Core budgets when the body omits budget', async () => {
-        const { service, userBudgets } = makeService({
-          stored: storedExplicit('PRJ/team-a'),
-        });
+      it.each([
+        ['properties', undefined],
+        ['properties.dial', {}],
+      ])(
+        'keeps the stored dial budget and reads no DIAL Core budgets when the body omits %s',
+        async (_omitted, properties) => {
+          const { service, userBudgets } = makeService({
+            stored: storedExplicit('PRJ/team-a'),
+          });
 
-        await service.updateScheduledTask(
-          'user-1',
-          'token',
-          'sched_123',
-          taskBody,
-        );
+          await service.updateScheduledTask('user-1', 'token', 'sched_123', {
+            ...taskBody,
+            properties,
+          });
 
-        const { body } = sentCall('PUT');
-        expect(body.properties.dial.budget).toBe('PRJ/team-a');
-        expect(body.properties.extra_headers).toEqual({
-          'X-DIAL-BUDGET': 'PRJ/team-a',
-        });
-        expect(body.metadata).toEqual({ other: 'x' });
-        expect(userBudgets.getUserBudgets).not.toHaveBeenCalled();
-      });
+          const { body } = sentCall('PUT');
+          expect(body.properties.dial.budget).toBe('PRJ/team-a');
+          expect(body.properties.extra_headers).toEqual({
+            'X-DIAL-BUDGET': 'PRJ/team-a',
+          });
+          expect(body.metadata).toEqual({ other: 'x' });
+          expect(userBudgets.getUserBudgets).not.toHaveBeenCalled();
+        },
+      );
 
       it('keeps a stored Default task on Default when the body omits budget', async () => {
         const { service } = makeService({

@@ -4,7 +4,7 @@
 
 ## What Changes
 
-- **BREAKING** `POST /api/v1/scheduled-tasks` and `PUT /api/v1/scheduled-tasks/:scheduleId` take `properties: { dial: { budget } }` (`ScheduledTaskPropertiesDto`) instead of `dial: { budget }`. `dial` and `budget` are required whenever `properties` is present, so the presence of `properties` alone says whether the budget is set. A top-level `budget` or `dial`, a non-object `properties`, `properties: {}` and `properties: { dial: {} }` are refused with `400`. Omitting `properties` keeps its meaning: Default on create, the stored budget on update.
+- **BREAKING** `POST /api/v1/scheduled-tasks` and `PUT /api/v1/scheduled-tasks/:scheduleId` take `properties: { dial: { budget } }` (`ScheduledTaskPropertiesBodyDto`) instead of `dial: { budget }`. `budget` is required whenever `dial` is present, so the presence of `properties.dial` alone says whether the budget is set, and a field added to `properties` later does not make clients resend the budget. A top-level `budget` or `dial`, a non-object `properties` and `properties: { dial: {} }` are refused with `400`. A body without `properties.dial` (no `properties`, or `properties: {}`) keeps the old meaning of an omitted budget: Default on create, the stored budget on update.
 - **BREAKING** `ScheduledTaskDto` (get, create and update responses) returns `properties: { dial: { budget } }` instead of `dial: { budget }`; list items still carry neither.
 - A `budgetNotHeld` refusal of create or update names the field `properties.dial.budget`.
 - `mapFormValuesToCreateBody` and `mapScheduledTaskDtoToFormValues` (`libs/chat-hooks`) and the detail page's Budget row read and write `properties.dial.budget`. The form value in `libs/scheduled-tasks` stays `budget`.

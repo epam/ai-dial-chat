@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsDefined,
@@ -14,7 +14,7 @@ import { IsBudgetId } from '../../common/validators/budget-id.validator';
 
 /**
  * DIAL settings of a scheduled task, kept by DIAL Scheduler under `properties.dial`.
- * `budget` is required whenever `dial` is present, so the presence of `properties`
+ * `budget` is required whenever `dial` is present, so the presence of `properties.dial`
  * alone says whether a body sets the budget.
  */
 export class ScheduledTaskDialDto {
@@ -33,12 +33,30 @@ export class ScheduledTaskDialDto {
   budget!: string | null;
 }
 
-/** Schedule properties a scheduled task exposes, in the shape DIAL Scheduler stores them. */
+/**
+ * Schedule properties a create or update body may set. Only `dial` exists today; each field is optional and
+ * keyed on its own presence, so a field added here later does not make clients resend the budget.
+ */
+export class ScheduledTaskPropertiesBodyDto {
+  @ApiPropertyOptional({
+    type: ScheduledTaskDialDto,
+    description:
+      'DIAL settings of the task (`properties.dial` of the schedule). Present, it sets the budget; omitted, ' +
+      'a new task follows the Scheduled tasks default and an updated task keeps its budget.',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject()
+  @ValidateNested()
+  @Type(() => ScheduledTaskDialDto)
+  dial?: ScheduledTaskDialDto;
+}
+
+/** Schedule properties a scheduled task response carries: today only its DIAL settings. */
 export class ScheduledTaskPropertiesDto {
   @ApiProperty({
     type: ScheduledTaskDialDto,
     description:
-      'DIAL settings of the task (`properties.dial` of the schedule). Required whenever `properties` is present.',
+      'DIAL settings of the task (`properties.dial` of the schedule).',
   })
   @IsDefined()
   @IsObject()

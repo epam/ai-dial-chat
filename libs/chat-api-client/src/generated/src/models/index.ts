@@ -3873,11 +3873,11 @@ export interface CreateScheduledTaskBodyDto {
    */
   description?: string;
   /**
-   * Schedule properties of the task; `properties.dial.budget` is its budget. Omitted on create, the task follows the Scheduled tasks default; omitted on update, the task keeps its budget.
-   * @type {ScheduledTaskPropertiesDto}
+   * Schedule properties of the task; `properties.dial.budget` is its budget. Without `properties.dial`, a new task follows the Scheduled tasks default and an updated task keeps its budget.
+   * @type {ScheduledTaskPropertiesBodyDto}
    * @memberof CreateScheduledTaskBodyDto
    */
-  properties?: ScheduledTaskPropertiesDto;
+  properties?: ScheduledTaskPropertiesBodyDto;
 }
 /**
  *
@@ -10112,11 +10112,24 @@ export type ScheduledTaskErrorCode =
 /**
  *
  * @export
+ * @interface ScheduledTaskPropertiesBodyDto
+ */
+export interface ScheduledTaskPropertiesBodyDto {
+  /**
+   * DIAL settings of the task (`properties.dial` of the schedule). Present, it sets the budget; omitted, a new task follows the Scheduled tasks default and an updated task keeps its budget.
+   * @type {ScheduledTaskDialDto}
+   * @memberof ScheduledTaskPropertiesBodyDto
+   */
+  dial?: ScheduledTaskDialDto;
+}
+/**
+ *
+ * @export
  * @interface ScheduledTaskPropertiesDto
  */
 export interface ScheduledTaskPropertiesDto {
   /**
-   * DIAL settings of the task (`properties.dial` of the schedule). Required whenever `properties` is present.
+   * DIAL settings of the task (`properties.dial` of the schedule).
    * @type {ScheduledTaskDialDto}
    * @memberof ScheduledTaskPropertiesDto
    */
@@ -12373,11 +12386,11 @@ export interface UpdateScheduledTaskBodyDto {
    */
   description?: string;
   /**
-   * Schedule properties of the task; `properties.dial.budget` is its budget. Omitted on create, the task follows the Scheduled tasks default; omitted on update, the task keeps its budget.
-   * @type {ScheduledTaskPropertiesDto}
+   * Schedule properties of the task; `properties.dial.budget` is its budget. Without `properties.dial`, a new task follows the Scheduled tasks default and an updated task keeps its budget.
+   * @type {ScheduledTaskPropertiesBodyDto}
    * @memberof UpdateScheduledTaskBodyDto
    */
-  properties?: ScheduledTaskPropertiesDto;
+  properties?: ScheduledTaskPropertiesBodyDto;
 }
 /**
  *

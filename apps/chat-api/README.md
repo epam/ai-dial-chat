@@ -81,16 +81,17 @@ header and leaves the choice to the Scheduler, which resolves it per run. The BF
 no budget mark into `metadata` and never rewrites a schedule because a default changed. The write rules are in
 `buildBudgetProperties` of `scheduled-tasks.mapper.ts`.
 
-The create and update bodies carry the budget as `properties: { dial: { budget } }` (`ScheduledTaskPropertiesDto`,
-the same path the schedule stores it under); `dial` and its `budget` are required whenever `properties` is present, so a
-top-level `budget` or `dial`, `properties: {}` and `properties: { dial: {} }` are refused with `400`. Omitting
-`properties` means Default on create and keeps the stored budget on update.
+The create and update bodies carry the budget as `properties: { dial: { budget } }` (`ScheduledTaskPropertiesBodyDto`,
+the same path the schedule stores it under). The presence of `properties.dial` alone says whether a body sets the
+budget: `budget` is required whenever `dial` is present, so a top-level `budget` or `dial` and `properties: { dial: {} }`
+are refused with `400`. Without `properties.dial` (no `properties`, or `properties: {}`) a new task is Default and an
+update keeps the stored budget, so a field added to `properties` later does not make clients resend the budget.
 
 Reading a task (`properties.dial.budget` of `ScheduledTaskDto`, `properties` absent on list items): an object
 `properties.dial` of the schedule decides (its string `budget` is explicit, anything else is Default); without it an
 `X-DIAL-BUDGET` entry of `extra_headers`, in any letter case, is the explicit budget and no entry is Default
-(`readTaskBudget`). `properties.dial.budget: null` is the only Default marker. An update without `properties` keeps the
-stored budget (a legacy header is copied into `properties.dial.budget` and kept) and reads no DIAL Core budgets; an
+(`readTaskBudget`). `properties.dial.budget: null` is the only Default marker. An update without `properties.dial` keeps
+the stored budget (a legacy header is copied into `properties.dial.budget` and kept) and reads no DIAL Core budgets; an
 explicit budget in a body is checked with `UserBudgetsService.assertBudgetsHeld` (`400` `budgetNotHeld`, `field`
 `properties.dial.budget`).
 

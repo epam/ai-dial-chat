@@ -143,7 +143,7 @@ export class ScheduledTasksService {
     await this.preconditions.validateConfiguration(body, accessToken, bucket);
     const { isBudgetsEnabled, budgetHeader } = budgetRequest;
     const budget = isBudgetsEnabled
-      ? (body.properties?.dial.budget ?? null)
+      ? (body.properties?.dial?.budget ?? null)
       : (budgetHeader ?? null);
     if (isBudgetsEnabled) await this.assertBudgetHeld(accessToken, budget);
     const payload = toUpstreamSchedulePayload(
@@ -242,7 +242,7 @@ export class ScheduledTasksService {
     if (isBudgetsEnabled) {
       await this.assertBudgetHeld(
         accessToken,
-        body.properties?.dial.budget ?? null,
+        body.properties?.dial?.budget ?? null,
       );
     }
     const wasPaused = await this.completion.resolveIsPaused(saved, accessToken);
@@ -272,7 +272,7 @@ export class ScheduledTasksService {
   }
 
   /**
-   * Picks the budget an update writes. With the flag on, a body without `properties` keeps the budget the
+   * Picks the budget an update writes. With the flag on, a body without `properties.dial` keeps the budget the
    * task holds (no DIAL Core read, so a Core outage does not block an edit). With it off, the request
    * header wins and an update without it keeps the stored header, because the client sends none while
    * its budget list is not loaded.
@@ -292,9 +292,8 @@ export class ScheduledTasksService {
         null
       );
     }
-    return body.properties === undefined
-      ? readTaskBudget(saved)
-      : body.properties.dial.budget;
+    const dial = body.properties?.dial;
+    return dial === undefined ? readTaskBudget(saved) : dial.budget;
   }
 
   /**
