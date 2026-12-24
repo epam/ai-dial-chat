@@ -1,4 +1,10 @@
-## ADDED Requirements
+# catalog-browse-layout Specification
+
+## Purpose
+
+Defines the full-width Browse content column on the catalog page and the name and version layout of `@epam/ai-dial-catalog` Browse and Favorites cards.
+
+## Requirements
 
 ### Requirement: The catalog page renders its content in a 1600 px column
 

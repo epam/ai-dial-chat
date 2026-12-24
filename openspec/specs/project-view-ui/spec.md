@@ -354,7 +354,12 @@ States are checked in the table's order, so `isAccessDenied` wins over `hasError
 
 **Delete.**
 
-- The page opens `ProjectDeleteConfirmation` (`apps/chat/src/components/ProjectDeleteConfirmation/ProjectDeleteConfirmation.tsx`), the app's one project delete confirmation, which renders `DeleteConfirmationDrawer` (`@epam/ai-dial-chat-shared`) — the side panel the catalog shows for an item — with a danger identity card (`identityVariant={ConfirmationPopupVariant.Danger}`) holding the project name. Its title is `buttons.delete`, and its labels are the shared confirm, cancel and close labels. It has one body whatever the chat count: the `catalog.details.delete.confirmMessage` message ("Are you sure you want to delete **name**? This action is permanent and cannot be undone."), the consequences `catalog.details.delete.consequenceSharedConfigurations` and `catalog.details.delete.consequenceUsersLoseAccess`, and the final "Cannot be undone" bullet.
+- The page opens `ProjectDeleteConfirmation` (`apps/chat/src/components/ProjectDeleteConfirmation/ProjectDeleteConfirmation.tsx`), the app's one project delete confirmation, which renders `DeleteConfirmationDrawer` (`@epam/ai-dial-chat-shared`) — the side panel the catalog shows for an item — with a danger identity card (`identityVariant={ConfirmationPopupVariant.Danger}`) holding the project name. Its title is `buttons.delete`, and its labels are the shared confirm, cancel and close labels. Its body is the `catalog.details.delete.confirmMessage` message ("Are you sure you want to delete **name**? This action is permanent and cannot be undone.") and these consequences, in order:
+  - when the project has chats (`conversationCount > 0`), the `projects.actions.deleteChatsConsequence` message, pluralized by `count`, because the chats are files in the project's `conversations/` folder and the delete removes them with it. A project without chats shows no chats bullet;
+  - `catalog.details.delete.consequenceSharedConfigurations` and `catalog.details.delete.consequenceUsersLoseAccess`;
+  - the final "Cannot be undone" bullet.
+- `ProjectDeleteConfirmation` takes a required `conversationCount: number`. Both callers pass the loaded `ProjectDetailsDto.conversationCount`: the view page, and `PinnedProjectActionOverlays` (`apps/chat/src/components/PinnedProjectActionOverlays/PinnedProjectActionOverlays.tsx`) for the sidebar's Delete.
+- The count changes only on load or a watch event, the watch may be unavailable, and `contentVersion` excludes conversations, so a `409` cannot catch a stale count. Opening Delete therefore re-reads the project silently, without the loading state: the view page calls `useProject().refresh()` and leaves the page when it answers not found or access lost, as a watch event does; the sidebar calls `usePinnedProjectChats().refresh(projectId)` from `apps/chat/src/hooks/projects/usePinnedProjectsPanel.ts`. The drawer opens at once and updates its chats bullet when the re-read answers.
 - Confirming calls `deleteProject(id, contentVersion)`, and the drawer shows `isLoading` while the request runs.
 - **Success:** `notifyOperationSuccess(NotifiableEntity.Project, EntityOperation.Deleted, { name })`, then `replacePinnedProjectId(id, null)` (the BFF already removed the pin), then `navigate(ROUTES.Projects, { replace: true })`, so Back does not reopen the deleted project.
 - **`409 project-changed`:** close the drawer, show `showErrorNotification` with `projects.errors.changedElsewhere`, and call `retry()`.
@@ -394,6 +399,13 @@ New `en.json` keys, with matching `ShareI18nKeys` members:
 | `share.visibilityNoteProject` | `VisibilityNoteProject` | This project, its chats and its updates will be visible to users with the link. |
 | `share.visibilityNoteEditProject` | `VisibilityNoteEditProject` | Anyone with the link will be able to view and edit this project and chat in it. |
 
+New `en.json` keys, with a matching `ProjectsI18nKeys` member:
+
+| Key | `ProjectsI18nKeys` member | English |
+| --- | --- | --- |
+| `projects.actions.deleteChatsConsequence_one` | `ActionsDeleteChatsConsequence` | The {{count}} chat in this project will be deleted |
+| `projects.actions.deleteChatsConsequence_other` | `ActionsDeleteChatsConsequence` | All {{count}} chats in this project will be deleted |
+
 Every key SHALL exist in every locale file.
 
 `NotifiableEntity` (`apps/chat/src/types/entity-notification.ts`) gains `Project`, with its entries in `apps/chat/src/utils/entity-notification.ts`.
@@ -405,8 +417,19 @@ Every key SHALL exist in every locale file.
 
 #### Scenario: Delete confirmation is a side panel
 
-- **WHEN** the user chooses Delete
+- **WHEN** the user chooses Delete on a project with `conversationCount: 0`
 - **THEN** a side panel named `buttons.delete` opens with the catalog delete message and the bullets `catalog.details.delete.consequenceSharedConfigurations`, `catalog.details.delete.consequenceUsersLoseAccess` and the final "Cannot be undone"
+
+#### Scenario: Delete confirmation names the chats deleted with the project
+
+- **WHEN** the user chooses Delete on a project with `conversationCount: 2`, from the view page or from the project's ⋮ menu in the sidebar
+- **THEN** the first bullet is `projects.actions.deleteChatsConsequence` with `count: 2` ("All 2 chats in this project will be deleted"), followed by the bullets of a project without chats
+
+#### Scenario: Delete confirmation counts the chats changed since load
+
+- **WHEN** the project watch is unavailable, and a chat was created in a project loaded with `conversationCount: 0`, or the only chat of a project loaded with `conversationCount: 1` was deleted
+- **AND** the user chooses Delete, from the view page or from the project's ⋮ menu in the sidebar
+- **THEN** the project is re-read, and the drawer shows the chats bullet with `count: 1` in the first case and no chats bullet in the second
 
 #### Scenario: Delete on a changed project
 

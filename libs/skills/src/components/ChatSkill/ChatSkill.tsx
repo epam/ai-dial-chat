@@ -91,7 +91,7 @@ export const ChatSkill: FC<ChatSkillProps> = ({
   }, [slash, labelClassName]);
 
   /*
-   * Branch order matches `openspec/changes/archive/2026-09-29-add-unresolved-skill-indicator/design.md` Decision 1: an unresolved url takes
+   * Branch order: an unresolved url takes
    * precedence over the unsupported-model state, which takes precedence
    * over the normal description + "View details" content.
    */

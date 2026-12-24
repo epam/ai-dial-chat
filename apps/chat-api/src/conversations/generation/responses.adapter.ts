@@ -159,9 +159,7 @@ export class ResponsesAdapter {
   }
 
   /**
-   * Attachment mapping (see
-   * `openspec/changes/archive/2026-09-26-extend-responses-api-capabilities/proposal.md` for the
-   * full live-test findings behind this). DIAL's own `custom_content
+   * Attachment mapping, based on live tests against Core. DIAL's own `custom_content
    * .attachments` passthrough (mirroring Chat Completions) does not work on
    * this endpoint — confirmed live, Core reports no image seen. Mapping to
    * OpenAI-native content parts instead does work, but only for images:

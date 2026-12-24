@@ -5,9 +5,7 @@ Proves `@epam/ai-dial-chat-hooks`'s published `exports`/`peerDependenciesMeta`/
 **packed tarball** — never the monorepo's `@epam/source` resolution condition,
 which points straight at `src/` and bypasses the packaging boundary entirely —
 into its own isolated `node_modules`, then typechecks and production-bundles a
-small consumer file against it. See the archived
-`2026-09-03-modularize-chat-hooks-package-exports` design, D5, for the full
-rationale.
+small consumer file against it.
 
 ## Running
 

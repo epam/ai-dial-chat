@@ -15,9 +15,9 @@ import {
 
 /*
  * Thin orchestrator for the conversations controllers. Every method here delegates
- * to exactly one of the four focused conversation services below — see
- * openspec/changes/archive/2026-08-07-split-conversation-service/design.md for the ownership
- * map and why the split follows this boundary. Pure 1:1 delegates are bound
+ * to exactly one of the four focused conversation services below (persistence,
+ * listing, lifecycle, streaming), each owning its own slice of DIAL Core I/O.
+ * Pure 1:1 delegates are bound
  * property references; only `generateTitle`/`markConversationViewed` carry
  * a line of glue (path qualification / URL building) so they stay as methods.
  */

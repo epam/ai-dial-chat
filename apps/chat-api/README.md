@@ -55,7 +55,7 @@ Scheduler completion payload. Detail/create/update responses expose optional
 worker. The Scheduler integration contract covers persistence, explicit removal,
 and forwarding skills with optional instructions through the existing offline
 execution flow, as defined in the
-[change design](../../openspec/changes/archive/2026-09-24-add-scheduled-task-skills/design.md).
+[scheduled tasks API spec](../../openspec/specs/scheduled-tasks-api/spec.md).
 
 NestJS backend-for-frontend for the AI DIAL Chat platform. It terminates
 authentication, brokers every call to DIAL Core, exposes a versioned REST API to
