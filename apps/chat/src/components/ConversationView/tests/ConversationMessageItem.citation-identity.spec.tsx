@@ -394,8 +394,7 @@ describe('ConversationMessageItem', () => {
      * Fixture trimmed from a user-confirmed reproduction of [#8822](https://github.com/epam/ai-dial-chat/issues/8822): the
      * assistant response's `content`/`custom_content.annotations`, source URL
      * replaced with a test value, execution history/model state omitted.
-     * Findings from that payload (recorded in task 4.1 of
-     * `openspec/changes/archive/2026-09-16-fix-repeated-citation-popup-identity/tasks.md`):
+     * Findings from that payload:
      * source is a PDF (not the issue's original DOCX); `ff3390`/`7bba1b` each
      * occur twice in `content` against exactly one annotation each (no
      * `index`); `ff3390`'s annotation carries two `pdf_region` selectors. This

@@ -82,6 +82,10 @@ the user explicitly asks; otherwise the report goes to the chat.
 
 ## Typography: the kit scale only
 
+The kit-scale check covers `apps/*` and `libs/*` alike;
+`scripts/validate-lib-theming.mjs` only checks that a lib's scale class
+arrives through a `*ClassName` prop.
+
 The rule is in `.claude/rules/all-tsx.md` "Typography: the kit scale only",
 and lint enforces it with `scripts/validate-kit-typography.mjs`. The scanner
 reuses those checks (`custom-typography-*`, `redefined-kit-typography`,

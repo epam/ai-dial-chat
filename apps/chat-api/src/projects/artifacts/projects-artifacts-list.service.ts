@@ -108,9 +108,8 @@ const toItem = (
  * Lists visible files at every depth under a project's `artifacts/` folder,
  * where the agents of its chats save their outputs, newest first. Dotfiles
  * and files inside dot-folders are excluded. The archive snapshot
- * carries no times, so the order comes from Core's file metadata
- * (`openspec/changes/archive/2026-11-02-add-project-view-outputs/design.md`
- * D1). Every item is returned: Core caps a project at 1,000 files. Logs carry
+ * carries no times, so the order comes from Core's file metadata.
+ * Every item is returned: Core caps a project at 1,000 files. Logs carry
  * counts only, never names.
  */
 @Injectable()

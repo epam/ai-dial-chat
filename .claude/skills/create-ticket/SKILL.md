@@ -32,7 +32,7 @@ Examples:
 - `/create-ticket task: refactor Sidebar for reuse in entity lists`
 - `/create-ticket infra: add LOG_LEVEL to prod`
 - `/create-ticket from spec` — from the openspec changes on the current branch
-- `/create-ticket openspec/changes/archive/2026-06-15-file-dnd-overlay` — from a specific change
+- `/create-ticket openspec/changes/archive/2026-09-30-mcp-apps-support` — from a specific change
 - `/create-ticket update #123` — add details to an existing issue
 
 ---

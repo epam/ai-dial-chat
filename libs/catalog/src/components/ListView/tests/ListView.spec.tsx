@@ -297,7 +297,9 @@ describe('ListView', () => {
       <ListView
         type={CatalogEntityType.Model}
         items={[makeItem({ id: 'x', name: 'x' })]}
-        styles={{ colors: { folderIcon: '#7c3aed' } }}
+        styles={{
+          colors: { folderIcon: '#7c3aed', selectedRowBorder: '#0f766e' },
+        }}
       />,
     );
 
@@ -306,6 +308,9 @@ describe('ListView', () => {
     const root = container.firstElementChild as HTMLElement;
     expect(root.style.getPropertyValue('--cat-list-folder-icon')).toBe(
       '#7c3aed',
+    );
+    expect(root.style.getPropertyValue('--cat-list-selected-border')).toBe(
+      '#0f766e',
     );
     expect(root.getAttribute('style')).not.toContain('--cat-list-bg');
     expect(root.getAttribute('style')).not.toContain(
