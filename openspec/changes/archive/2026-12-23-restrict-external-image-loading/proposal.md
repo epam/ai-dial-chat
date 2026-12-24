@@ -8,10 +8,10 @@ F-01 describes an assistant-controlled image URL carrying conversation content t
 
 ### Solution
 
-- **BREAKING** Replace `MARKDOWN_IMAGE_ALLOWED_ORIGINS` with `CONTENT_IMAGE_ALLOWED_ORIGINS` across Markdown, attachments and HTML previews. Use `content.allowedImageOrigins` in the local registry and `contentImageAllowedOrigins` inside the app. Preserve the v1 JSON field `markdownImageAllowedOrigins`. No legacy ENV alias.
+- **BREAKING** Replace `MARKDOWN_IMAGE_ALLOWED_ORIGINS` with `CONTENT_IMAGE_ALLOWED_ORIGINS` across Markdown, attachments and HTML previews. Use `content.allowedImageOrigins` in the local registry and `contentImageAllowedOrigins` inside the app. Rename the unreleased v1 JSON field `markdownImageAllowedOrigins` to `contentImageAllowedOrigins`. No legacy ENV or field alias.
 - **BREAKING** Apply the existing policy in `apps/chat/src/context/MarkdownImagePolicyHost.tsx:24` to message images, including stages, Sources, the message editor, Canvas and image URLs sent to application visualizers. Keep `CONTENT_IMAGE_ALLOWED_ORIGINS` empty by default. Allow supported DIAL files, project files and local previews.
 - Give the shared mapper and card an explicit blocked state. Remove the raw URL fallback for refused images in `libs/chat-shared/src/utils/message-attachment-to-display.ts:57` and `libs/attachment-input/src/components/AttachmentCard/Attachments/Image.tsx:73`. Preserve the existing loading skeleton for permitted thumbnails. Show a translated placeholder for denied ones. Keep local removal available in the editor.
-- **BREAKING** Remove unrestricted HTTPS from the shell image policy in `apps/chat-api/src/config/csp.ts` in both CSP modes. Retire `CSP_IMG_SRC_ALLOW_HTTPS` and reject explicit opt-outs at startup. Add an empty-by-default, server-only `UI_IMAGE_ALLOWED_ORIGINS` for explicitly trusted UI hosts.
+- **BREAKING** Remove unrestricted HTTPS from the shell image policy in `apps/chat-api/src/config/csp.ts` in both CSP modes. Retire `CSP_IMG_SRC_ALLOW_HTTPS`; the BFF no longer reads it. Add an empty-by-default, server-only `UI_IMAGE_ALLOWED_ORIGINS` for explicitly trusted UI hosts.
 - **BREAKING** Allow external images in HTML files, in-memory previews and inline widgets only from `CONTENT_IMAGE_ALLOWED_ORIGINS`. Block external stylesheets, fonts and media. Extend existing optional CSP reporting to those responses.
 
 ### Non-goals
@@ -49,7 +49,7 @@ No change to the QuickApps tool, Core interceptors, stored conversations, third-
 
 ## Impact
 
-The app injects decisions through `AttachmentDisplayResolvers` and passes labels into shared libraries. Reuse `chat.blockedExternalImage` and `attachments.imageLoadingLabel`. The `getClientConfig` response shape stays compatible. No new provider, business endpoint, SDK method, dependency or translation is required.
+The app injects decisions through `AttachmentDisplayResolvers` and passes labels into shared libraries. Reuse `chat.blockedExternalImage` and `attachments.imageLoadingLabel`. The `getClientConfig` response renames one unreleased field. No new provider, business endpoint, SDK method, dependency or translation is required.
 
 | Option | Coverage and cost | Compatibility |
 | --- | --- | --- |

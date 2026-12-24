@@ -1,6 +1,11 @@
 import { ValidateBy } from 'class-validator';
 import { IFRAME_ORIGIN_PATTERN } from './env-patterns';
 
+/**
+ * Split a comma-separated origin setting into trimmed, non-empty entries.
+ * An absent or empty value yields an empty list. Entries are not validated
+ * here; pair this transform with `IsOriginList`.
+ */
 export const parseOriginList = (value: unknown): string[] => {
   if (value == null || value === '') return [];
   return String(value)

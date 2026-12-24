@@ -12,7 +12,7 @@ Prevent automatic requests to disallowed image origins before the browser receiv
 
 Rename the environment setting to `CONTENT_IMAGE_ALLOWED_ORIGINS`, the local-only registry key to `content.allowedImageOrigins` and the app context field to `contentImageAllowedOrigins`. The user confirmed the old variable has no adopters. Retire the old environment and registry spellings without aliases. A missing new value means an empty list. Keep the existing Markdown provider and hook names to avoid unrelated library API churn. `UI_IMAGE_ALLOWED_ORIGINS` stays server-only.
 
-Retain the v1 JSON property `ClientConfigDto.markdownImageAllowedOrigins`. Removing it would require a versioned API migration under `apps/chat-api/AGENTS.md` §2. Update its Swagger description and regenerate the SDK with the same response shape. Map the property once in `AppConfigContext` via `HiddenConfigFields`, `AppConfigOverrides` and `toProviderState`. The policy reads only the new app field. The app keeps using the normal method through `apps/chat/src/server-api/app-config.api.ts`. Preserve the existing config cache and background refresh contract. An initial failure or invalid list denies cross-origin message images. An unsuccessful refresh keeps the last accepted policy. On a successful restriction, prevent new loads and retries from existing views, including the open Canvas. Document CSP changes take effect after reloading the document.
+Rename the v1 JSON property to `ClientConfigDto.contentImageAllowedOrigins` and regenerate the SDK. The former `markdownImageAllowedOrigins` arrived on `development` shortly before this change and is in no release branch or tag, so no released client reads it and no versioned migration under `apps/chat-api/AGENTS.md` §2 is needed. Map the property once in `AppConfigContext` via `HiddenConfigFields`, `AppConfigOverrides` and `toProviderState`. The policy reads only the new app field. The app keeps using the normal method through `apps/chat/src/server-api/app-config.api.ts`. Preserve the existing config cache and background refresh contract. An initial failure or invalid list denies cross-origin message images. An unsuccessful refresh keeps the last accepted policy. On a successful restriction, prevent new loads and retries from existing views, including the open Canvas. Document CSP changes take effect after reloading the document.
 
 ### Resolve at display time
 
@@ -21,9 +21,9 @@ Keep `AppConfigContext` and `MarkdownImagePolicyHost` as the sole owners of clie
 1. Resolve a supported DIAL file or project ID through `resolveAttachmentDownloadUrl`. Reject unsupported folders or malformed IDs. The app checks for a non-empty bucket and path before building download and metadata URLs. Do not send arbitrary attachment strings through the theme icon resolver.
 2. Parse the final URL against the document location using browser URL semantics and the existing Markdown checks. Only allow HTTP(S) with a permitted first-party path or matching message origin. Treat invalid input as denied. Use the validated absolute URL for external images. Preserve the existing root-relative BFF paths generated for DIAL and project thumbnails after verifying their resolved URL. Serialize them as absolute URLs for grouped frames. Never trust a same-origin passthrough merely because CSP allows self.
 3. Accept local File previews and inline image bytes synthesized by the mapper on their own provenance. A remote DTO cannot supply a trusted blob or data URL by string. A denied URL takes precedence over any alternate field.
-4. Constrain the app callback to `string | null` so it cannot return `undefined`. Use an explicit `null` result for denied previews in the optional host resolver. Treat an unresolved result from the chat adapter as a denial too. Carry `isPreviewBlocked` on the display model without copying a source into `previewUrl`. The app always supplies this adapter. Preserve legacy behavior for library consumers without a policy. Keep raw metadata solely for identity and existing data contracts.
+4. Constrain the app callback to `string | null`. A supplied host resolver that returns `null`, `undefined` or an empty string blocks the image. The mapper then returns only the identifier, name, type and `isPreviewBlocked`, with no `url`, `referenceUrl`, `previewUrl`, `playUrl` or `data`, so no later action can recover a source. Only hosts that omit the resolver keep the raw URL. The app always supplies this adapter.
 
-Keep the reference MIME type in `DisplayAttachment.referenceContentType` so stage and Sources actions can recheck both URLs independently. A chart may cite an article. Only a reference with no primary URL may inherit the attachment type.
+The preview resolver checks the primary image URL only. A reference is a link target, never a thumbnail: it is not passed to the preview resolver, and an explicit "open in browser" on a citation stays available even when its target is an image.
 
 ### Make denial terminal
 
@@ -41,7 +41,7 @@ The Canvas resolver runs at open time only. Guard the current content at the app
 
 ### Enforce per document
 
-Follow `apps/chat-api/AGENTS.md` §§7, 9 and 11. Reuse origin validation and parse configuration at boot. Keep UI origins server-only. Validate the entire list before normalization. The shared origin regex alone accepts out-of-range ports, and normalizing arbitrary strings to origins can discard a path. Apply the stricter checks only to the two image settings. Preserve the existing operation and keep both settings outside managed configuration. No new cache, endpoint or authorization change.
+Follow `apps/chat-api/AGENTS.md` §§7, 9 and 11. Reuse origin validation and parse configuration at boot. Keep UI origins server-only. Validate the entire list before normalization. The shared origin regex alone accepts out-of-range ports, and normalizing arbitrary strings to origins can discard a path. Apply the stricter checks through one shared `IsOriginList` validator to the two image settings and to `ALLOWED_IFRAME_ORIGINS` and `ALLOWED_CONNECT_ORIGINS`. Preserve the existing operation and keep both settings outside managed configuration. No new cache, endpoint or authorization change.
 
 | Resource | Enforced source list |
 | --- | --- |
@@ -68,10 +68,21 @@ Use an isolated HTTPS destination and a fresh browser context with unique synthe
 ## Migration Plan
 
 1. Inventory OIDC pictures, catalog and deployment icons, theme assets, favicons and report dependencies on the target installation. Confirm which are already served by the BFF. Test in staging using controlled hosts.
-2. Remove `CSP_IMG_SRC_ALLOW_HTTPS` and move trusted hosts into the content or UI list. The flag introduced for public deployments could override both lists. Only startup validation remembers it. Empty and false values remain compatible, while true and invalid values stop startup with migration instructions.
+2. Remove `CSP_IMG_SRC_ALLOW_HTTPS` and move trusted hosts into the content or UI list. The BFF no longer reads the flag, so any leftover value is ignored rather than stopping startup; it was never released.
 3. Remove old ENV references and deploy the backend and client together. An older client can still attempt unguarded attachment loads, especially to UI-only hosts. Reload old tabs before relying on the new policy. Configure only audited hosts, restart the BFF and reload documents. Check final headers through the reverse proxy in both modes. Review reports and verify permitted assets.
 4. Prefer correcting the relevant origin list or moving assets locally. If rollback is essential, restore the previous paired builds and record the reopened F-01 exposure.
 
 ## Open Questions
 
 Actual hostnames, collector ownership and retention are deployment-specific. The default configuration requires none of them.
+
+## Revised in review
+
+Pull request review reversed these decisions after the first implementation. The sections above describe the final design. The main specs were synced from it.
+
+- The v1 client-config field is renamed to `contentImageAllowedOrigins` instead of keeping `markdownImageAllowedOrigins`, because the old name was never released.
+- Blocking moved into the shared mapper, which strips every loadable field from a refused image. The `isPreviewBlocked` early returns in `useAttachmentAction` and the revoked-image check on delayed bulk downloads were removed; a blocked card has nothing to open or download: only DIAL files and inline data are downloadable, and those always pass the policy.
+- `DisplayAttachment.referenceContentType` was removed. References are links, not image previews.
+- `CSP_IMG_SRC_ALLOW_HTTPS` is ignored instead of failing startup on `true`.
+- The stricter origin validation also covers `ALLOWED_IFRAME_ORIGINS` and `ALLOWED_CONNECT_ORIGINS`.
+- In `@epam/ai-dial-chat-shared`, a supplied `resolvePreviewUrl` that returns `undefined` now blocks the image instead of falling back to `dto.url`.

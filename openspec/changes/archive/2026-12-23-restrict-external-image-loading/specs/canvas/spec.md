@@ -41,9 +41,9 @@ Rationale: a file-manager-selected attachment carries a 0-byte placeholder `File
 
 #### Scenario: A blocked image attachment resolves to nothing
 
-- **GIVEN** an image attachment with `isPreviewBlocked: true`, a `files/{bucket}/{path}` id in `attachment.url` and a stale `previewUrl`
+- **GIVEN** a blocked image returned by the mapper without source fields
 - **WHEN** `resolveImageCanvasContent` is called
-- **THEN** it returns `null` and no source in the precedence is read
+- **THEN** it returns `null` without creating a URL
 
 #### Scenario: The host refuses an image URL the policy rejects
 

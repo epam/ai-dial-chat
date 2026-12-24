@@ -26,7 +26,7 @@ Run `npm exec -- nx run @epam/chat:test-csp-browser` with OpenSSL on PATH. The r
 
 The merge of `7252eb76b` into `97218558c` reproduced every request count above in Chrome 159 with the Nx browser cache disabled. Both browser tests passed. The focused run passed 420 BFF tests across five suites and 254 chat tests across eleven suites.
 
-- Configuration tests cover the retired `CSP_IMG_SRC_ALLOW_HTTPS` setting and the migration error for an explicit opt-out. Static serving tests check the exact image directive with both lists empty and with configured hosts on the root, a deep link and the overlay in both CSP modes.
+- Configuration tests covered the retired `CSP_IMG_SRC_ALLOW_HTTPS` setting and a migration error for an explicit opt-out; after review the BFF ignores the setting instead (see [design.md](design.md) "Revised in review"). Static serving tests check the exact image directive with both lists empty and with configured hosts on the root, a deep link and the overlay in both CSP modes.
 - The same BFF run covers CORS for public deployments, 404 responses for missing files and the SPA fallback for browser navigation. Regenerating the OpenAPI client produced no additional tracked changes.
 
 ## Repository checks before integration

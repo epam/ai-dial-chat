@@ -12,7 +12,7 @@
 #### Scenario: Background refresh
 - **WHEN** a background refresh fails after a successful load
 - **THEN** the app retains the last accepted policy following `openspec/specs/app-config-context/spec.md`
-- **AND** a later accepted response removing an origin disables new requests, retries and actions for that origin, including from an open Canvas
+- **AND** a later accepted response removing an origin disables new image requests and retries for that origin, including from an open Canvas
 - **AND** identical settings keep the memoized resolver stable
 
 #### Scenario: First-party and local sources
@@ -55,27 +55,27 @@ The app SHALL apply this decision in user and assistant messages, the editor, ne
 - **WHEN** a source or annotation is routed to an image preview without going through the message mapper
 - **THEN** the app evaluates the URL before choosing a preview, download or fallback
 - **AND** a denied preview never degrades into a browser navigation or download
-- **AND** independent, explicitly activated citation hyperlinks retain their existing behavior
+- **AND** independent, explicitly activated citation and reference hyperlinks retain their existing behavior even when their target is an image
 
 #### Scenario: Alternate presentation and candidate selection
-- **WHEN** an image is presented as a link, has a reference-only image type inferred from metadata or path, or carries different raw, resolved and reference URLs
+- **WHEN** an image is presented as a link, has an image type inferred from metadata or path, or carries different raw and resolved URLs
 - **THEN** the app checks each actual image candidate before handing it to a renderer, frame or action regardless of the visible tile type
 - **AND** an explicit rejection is terminal even when another field names a permitted origin
 - **AND** unrelated links and non-image attachments keep their existing behavior
 
 #### Scenario: A file and its source have different types
-- **WHEN** a permitted DIAL image cites an HTML article, PDF or untyped article URL
-- **THEN** stage and Sources actions still open and download the image
-- **AND** a separate image reference that loses permission stops the action, including a queued download, even if its URL has no extension
+- **WHEN** a permitted DIAL image or PDF cites a separate image, HTML article or PDF
+- **THEN** stage and Sources actions still open and download the primary file
+- **AND** the reference never becomes a thumbnail or a bulk download candidate
 
 #### Scenario: Incomplete DIAL file ID
 - **WHEN** an image attachment has an empty bucket or path such as `files//chart.png` or `files/demo/`
 - **THEN** the app refuses the preview before building a download or metadata URL and never falls back to the raw address or inline bytes
 
 #### Scenario: Dispatch after revocation
-- **WHEN** an approved image loses permission while Canvas is open or a bulk action is pending
+- **WHEN** an approved image loses permission while Canvas is open
 - **THEN** the open preview cannot render again, retry or download the revoked image
-- **AND** delayed handlers consult the current policy and skip only refused items
+- **AND** any independently downloadable DIAL files remain usable
 
 #### Scenario: Blocked card and accessibility
 - **WHEN** a read-only blocked card renders at 360px and desktop widths in LTR or RTL

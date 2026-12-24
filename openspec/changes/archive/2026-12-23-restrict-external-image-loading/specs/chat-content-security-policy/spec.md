@@ -6,16 +6,7 @@
 
 `UI_IMAGE_ALLOWED_ORIGINS` SHALL be a startup-only server setting with the same comma-separated HTTP(S) origin validation, optional leading wildcard label, trimming, empty-entry handling and empty default as `CONTENT_IMAGE_ALLOWED_ORIGINS`. It SHALL NOT enter client config, the managed schema or the preview policy.
 
-The BFF SHALL retire `CSP_IMG_SRC_ALLOW_HTTPS` as a policy switch in all authentication modes. For migration it SHALL accept an absent, empty or false value and reject true or invalid values at startup with a message naming both replacement lists.
-
-#### Scenario: Bare https: removed
-- **WHEN** a deployment keeps `CSP_IMG_SRC_ALLOW_HTTPS=false` or leaves it empty
-- **THEN** the enforced and any report-only policies use the same restricted image sources as when the setting is absent
-- **AND** configured content and UI origins remain available to the shell
-
-#### Scenario: Legacy deployment explicitly allows arbitrary HTTPS images
-- **WHEN** a deployment sets `CSP_IMG_SRC_ALLOW_HTTPS=true`
-- **THEN** validation stops startup and directs the operator to `CONTENT_IMAGE_ALLOWED_ORIGINS` and `UI_IMAGE_ALLOWED_ORIGINS`
+The BFF SHALL validate each entry in the image, iframe and connection lists against the shared origin grammar and reject hosts or ports the URL parser cannot accept.
 
 #### Scenario: No image origins configured
 - **WHEN** both lists are empty or unset
@@ -25,7 +16,7 @@ The BFF SHALL retire `CSP_IMG_SRC_ALLOW_HTTPS` as a policy switch in all authent
 - **WHEN** content origins include `https://img.example.com,https://*.cdn.example.com` and UI origins include `https://avatars.example.com,https://img.example.com`
 - **THEN** the shell includes each source once under `img-src`
 - **AND** these settings do not extend `connect-src`, `script-src`, `frame-src` or `frame-ancestors`
-- **AND** client config contains only the two content origins in the v1 `markdownImageAllowedOrigins` field
+- **AND** client config contains only the two content origins in the v1 `contentImageAllowedOrigins` field
 
 #### Scenario: Report-only rollout
 - **WHEN** the server uses `CSP_MODE=report-only`

@@ -116,3 +116,8 @@ Depends on 1–4.
 
 - [x] 6.1 Preserve the reference MIME type independently of the primary file. Verify stage and Sources actions, including delayed downloads and revoked image references.
 - [x] 6.2 Refuse file IDs with an empty bucket before building a BFF URL. Verify image refusal without a raw fallback.
+- [x] 6.3 Apply the review revisions recorded in [design.md](design.md) "Revised in review". These supersede 1.2–1.4, 1.7 and 6.1:
+  - rename the v1 field to `contentImageAllowedOrigins` and regenerate the SDK;
+  - strip all source fields from a refused image in the mapper and drop `referenceContentType`;
+  - ignore `CSP_IMG_SRC_ALLOW_HTTPS`;
+  - share `IsOriginList` with the iframe and connection lists.
