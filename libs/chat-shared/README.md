@@ -1627,6 +1627,10 @@ const policy = useMemo<MarkdownImagePolicy>(
 </MarkdownImagePolicyProvider>;
 ```
 
+Attachment previews use the same decision. `classifyMarkdownImageUrl(url, isImageAllowed)` resolves a URL against the page and returns a `MarkdownImageUrlVerdict` (`Allowed`, `Blocked` or `Unfetchable`), so a host can check a final image URL with the policy it already mounted. When a supplied `resolvePreviewUrl` returns `null`, `undefined` or an empty string, `messageAttachmentToDisplayAttachment` sets `isPreviewBlocked: true` and omits all source fields. The identifier stays stable for editing and deduplication. Only omitting the resolver entirely retains the raw image URL. A separate reference is a link and never supplies a thumbnail.
+
+For a file that cites another resource, `DisplayAttachment.contentType` describes the primary file. For a reference-only item, the mapper uses the explicit reference MIME type, then the path extension, then the attachment MIME type.
+
 ## Utilities
 
 ```tsx

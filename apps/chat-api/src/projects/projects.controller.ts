@@ -33,6 +33,7 @@ import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
 import {
   applyHtmlPreviewHeaders,
+  getHtmlPreviewCspOptions,
   isHtmlContentType,
 } from '../common/utils/html-preview-headers';
 import { runUntilRequestClose } from '../common/utils/request-abort';
@@ -690,6 +691,7 @@ export class ProjectsController {
       applyHtmlPreviewHeaders(
         res,
         this.configService.get('ALLOWED_IFRAME_ORIGINS', { infer: true }) ?? [],
+        getHtmlPreviewCspOptions(this.configService),
       );
     }
     if (isActiveXmlContentType(headers['content-type'])) {

@@ -32,6 +32,7 @@ import {
 import {
   buildPermissionsPolicyHeader,
   createHelmetOptions,
+  mergeImageOrigins,
 } from './config/csp';
 import { EnvironmentVariables } from './config/environment.config';
 import { resolveLogLevels } from './config/log-levels';
@@ -118,18 +119,19 @@ async function bootstrap() {
   const allowedConnectOrigins = configService.get('ALLOWED_CONNECT_ORIGINS', {
     infer: true,
   });
-  const allowedImageOrigins = configService.get(
-    'MARKDOWN_IMAGE_ALLOWED_ORIGINS',
-    { infer: true },
+  /*
+   * The shell may load images from content and UI hosts alike; only the
+   * client config and HTML previews are limited to the content list.
+   */
+  const allowedImageOrigins = mergeImageOrigins(
+    configService.get('CONTENT_IMAGE_ALLOWED_ORIGINS', { infer: true }),
+    configService.get('UI_IMAGE_ALLOWED_ORIGINS', { infer: true }),
   );
-  const allowAnyHttpsImages =
-    configService.get('CSP_IMG_SRC_ALLOW_HTTPS', { infer: true }) !== false;
   app.use(
     helmet(
       createHelmetOptions(allowedIframeOrigins ?? [], secureTransport, {
         allowedConnectOrigins,
         allowedImageOrigins,
-        allowAnyHttpsImages,
       }),
     ),
   );
@@ -177,7 +179,6 @@ async function bootstrap() {
       allowedIframeOrigins: allowedIframeOrigins ?? [],
       allowedConnectOrigins,
       allowedImageOrigins,
-      allowAnyHttpsImages,
       secureTransport,
       cspMode: configService.get('CSP_MODE', { infer: true }),
       allowStyleAttributes: configService.get('CSP_ALLOW_STYLE_ATTRIBUTES', {

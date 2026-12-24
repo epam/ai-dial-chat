@@ -12,12 +12,16 @@ export interface AttachmentTypeLabels {
   pastedLabel?: string;
   /** Label shown for an image attachment. Defaults to `'Image'`. */
   imageLabel?: string;
+  /** Text shown on a tile whose image the host refused to show. Defaults to `'External image blocked'`. */
+  blockedImageLabel?: string;
 }
 
 /** Derived display state an AttachmentCard needs to render a given attachment. */
 export interface AttachmentCardState {
   /** Whether the attachment is currently uploading. */
   isLoading: boolean;
+  /** Whether the host refused to show this image (`attachment.isPreviewBlocked`); the tile is read-only text with no image source or action. */
+  isBlocked: boolean;
   /** Whether the attachment's upload failed. */
   isError: boolean;
   /** Whether the attachment should render as a previewable image tile. */

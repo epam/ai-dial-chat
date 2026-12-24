@@ -12,7 +12,8 @@ import {
   Min,
 } from 'class-validator';
 import { CspMode } from '../csp';
-import { API_PREFIX_PATTERN, IFRAME_ORIGIN_PATTERN } from './env-patterns';
+import { API_PREFIX_PATTERN } from './env-patterns';
+import { IsOriginList, parseOriginList } from './origin-list';
 
 export enum ApplicationLogLevel {
   Debug = 'debug',
@@ -41,24 +42,6 @@ export class ServerEnv {
   @IsBoolean()
   CSP_ALLOW_STYLE_ATTRIBUTES?: boolean = false;
 
-  /*
-   * Keeps the bare `https:` source in `img-src`. Unset or empty (as Helm
-   * renders an unset value) keeps it; otherwise only `true` and `false` are
-   * accepted, so a typo fails at boot instead of silently keeping it.
-   */
-  @IsOptional()
-  @Transform(({ obj, key }) => {
-    const raw = (obj as Record<string, unknown>)[key];
-    if (raw == null || raw === '') return true;
-    if (typeof raw === 'boolean') return raw;
-    const normalized = String(raw).trim().toLowerCase();
-    if (normalized === 'true') return true;
-    if (normalized === 'false') return false;
-    return raw;
-  })
-  @IsBoolean()
-  CSP_IMG_SRC_ALLOW_HTTPS?: boolean = true;
-
   @IsOptional()
   @IsUrl({
     require_tld: false,
@@ -72,38 +55,29 @@ export class ServerEnv {
   CSP_REPORT_URI?: string;
 
   @IsOptional()
-  @Transform(({ value }) => {
-    if (value == null || value === '') return [];
-    return String(value)
-      .split(',')
-      .map((origin) => origin.trim())
-      .filter((origin) => origin.length > 0);
-  })
-  @Matches(IFRAME_ORIGIN_PATTERN, {
-    each: true,
-    message:
-      'Each ALLOWED_CONNECT_ORIGINS entry must be an HTTP(S) origin (scheme://host[:port]) or a single leading-wildcard-label origin, without paths, queries, or fragments',
-  })
+  @Transform(({ value }) => parseOriginList(value))
+  @IsOriginList()
   ALLOWED_CONNECT_ORIGINS?: string[] = [];
 
   /*
-   * Cross-origin Markdown images the chat may fetch, also appended to CSP
-   * img-src. Empty by default: every external Markdown image is blocked.
+   * Cross-origin images that message content (Markdown, attachments) and HTML
+   * previews may fetch. Also appended to the shell and preview `img-src`.
+   * Empty by default: every external content image is blocked.
    */
   @IsOptional()
-  @Transform(({ value }) => {
-    if (value == null || value === '') return [];
-    return String(value)
-      .split(',')
-      .map((origin) => origin.trim())
-      .filter((origin) => origin.length > 0);
-  })
-  @Matches(IFRAME_ORIGIN_PATTERN, {
-    each: true,
-    message:
-      'Each MARKDOWN_IMAGE_ALLOWED_ORIGINS entry must be an HTTP(S) origin (scheme://host[:port]) or a single leading-wildcard-label origin, without paths, queries, or fragments',
-  })
-  MARKDOWN_IMAGE_ALLOWED_ORIGINS?: string[] = [];
+  @Transform(({ value }) => parseOriginList(value))
+  @IsOriginList()
+  CONTENT_IMAGE_ALLOWED_ORIGINS?: string[] = [];
+
+  /*
+   * Hosts the chat UI itself may load images from (avatars, icons, branding).
+   * Server-only: extends the shell `img-src`, is never sent to the client and
+   * never authorizes message or HTML preview images.
+   */
+  @IsOptional()
+  @Transform(({ value }) => parseOriginList(value))
+  @IsOriginList()
+  UI_IMAGE_ALLOWED_ORIGINS?: string[] = [];
 
   @IsOptional()
   @IsEnum(ApplicationLogLevel)

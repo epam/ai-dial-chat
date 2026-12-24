@@ -418,6 +418,10 @@ import { resolveExternalSourceContentType } from '@epam/ai-dial-chat-hooks/sourc
 const contentType = resolveExternalSourceContentType(rawContentType, sourceUrl);
 ```
 
+The classifier normalizes image MIME types and recognizes JPG, JPEG, PNG,
+GIF, WebP, BMP and SVG from the decoded filename when a source has missing
+or generic metadata. Query strings and fragments do not determine the type.
+
 `resolveExternalSourceContentType` (and `./source-content`'s other classifiers,
 `isExternalSourcePreviewable` and `getUrlFileName`) remain reachable from `./file-manager` too,
 exactly as before this split — `./file-manager` re-exports `./source-content` for backward
@@ -2875,7 +2879,7 @@ const AttachmentTile = ({ attachment }: { attachment: DisplayAttachment }) => {
 
 **Returns** (`UseAttachmentActionResult`): `{ handleAttachmentClick: (attachment: DisplayAttachment) => void }`.
 
-Also exports `isDialFileId`, `isDownloadableAttachment`, and `downloadAttachment` (the standalone functions the hook is built on) for callers that need the download decision outside the click handler. A DIAL folder attachment (`url` ending with `/`) is not downloadable: `isDownloadableAttachment` returns `false` and `downloadAttachment` does nothing for it. A project file attachment (`isDialProjectFileId`) is downloadable: `downloadAttachment` passes its id to `resolveDownloadUrl` and returns `false` when the host resolves it to `undefined`.
+Also exports `isDialFileId`, `isDownloadableAttachment`, and `downloadAttachment` (the standalone functions the hook is built on) for callers that need the download decision outside the click handler. A DIAL folder attachment (`url` ending with `/`) is not downloadable: `isDownloadableAttachment` returns `false` and `downloadAttachment` does nothing for it. A project file attachment (`isDialProjectFileId`) is downloadable: `downloadAttachment` passes its id to `resolveDownloadUrl` and returns `false` when the host resolves it to `undefined`. A blocked attachment returned by the shared mapper has no source fields. As a result, `isDownloadableAttachment` returns `false`, `downloadAttachment` returns `false` and `handleAttachmentClick` returns without a download, canvas or new tab.
 
 ### usePromptsState
 

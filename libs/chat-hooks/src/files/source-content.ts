@@ -3,6 +3,20 @@
  * without importing its renderer dependency graph into this entry point.
  */
 
+/*
+ * This entry point stays free of peer dependencies. Match the image
+ * extensions supported by chat-shared's inferMimeTypeFromPath.
+ */
+const IMAGE_MIME_TYPE_BY_EXTENSION = new Map([
+  ['jpg', 'image/jpeg'],
+  ['jpeg', 'image/jpeg'],
+  ['png', 'image/png'],
+  ['gif', 'image/gif'],
+  ['webp', 'image/webp'],
+  ['bmp', 'image/bmp'],
+  ['svg', 'image/svg+xml'],
+]);
+
 /** Canonical MIME type for each supported Office Open XML/CSV renderer format, keyed by lowercased file extension. */
 const OOXML_MIME_TYPE_BY_EXTENSION: Record<string, string> = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -124,8 +138,8 @@ const isTrustedSourceContentType = (contentType: string): boolean => {
 
 /**
  * Returns the content type to trust for an external citation source: `contentType`
- * unchanged when it is already an image/audio/PDF/document-renderer marker,
- * otherwise the type implied by `url`'s path extension (`application/pdf` for
+ * normalized for images, unchanged for audio/PDF/document-renderer markers,
+ * otherwise the image or document type implied by `url`'s path extension (`application/pdf` for
  * `.pdf`, the canonical MIME for `.docx`/`.xlsx`/`.pptx`/`.csv`) when that
  * extension is recognized, otherwise `contentType` unchanged.
  *
@@ -136,13 +150,18 @@ const isTrustedSourceContentType = (contentType: string): boolean => {
  * opening the PDF/OOXML viewer.
  */
 export const resolveExternalSourceContentType = (
-  contentType: string,
+  reportedType: string | undefined,
   url: string,
 ): string => {
+  const contentType = reportedType ?? '';
+  const baseType = contentType.split(';', 1)[0].trim().toLowerCase();
+  if (baseType.startsWith('image/')) return baseType;
   if (isTrustedSourceContentType(contentType)) {
     return contentType;
   }
   const ext = lowerFileExtension(getUrlFileName(url));
+  const image = IMAGE_MIME_TYPE_BY_EXTENSION.get(ext);
+  if (image) return image;
   if (ext === PDF_EXTENSION) return PDF_MIME_TYPE;
   return Object.prototype.hasOwnProperty.call(OOXML_MIME_TYPE_BY_EXTENSION, ext)
     ? OOXML_MIME_TYPE_BY_EXTENSION[ext]
@@ -151,7 +170,7 @@ export const resolveExternalSourceContentType = (
 
 /** Returns true when an external (non-DIAL) source URL should be opened in the canvas rather than a new browser tab. */
 export const isExternalSourcePreviewable = (
-  contentType: string,
+  contentType: string | undefined,
   url: string,
 ): boolean => {
   const resolvedType = resolveExternalSourceContentType(contentType, url);

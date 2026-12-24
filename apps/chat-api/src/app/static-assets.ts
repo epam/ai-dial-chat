@@ -58,7 +58,6 @@ interface FrontendMiddlewareOptions {
   allowedIframeOrigins?: string[];
   allowedConnectOrigins?: string[];
   allowedImageOrigins?: string[];
-  allowAnyHttpsImages?: boolean;
   secureTransport?: boolean;
   cspMode?: CspMode;
   allowStyleAttributes?: boolean;
@@ -126,7 +125,6 @@ export const createFrontendMiddleware = async ({
   allowedIframeOrigins = [],
   allowedConnectOrigins = [],
   allowedImageOrigins = [],
-  allowAnyHttpsImages = true,
   secureTransport = true,
   cspMode = CspMode.Enforce,
   allowStyleAttributes = false,
@@ -144,7 +142,6 @@ export const createFrontendMiddleware = async ({
         ...options,
         allowedConnectOrigins,
         allowedImageOrigins,
-        allowAnyHttpsImages,
       },
     );
     return helmet.contentSecurityPolicy(

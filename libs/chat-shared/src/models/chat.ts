@@ -391,6 +391,8 @@ export interface DisplayAttachment {
   errorReason?: AttachmentErrorReason;
   /** Object URL for image preview; only set when `type === AttachmentType.Image`. */
   previewUrl?: string;
+  /** Marks a blocked tile. The mapper omits all loadable fields and retains the id for editing. */
+  isPreviewBlocked?: boolean;
   /** Resolved playback URL for audio; only set when `type === AttachmentType.Audio`. */
   playUrl?: string;
   /** Remote URL for an attachment that has already been uploaded. */

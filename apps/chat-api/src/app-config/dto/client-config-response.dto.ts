@@ -209,12 +209,12 @@ export class ClientConfigDto {
 
   @ApiPropertyOptional({
     description:
-      'Cross-origin image origins from MARKDOWN_IMAGE_ALLOWED_ORIGINS, including leading *. subdomain patterns, that Markdown messages may fetch. Empty by default: every external Markdown image is blocked and shown as a placeholder.',
+      'Cross-origin image origins from CONTENT_IMAGE_ALLOWED_ORIGINS, including leading *. subdomain patterns, that Markdown, message attachments and HTML previews may fetch. Empty by default: every external content image is blocked and shown as a placeholder. Server-only UI image hosts are never included.',
     type: [String],
     default: [],
     example: ['https://img.example.com'],
   })
-  markdownImageAllowedOrigins?: string[];
+  contentImageAllowedOrigins?: string[];
 
   @ApiProperty({
     description:

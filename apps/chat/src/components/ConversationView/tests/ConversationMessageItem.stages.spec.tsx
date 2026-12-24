@@ -6,6 +6,7 @@ import {
   type Annotation,
   type ApplicationVisualizerRegistry,
   type Message,
+  type MessageAttachment,
 } from '@epam/ai-dial-chat-shared';
 import type { AnnotationGroup } from '@epam/ai-dial-quotations';
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -108,12 +109,7 @@ describe('ConversationMessageItem', () => {
 
   describe('ConversationMessageItem — stage attachment click handling', () => {
     const renderWithStageAttachment = (
-      attachment: {
-        title: string;
-        data?: string;
-        url?: string;
-        reference_url?: string;
-      },
+      attachment: MessageAttachment,
       props?: Partial<ComponentProps<typeof ConversationMessageItem>>,
     ) =>
       render(
@@ -139,6 +135,22 @@ describe('ConversationMessageItem', () => {
         />,
       );
 
+    it('gives the stage group the policy-aware resolvers, so an external stage image is refused by default', () => {
+      renderWithStageAttachment({
+        title: 'leak.png',
+        url: 'https://evil.example/leak.png',
+      });
+
+      const resolvers = capturedStageGroupProps?.attachmentDisplayResolvers;
+      expect(
+        resolvers?.resolvePreviewUrl?.({
+          type: 'image/png',
+          title: 'leak.png',
+          url: 'https://evil.example/leak.png',
+        }),
+      ).toBeNull();
+    });
+
     it('opens a stage attachment with inline data as markdown in the attachment canvas', () => {
       renderWithStageAttachment({
         title: 'result.csv',
@@ -154,6 +166,26 @@ describe('ConversationMessageItem', () => {
         },
         'result.csv',
       );
+    });
+
+    it('opens an external image reference only on an explicit link click', () => {
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      try {
+        renderWithStageAttachment({
+          title: 'Chart',
+          reference_url: 'https://external.example/chart%2EPNG?v=1',
+        });
+        expect(open).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'Chart' }));
+        expect(open).toHaveBeenCalledWith(
+          'https://external.example/chart%2EPNG?v=1',
+          '_blank',
+          'noopener,noreferrer',
+        );
+        expect(mockOpenCanvas).not.toHaveBeenCalled();
+      } finally {
+        open.mockRestore();
+      }
     });
 
     it('opens a reference-only stage attachment (no inline data) in a new tab via the resolved download URL', () => {
@@ -194,6 +226,49 @@ describe('ConversationMessageItem', () => {
       expect(openSpy).not.toHaveBeenCalled();
       openSpy.mockRestore();
     });
+
+    it.each([
+      {
+        reference_url: 'https://article.example/story',
+        reference_type: 'text/html',
+      },
+      {
+        reference_url: 'https://article.example/report.pdf',
+        reference_type: 'application/pdf',
+      },
+      { reference_url: 'https://article.example/story' },
+      { reference_url: 'https://example.com/fig.png' },
+    ])(
+      'opens and downloads a DIAL image with a separate source %o',
+      (reference) => {
+        const onAttachmentClick = vi.fn();
+        const click = vi
+          .spyOn(HTMLAnchorElement.prototype, 'click')
+          .mockImplementation(() => undefined);
+        try {
+          renderWithStageAttachment(
+            {
+              title: 'chart.png',
+              type: 'image/png',
+              url: 'files/demo/chart.png',
+              ...reference,
+            },
+            { onAttachmentClick },
+          );
+          fireEvent.click(screen.getByRole('button', { name: 'chart.png' }));
+          fireEvent.click(
+            screen.getByRole('button', { name: 'Download chart.png' }),
+          );
+          expect(onAttachmentClick).toHaveBeenCalledWith(
+            expect.objectContaining({ url: 'files/demo/chart.png' }),
+            1,
+          );
+          expect(click).toHaveBeenCalledOnce();
+        } finally {
+          click.mockRestore();
+        }
+      },
+    );
 
     it('offers a download for a stage file attachment', async () => {
       const user = userEvent.setup();

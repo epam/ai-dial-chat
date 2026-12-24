@@ -27,6 +27,8 @@ interface FilesSectionProps {
   attachmentClickLabel?: string;
   /** Announced once for the section while any image tile's preview skeleton is drawn. Defaults to `'Loading image'`. */
   attachmentImageLoadingLabel?: string;
+  /** Text for a refused image tile. */
+  blockedImageLabel?: string;
 }
 
 /** Attachment grid section (uploaded or generated files) rendered inside `ConversationSourcesPanel`. Renders nothing when `attachments` is empty. */
@@ -40,6 +42,7 @@ const FilesSection: FC<FilesSectionProps> = ({
   onAttachmentClick,
   attachmentClickLabel,
   attachmentImageLoadingLabel = 'Loading image',
+  blockedImageLabel,
 }) => {
   const { hasDrawnPreviewSkeleton, handlePreviewSkeletonChange } =
     usePreviewSkeletonAnnouncement();
@@ -69,7 +72,7 @@ const FilesSection: FC<FilesSectionProps> = ({
               onClick={
                 onAttachmentClick ? () => onAttachmentClick(att) : undefined
               }
-              labels={{ clickLabel: attachmentClickLabel }}
+              labels={{ clickLabel: attachmentClickLabel, blockedImageLabel }}
               onPreviewSkeletonChange={handlePreviewSkeletonChange}
             />
           </div>

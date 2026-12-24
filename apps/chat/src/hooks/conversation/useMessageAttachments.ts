@@ -12,8 +12,8 @@ import {
   AttachmentsI18nKeys,
   ButtonsI18nKeys,
 } from '../../constants/translation-keys';
-import { attachmentDisplayResolvers } from '../../utils/attachment-display-resolvers';
 import { resolveAttachmentDownloadUrl } from '../../utils/dial-file';
+import { useAttachmentDisplayResolvers } from '../attachment/useAttachmentDisplayResolvers';
 
 type UseMessageAttachmentsParams = Pick<
   ConversationMessageItemProps,
@@ -34,6 +34,7 @@ export const useMessageAttachments = ({
   selectedAttachmentKey,
 }: UseMessageAttachmentsParams) => {
   const { t } = useTranslation();
+  const attachmentDisplayResolvers = useAttachmentDisplayResolvers();
 
   const { handleAttachmentClick: handleDownload } = useAttachmentAction({
     resolveDownloadUrl: resolveAttachmentDownloadUrl,
@@ -72,7 +73,7 @@ export const useMessageAttachments = ({
         msg.custom_content?.attachments,
         attachmentDisplayResolvers,
       ),
-    [msg.custom_content?.attachments],
+    [msg.custom_content?.attachments, attachmentDisplayResolvers],
   );
   const nonReferenceDisplayAttachments = useMemo(
     () =>
@@ -82,7 +83,7 @@ export const useMessageAttachments = ({
         ),
         attachmentDisplayResolvers,
       ),
-    [msg.custom_content?.attachments],
+    [msg.custom_content?.attachments, attachmentDisplayResolvers],
   );
 
   const selectedAttachmentKeyPrefix = `${index}:`;

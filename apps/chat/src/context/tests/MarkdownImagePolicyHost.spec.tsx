@@ -9,7 +9,7 @@ vi.mock('../AppConfigContext', async () => import('./app-config-context-mock'));
 
 const renderWithOrigins = (origins: string[], content: string) => {
   vi.mocked(useAppConfig).mockReturnValue({
-    config: { markdownImageAllowedOrigins: origins },
+    config: { contentImageAllowedOrigins: origins },
   } as unknown as ReturnType<typeof useAppConfig>);
   return render(
     <MarkdownImagePolicyHost>

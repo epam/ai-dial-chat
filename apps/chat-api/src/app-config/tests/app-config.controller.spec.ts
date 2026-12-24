@@ -789,7 +789,8 @@ describe('AppConfigController managed configuration (integration)', () => {
     respond: (fake: FakeReader) => void = () => undefined,
   ) => {
     const configService = new ConfigService<EnvironmentVariables>(
-      validate({ ...REQUIRED, ...raw }),
+      /* Keep a developer's local launchpad configuration out of the managed menu tests. */
+      validate({ ...REQUIRED, CUSTOM_CLIENT_VARIABLES: '{}', ...raw }),
     );
     const clock = createFakeClock();
     const fake = createFakeReader();
@@ -1224,5 +1225,103 @@ describe('AppConfigController managed configuration (integration)', () => {
         .expect(200);
     }
     expect(fake.calls.length).toBe(before);
+  });
+});
+
+describe('AppConfigController content image origins (integration)', () => {
+  const REQUIRED = {
+    DIAL_CORE_URL: 'https://dial-core.example.com',
+    AUTH_SESSION_SECRET: 'a'.repeat(64),
+    AUTH_CALLBACK_BASE_URL: 'http://localhost:5000',
+    CORS_ORIGIN: 'http://localhost:5000',
+  };
+  let app: INestApplication | undefined;
+
+  const getConfigBody = async (raw: Record<string, unknown>) => {
+    const configService = new ConfigService<EnvironmentVariables>(
+      validate({ ...REQUIRED, ...raw }),
+    );
+    const cacheStore = new Map<string, unknown>();
+    app = await buildApp([
+      AppConfigService,
+      CompositeConfigProvider,
+      EnvConfigProvider,
+      StaticDefaultsProvider,
+      ManagedConfigProvider,
+      { provide: ManagedRuntimeService, useValue: createInertManagedRuntime() },
+      { provide: ConfigService, useValue: configService },
+      {
+        provide: ExplicitEnvironment,
+        useValue: ExplicitEnvironment.fromConfigService(configService),
+      },
+      {
+        provide: CACHE_MANAGER,
+        useValue: {
+          get: async (key: string) => cacheStore.get(key),
+          set: async (key: string, value: unknown) => {
+            cacheStore.set(key, value);
+          },
+        },
+      },
+    ]);
+    const response = await request(app.getHttpServer())
+      .get('/v1/client-config')
+      .query({ appId: 'ai-dial-chat' })
+      .expect(200);
+    return response.body as { config: Record<string, unknown> };
+  };
+
+  afterEach(async () => {
+    await app?.close();
+    app = undefined;
+  });
+
+  it('delivers only the content origins through the contentImageAllowedOrigins field', async () => {
+    const { config } = await getConfigBody({
+      CONTENT_IMAGE_ALLOWED_ORIGINS:
+        'https://img.example.com,https://*.cdn.example.com',
+      UI_IMAGE_ALLOWED_ORIGINS: 'https://avatars.example.com',
+    });
+
+    expect(config['contentImageAllowedOrigins']).toEqual([
+      'https://img.example.com',
+      'https://*.cdn.example.com',
+    ]);
+    expect(config).not.toHaveProperty('markdownImageAllowedOrigins');
+    expect(config).not.toHaveProperty('uiImageAllowedOrigins');
+    expect(JSON.stringify(config)).not.toContain('avatars.example.com');
+  });
+
+  it('delivers an empty list when only the UI list is set', async () => {
+    const { config } = await getConfigBody({
+      UI_IMAGE_ALLOWED_ORIGINS: 'https://avatars.example.com',
+    });
+
+    expect(config['contentImageAllowedOrigins']).toEqual([]);
+  });
+
+  it('ignores the retired variable, alone or beside the new one', async () => {
+    const retired = await getConfigBody({
+      MARKDOWN_IMAGE_ALLOWED_ORIGINS: 'https://old.example.com',
+    });
+    expect(retired.config['contentImageAllowedOrigins']).toEqual([]);
+
+    await app?.close();
+    const mixed = await getConfigBody({
+      MARKDOWN_IMAGE_ALLOWED_ORIGINS: 'https://old.example.com',
+      CONTENT_IMAGE_ALLOWED_ORIGINS: 'https://new.example.com',
+    });
+    expect(mixed.config['contentImageAllowedOrigins']).toEqual([
+      'https://new.example.com',
+    ]);
+  });
+
+  it('rejects an invalid setting at validation before serving anything', () => {
+    expect(() =>
+      validate({
+        ...REQUIRED,
+        CONTENT_IMAGE_ALLOWED_ORIGINS: 'https://img.example.com/path',
+      }),
+    ).toThrow(/CONTENT_IMAGE_ALLOWED_ORIGINS/);
   });
 });

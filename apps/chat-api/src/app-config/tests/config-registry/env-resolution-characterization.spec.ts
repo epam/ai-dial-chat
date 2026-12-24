@@ -293,7 +293,7 @@ const KEY_EXPECTATIONS: Readonly<
     },
     [EnvCaseName.Empty]: { provider: [], effective: [] },
   },
-  'markdown.allowedImageOrigins': {
+  'content.allowedImageOrigins': {
     [EnvCaseName.Absent]: { provider: undefined, effective: [] },
     [EnvCaseName.TypedDefault]: { provider: [], effective: [] },
     [EnvCaseName.NonDefault]: {

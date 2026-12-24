@@ -8,6 +8,10 @@ import {
 } from '@epam/ai-dial-ui-kit';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  expectDrawnSkeletonLifecycle,
+  expectFastLoadWithoutSkeleton,
+} from '../../../../../../tools/testing/skeleton.mjs';
 import { AttachmentTray } from '../../AttachmentTray/AttachmentTray';
 import { AttachmentCard } from '../AttachmentCard';
 
@@ -144,5 +148,31 @@ describe('AttachmentCard — image preview loading', () => {
     advance(SKELETON_DELAY_MS);
 
     expect(getAnnouncements()).toContain('Bild wird geladen');
+  });
+
+  it('follows the shared drawn-skeleton lifecycle for a permitted thumbnail', () => {
+    expectDrawnSkeletonLifecycle({
+      renderLoading: () =>
+        render(<AttachmentCard attachment={imageAttachment} />),
+      settle: () => fireEvent.load(getPreview()),
+      loadingLabel: LOADING_TEXT,
+      querySettled: () =>
+        /* The settled preview is the one whose class no longer hides it. */
+        // eslint-disable-next-line testing-library/no-node-access -- opacity class is the only settled signal
+        document.querySelector('img:not(.opacity-0)'),
+      crossfade: true,
+    });
+  });
+
+  it('follows the shared fast-load contract: no skeleton for a quick thumbnail', () => {
+    expectFastLoadWithoutSkeleton({
+      renderLoading: () =>
+        render(<AttachmentCard attachment={imageAttachment} />),
+      settle: () => fireEvent.load(getPreview()),
+      loadingLabel: LOADING_TEXT,
+      querySettled: () =>
+        // eslint-disable-next-line testing-library/no-node-access -- opacity class is the only settled signal
+        document.querySelector('img:not(.opacity-0)'),
+    });
   });
 });

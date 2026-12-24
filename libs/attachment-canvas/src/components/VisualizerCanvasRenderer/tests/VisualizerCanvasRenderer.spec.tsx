@@ -289,6 +289,40 @@ describe('VisualizerCanvasRenderer — grouped content', () => {
     subscriptions.clear();
   });
 
+  it('sends only the current group if a pending frame loses an image', async () => {
+    let ready!: () => void;
+    readyMock.mockReturnValue(
+      new Promise<void>((resolve) => {
+        ready = resolve;
+      }),
+    );
+    sendMock.mockResolvedValue(undefined);
+    const { rerender } = renderGrouped();
+    const attachments = groupedContent.attachments.slice(1);
+    rerender(
+      <VisualizerCanvasRenderer content={{ ...groupedContent, attachments }} />,
+    );
+    await act(async () => ready());
+    expect(sendMock).toHaveBeenCalledOnce();
+    expect(sendMock).toHaveBeenCalledWith(
+      VisualizerConnectorRequests.SendGroupedVisualizeData,
+      { attachments, layout: groupedContent.layout },
+    );
+  });
+
+  it('does not send a withdrawn group if the frame becomes ready after unmount', async () => {
+    let ready!: () => void;
+    readyMock.mockReturnValue(
+      new Promise<void>((resolve) => {
+        ready = resolve;
+      }),
+    );
+    const { unmount } = renderGrouped();
+    unmount();
+    await act(async () => ready());
+    expect(sendMock).not.toHaveBeenCalled();
+  });
+
   it('sends SEND_GROUPED_VISUALIZE_DATA exactly once after ready resolves', async () => {
     readyMock.mockResolvedValue(undefined);
     sendMock.mockResolvedValue(undefined);

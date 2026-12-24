@@ -49,9 +49,11 @@ const listing = {
   incompleteSources: [ProjectSource.Organization],
 };
 
+const testEnv: Record<string, unknown> = {};
+
 const testConfig = {
   get: (key: string) =>
-    key === 'PROJECT_CONTEXT_FILE_MAX_BYTES' ? 16 : undefined,
+    key === 'PROJECT_CONTEXT_FILE_MAX_BYTES' ? 16 : testEnv[key],
 };
 
 type ServiceMock = {
@@ -708,6 +710,62 @@ describe('ProjectsController (integration)', () => {
       );
       expect(res.headers['x-content-type-options']).toBe('nosniff');
     });
+
+    it.each([
+      [
+        'an output',
+        'downloadArtifact',
+        () => `${artifactsUrl(PROJECT_ID)}/report.html`,
+      ],
+      [
+        'a context file',
+        'downloadContextFile',
+        () =>
+          `/api/v1/projects/${encodeURIComponent(PROJECT_ID)}/files/report.html`,
+      ],
+    ] as const)(
+      'limits an HTML %s to content image origins and reports when configured',
+      async (_name, method, url) => {
+        testEnv['CONTENT_IMAGE_ALLOWED_ORIGINS'] = ['https://img.example.com'];
+        testEnv['UI_IMAGE_ALLOWED_ORIGINS'] = ['https://avatars.example.com'];
+        testEnv['CSP_REPORT_URI'] = 'https://collector.example.com/csp';
+        try {
+          downloadService[method].mockResolvedValue({
+            stream: new ReadableStream({
+              start(controller) {
+                controller.enqueue(new TextEncoder().encode('<p>hi</p>'));
+                controller.close();
+              },
+            }),
+            headers: {
+              'content-type': 'text/html; charset=utf-8',
+              'content-security-policy-report-only': "default-src 'self'",
+            },
+            abortOnDisconnect: vi.fn(),
+          });
+          app = await buildApp(service);
+
+          const res = await request(app.getHttpServer()).get(url()).expect(200);
+          const policy: string = res.headers['content-security-policy'];
+
+          expect(policy).toContain(
+            'img-src data: blob: https://img.example.com',
+          );
+          expect(policy).not.toContain('avatars.example.com');
+          expect(policy).toContain("default-src 'none'");
+          expect(policy).toContain(
+            'report-uri https://collector.example.com/csp',
+          );
+          expect(res.headers['reporting-endpoints']).toBeUndefined();
+          expect(policy).not.toContain('report-to');
+          expect(
+            res.headers['content-security-policy-report-only'],
+          ).toBeUndefined();
+        } finally {
+          for (const key of Object.keys(testEnv)) delete testEnv[key];
+        }
+      },
+    );
 
     it('serves an SVG output under the sandboxing SVG policy', async () => {
       downloadService.downloadArtifact.mockResolvedValue({

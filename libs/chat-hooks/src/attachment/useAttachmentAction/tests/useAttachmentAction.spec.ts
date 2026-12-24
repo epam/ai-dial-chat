@@ -1,5 +1,9 @@
 import type { DisplayAttachment } from '@epam/ai-dial-chat-shared';
-import { AttachmentType, RequestStatus } from '@epam/ai-dial-chat-shared';
+import {
+  AttachmentType,
+  RequestStatus,
+  messageAttachmentToDisplayAttachment,
+} from '@epam/ai-dial-chat-shared';
 import { renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -376,5 +380,51 @@ describe('useAttachmentAction', () => {
         ),
       ).toBe(false);
     });
+  });
+
+  const blocked = messageAttachmentToDisplayAttachment(
+    {
+      title: 'leak.png',
+      type: 'image/png',
+      url: 'https://external.example/leak.png',
+      data: 'AAAA',
+      reference_url: 'https://external.example/ref.png',
+    },
+    { resolvePreviewUrl: () => null },
+  );
+
+  it('keeps a DIAL PDF downloadable when its reference is an external image', () => {
+    const pdf = messageAttachmentToDisplayAttachment(
+      {
+        title: 'report.pdf',
+        type: 'application/pdf',
+        url: 'files/b/report.pdf',
+        reference_url: 'https://example.com/fig.png',
+      },
+      { resolvePreviewUrl: () => null },
+    );
+    expect(pdf.isPreviewBlocked).toBeUndefined();
+    expect(isDownloadableAttachment(pdf)).toBe(true);
+    expect(downloadAttachment(pdf, resolveDownloadUrl)).toBe(true);
+    expect(getDownloadAnchor()?.getAttribute('href')).toBe(
+      '/api/v1/files/download?bucket=b&path=report.pdf',
+    );
+  });
+
+  it('does not download, open a canvas or open a tab for a blocked attachment', () => {
+    const { result } = renderHook(() =>
+      useAttachmentAction({ resolveDownloadUrl }),
+    );
+
+    result.current.handleAttachmentClick(blocked);
+
+    expect(getDownloadAnchor()).toBeNull();
+    expect(mockOpenCanvas).not.toHaveBeenCalled();
+    expect(windowOpenSpy).not.toHaveBeenCalled();
+  });
+
+  it('reports a blocked attachment as not downloadable and downloadAttachment declines it', () => {
+    expect(isDownloadableAttachment(blocked)).toBe(false);
+    expect(downloadAttachment(blocked, resolveDownloadUrl)).toBe(false);
   });
 });
