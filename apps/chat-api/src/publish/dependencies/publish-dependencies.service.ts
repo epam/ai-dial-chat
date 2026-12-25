@@ -110,8 +110,9 @@ export class PublishDependenciesService {
   /**
    * Lists the private dependencies of an application that is not saved yet,
    * from the values of its form, that travel with the application when it is
-   * written into an org unit: the caller's own, and files. Best-effort like
-   * {@link getDependencies}.
+   * written into an org unit: the caller's own, and files. Files and folders
+   * marked with the deprecated `dial:file` are read too, as the listing of a
+   * saved application names them. Best-effort like {@link getDependencies}.
    * @param accessToken - caller's bearer token
    * @param userSub - caller's session subject, used to scope cached schemas
    * @param userBucket - caller's own bucket, empty while it is not resolved
@@ -131,6 +132,7 @@ export class PublishDependenciesService {
         { accessToken, userSub },
         schemaId,
         properties,
+        { includeDialFile: true },
       );
     } catch (err) {
       this.logger.warn(

@@ -84,8 +84,8 @@ Follow `apps/chat-api/AGENTS.md`: §4 services, §6 errors, §10 logging, §11 t
 
 ## 6. Unsaved form values
 
-- [ ] 6.1 Make `PublishDependenciesService.getApplicationValueDependencies` pass `includeDialFile: true` to `resolveFromValues` (design D7). Verify with `publish-dependencies.service.spec.ts` and `publish-dependencies.controller.spec.ts`: a `dial:file` folder in the values is listed as a `file` ending with `/`.
-- [ ] 6.2 Update the **Unsaved schema-app values** bullet of `docs/architecture.md` "Publish dependencies" (the only schema reading left). Verify with `npm run validate:docs`.
+- [x] 6.1 Make `PublishDependenciesService.getApplicationValueDependencies` pass `includeDialFile: true` to `resolveFromValues` (design D7). Verify with `publish-dependencies.service.spec.ts` and `publish-dependencies.controller.spec.ts`: a `dial:file` folder in the values is listed as a `file` ending with `/`.
+- [x] 6.2 Update the **Unsaved schema-app values** bullet of `docs/architecture.md` "Publish dependencies" (the only schema reading left). Verify with `npm run validate:docs`.
 
 ## 7. Integration checks
 

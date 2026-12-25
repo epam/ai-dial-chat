@@ -7,6 +7,7 @@ import {
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApplicationValuesDependencyResolver } from '../dependencies/application-values-dependency.resolver';
 import { CoreDependencyGraphResolver } from '../dependencies/core-dependency-graph.resolver';
 import { PublishDependenciesService } from '../dependencies/publish-dependencies.service';
 import { MAX_APPLICATION_VALUES_LENGTH } from '../dto/application-values-dependencies.dto';
@@ -301,5 +302,72 @@ describe('PublishDependenciesController over the Core listing (integration)', ()
 
     expect(res.body).toEqual({ dependencies: [] });
     expect(warn).toHaveBeenCalledOnce();
+  });
+});
+
+describe('PublishDependenciesController over the schema reading of unsaved values (integration)', () => {
+  it('lists a dial:file folder of unsaved values as a file whose id ends with a slash', async () => {
+    const values = new ApplicationValuesDependencyResolver({
+      getApplicationSchema: vi.fn().mockResolvedValue({
+        properties: {
+          contexts: {
+            items: {
+              properties: { url: { 'dial:file': true, type: 'string' } },
+            },
+          },
+        },
+      }),
+    } as never);
+    const module = await Test.createTestingModule({
+      controllers: [PublishDependenciesController],
+      providers: [
+        {
+          provide: PublishDependenciesService,
+          useValue: new PublishDependenciesService(values, {} as never),
+        },
+      ],
+    }).compile();
+    const valuesApp = module.createNestApplication();
+    valuesApp.use(
+      (
+        req: Express.Request & { user?: unknown },
+        _res: unknown,
+        next: () => void,
+      ) => {
+        req.user = TEST_USER;
+        next();
+      },
+    );
+    valuesApp.setGlobalPrefix('api');
+    valuesApp.enableVersioning({ type: VersioningType.URI });
+    valuesApp.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+    await valuesApp.init();
+    await valuesApp.listen(0, '127.0.0.1');
+    try {
+      const res = await request(valuesApp.getHttpServer())
+        .post('/api/v1/catalog/application-values/publish-dependencies')
+        .send({
+          schemaId: 'https://schema/quick',
+          properties: { contexts: [{ url: 'files/b-1/knowledge/' }] },
+        })
+        .expect(200);
+
+      expect(res.body.dependencies).toEqual([
+        {
+          id: 'files/b-1/knowledge/',
+          name: 'knowledge',
+          type: ResourceDependencyType.File,
+          location: '',
+        },
+      ]);
+    } finally {
+      await valuesApp.close();
+    }
   });
 });
