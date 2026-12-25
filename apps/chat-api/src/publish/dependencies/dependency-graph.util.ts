@@ -34,6 +34,8 @@ export interface DependencyGraph {
 
 /** One first-level dependency with the pointers, under `/application_properties/`, that name it. */
 export interface ListedDependency {
+  /** The id of the dependency's node in the graph, to follow its own edges. */
+  nodeId: number;
   dependency: ResourceDependencyDto;
   pointers: string[];
 }
@@ -186,6 +188,7 @@ export const selectFirstLevelDependencies = (
     if (dependency == null) continue;
     const known = dependencies.get(dependency.id);
     dependencies.set(dependency.id, {
+      nodeId: known?.nodeId ?? nodeId,
       dependency,
       pointers: [...new Set([...(known?.pointers ?? []), ...pointers])],
     });

@@ -4,6 +4,7 @@ import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
+  Logger,
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -12,11 +13,14 @@ import type { ApplicationResourceService } from '../../applications/application-
 import type { DialClientService } from '../../dial/dial-client.service';
 import type { OrgUnitsService } from '../../org-units/org-units.service';
 import type { ToolsetsListingService } from '../../toolsets/listing/toolsets-listing.service';
-import type { ApplicationPublishPreparationService } from '../application-publish-preparation.service';
+import { ApplicationPublishCopyService } from '../application-publish-copy.service';
+import { ApplicationPublishPreparationService } from '../application-publish-preparation.service';
+import { CoreDependencyGraphResolver } from '../dependencies/core-dependency-graph.resolver';
 import {
   DependencyListingError,
   DependencyListingFailure,
 } from '../dependencies/dependency-listing.error';
+import { PublishDependenciesService } from '../dependencies/publish-dependencies.service';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
 import { OrgUnitCopyErrorCode } from '../dto/org-unit-copy-error.dto';
 import { OrgUnitCopyService } from '../org-unit-copy.service';
@@ -77,7 +81,7 @@ const makeService = () => {
     plan: vi
       .fn()
       .mockResolvedValue({ dependencies: [], toCopy: [], targets: new Map() }),
-    hasFolderInCopiedApplications: vi.fn().mockResolvedValue(false),
+    hasFolderInCopiedApplications: vi.fn().mockReturnValue(false),
     stage: vi.fn().mockResolvedValue(STAGED_COPY),
     deleteCopy: vi.fn().mockResolvedValue(undefined),
   };
@@ -1042,7 +1046,7 @@ describe('OrgUnitCopyService folder reference', () => {
       made.preparation.plan.mockResolvedValue(
         planWith('application', 'Helper'),
       );
-      made.preparation.hasFolderInCopiedApplications.mockResolvedValue(true);
+      made.preparation.hasFolderInCopiedApplications.mockReturnValue(true);
     };
 
     it('refuses a caller who is not a DIAL admin before anything is written', async () => {
@@ -1101,8 +1105,6 @@ describe('OrgUnitCopyService folder reference', () => {
       expect(
         made.preparation.hasFolderInCopiedApplications,
       ).toHaveBeenCalledWith(
-        'user1',
-        'token',
         expect.objectContaining({
           toCopy: [
             expect.objectContaining({ sourceUrl: 'applications/b1/Helper' }),
@@ -1136,7 +1138,7 @@ describe('OrgUnitCopyService folder reference', () => {
         dependencies: [...toolset.dependencies, ...application.dependencies],
         toCopy: [...toolset.toCopy, ...application.toCopy],
       });
-      made.preparation.hasFolderInCopiedApplications.mockResolvedValue(true);
+      made.preparation.hasFolderInCopiedApplications.mockReturnValue(true);
 
       await expect(refusalOf(copy(made.service))).resolves.toBeInstanceOf(
         UnprocessableEntityException,
@@ -1155,23 +1157,6 @@ describe('OrgUnitCopyService folder reference', () => {
         made.preparation.hasFolderInCopiedApplications,
       ).not.toHaveBeenCalled();
     });
-
-    it('fails and writes nothing when the dependency cannot be read', async () => {
-      const made = makeService();
-      made.preparation.plan.mockResolvedValue(
-        planWith('application', 'Helper'),
-      );
-      made.preparation.hasFolderInCopiedApplications.mockRejectedValue(
-        new Error('application read failed with status 403'),
-      );
-
-      await expect(copy(made.service)).rejects.toBeInstanceOf(
-        ServiceUnavailableException,
-      );
-
-      expect(made.copyResource).not.toHaveBeenCalled();
-      expect(made.preparation.stage).not.toHaveBeenCalled();
-    });
   });
 
   it('does not apply to other entity types', async () => {
@@ -1182,5 +1167,262 @@ describe('OrgUnitCopyService folder reference', () => {
 
     expect(made.preparation.plan).not.toHaveBeenCalled();
     expect(made.orgUnitsService.isDialAdmin).not.toHaveBeenCalled();
+  });
+});
+
+/*
+ * The org-unit write over the real preparation, copy and listing code, with
+ * only the SDK client faked: the order of events and what Core is asked.
+ */
+describe('OrgUnitCopyService over the real dependency listing', () => {
+  const P = '/application_properties';
+  const APP_ID = 'applications/b1/agent__1.0.0';
+  const ROOT = { id: 0, type: 'application', url: APP_ID, origin: 'private' };
+  const node = (id: number, type: string, url: string, origin = 'private') => ({
+    id,
+    type,
+    url,
+    name: url,
+    origin,
+  });
+  const edge = (from: number, to: number, pointer: string) => ({
+    from,
+    to,
+    pointers: [pointer],
+  });
+  const graphOf = (
+    nodes: ReturnType<typeof node>[],
+    edges: ReturnType<typeof edge>[],
+  ) => ({
+    data: { roots: [0], nodes: [ROOT, ...nodes], edges },
+    response: { status: 200 },
+  });
+
+  const makeHarness = (
+    properties: Record<string, unknown>,
+    listing: unknown,
+  ) => {
+    const stored = new Map<string, unknown>([
+      [
+        'agent__1.0.0',
+        {
+          application_type_schema_id: 'schema-1',
+          application_properties: properties,
+        },
+      ],
+    ]);
+    const listDependencies = vi.fn().mockResolvedValue(listing);
+    const copyResource = vi.fn().mockImplementation(async (init) => {
+      const source = String(init.body.sourceUrl).replace(
+        'applications/b1/',
+        '',
+      );
+      stored.set(
+        String(init.body.destinationUrl).replace('applications/b1/', ''),
+        structuredClone(stored.get(source)),
+      );
+      return { response: { status: 200 } };
+    });
+    const notFound = vi.fn().mockResolvedValue({ response: { status: 404 } });
+    const client = {
+      listDependencies,
+      copyResource,
+      getApplicationMetadata: notFound,
+      getPromptMetadata: notFound,
+      listSkillMetadata: notFound,
+      getToolSetMetadata: notFound,
+      getCustomApplication: vi
+        .fn()
+        .mockResolvedValue({ data: {}, response: { status: 200 } }),
+      deleteCustomApplication: vi.fn().mockImplementation(async (_b, path) => {
+        stored.delete(path);
+        return { response: { status: 200 } };
+      }),
+    };
+    const dialClient = { client } as unknown as DialClientService;
+    const applications = {
+      resolveOwnApplication: vi
+        .fn()
+        .mockResolvedValue({ bucket: 'b1', path: 'agent__1.0.0' }),
+      readApplication: vi.fn().mockImplementation(async (_h, resource) => ({
+        body: structuredClone(stored.get(resource.path)),
+        etag: 'e1',
+      })),
+      writeApplication: vi
+        .fn()
+        .mockImplementation(async (_h, resource, body) => {
+          stored.set(resource.path, body);
+        }),
+      invalidateAfterWrite: vi.fn().mockResolvedValue(undefined),
+    };
+    const orgUnitsService = {
+      findMissingWriteNamespaces: vi.fn().mockResolvedValue([]),
+      isDialAdmin: vi.fn().mockResolvedValue(false),
+    };
+    const preparation = new ApplicationPublishPreparationService(
+      dialClient,
+      new PublishDependenciesService(
+        {} as never,
+        new CoreDependencyGraphResolver(dialClient),
+      ),
+      new ApplicationPublishCopyService(dialClient, applications as never),
+      applications as unknown as ApplicationResourceService,
+    );
+    const service = new OrgUnitCopyService(
+      dialClient,
+      applications as unknown as ApplicationResourceService,
+      {} as unknown as ToolsetsListingService,
+      preparation,
+      orgUnitsService as unknown as OrgUnitsService,
+    );
+    const destinations = () =>
+      copyResource.mock.calls.map(([init]) => init.body.destinationUrl);
+    return {
+      service,
+      stored,
+      listDependencies,
+      copyResource,
+      client,
+      orgUnitsService,
+      destinations,
+    };
+  };
+
+  const SKILL_LISTING = graphOf(
+    [node(1, 'skill', 'skills/b1/Plan')],
+    [edge(0, 1, `${P}/skills/0/url`)],
+  );
+  const SKILL_PROPERTIES = { skills: [{ url: 'skills/b1/Plan' }] };
+
+  beforeEach(() => {
+    vi.spyOn(Logger.prototype, 'warn').mockReturnValue(undefined);
+    vi.spyOn(Logger.prototype, 'error').mockReturnValue(undefined);
+    vi.spyOn(Logger.prototype, 'debug').mockReturnValue(undefined);
+  });
+
+  it('makes one listing request per write and copies the dependency, the application and nothing else', async () => {
+    const made = makeHarness(SKILL_PROPERTIES, SKILL_LISTING);
+
+    await expect(copy(made.service)).resolves.toEqual({
+      id: 'applications/public/Acme/agent__1.0.0',
+    });
+
+    expect(made.listDependencies).toHaveBeenCalledOnce();
+    expect(made.destinations()).toEqual([
+      'applications/b1/.publish-staging/agent__1.0.0',
+      'skills/public/Acme/.agent__1.0.0.deps/b1/Plan',
+      'applications/public/Acme/agent__1.0.0',
+    ]);
+  });
+
+  it('makes one listing request for a write with an application dependency to be checked', async () => {
+    const made = makeHarness(
+      { apps: ['applications/b1/Helper__1.0.0'] },
+      graphOf(
+        [node(1, 'application', 'applications/b1/Helper__1.0.0')],
+        [edge(0, 1, `${P}/apps/0`)],
+      ),
+    );
+
+    await copy(made.service);
+
+    expect(made.listDependencies).toHaveBeenCalledOnce();
+    expect(made.orgUnitsService.isDialAdmin).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['500', { error: {}, response: { status: 500 } }],
+    ['400', { error: {}, response: { status: 400 } }],
+    [
+      'a body that is not a graph',
+      { data: { roots: [0] }, response: { status: 200 } },
+    ],
+  ])(
+    'answers 503 before any copy when the listing fails with %s',
+    async (_n, listing) => {
+      const made = makeHarness(SKILL_PROPERTIES, listing);
+
+      await expect(copy(made.service)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+
+      expect(made.copyResource).not.toHaveBeenCalled();
+      expect(made.stored.size).toBe(1);
+    },
+  );
+
+  it('answers 503 when a listed pointer no longer names its dependency, with no dependency and no application copied', async () => {
+    const made = makeHarness(
+      { skills: [{ url: 'skills/b1/Changed' }] },
+      SKILL_LISTING,
+    );
+
+    await expect(copy(made.service)).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+
+    expect(made.destinations()).toEqual([
+      'applications/b1/.publish-staging/agent__1.0.0',
+    ]);
+    expect(made.client.deleteCustomApplication).toHaveBeenCalledOnce();
+    expect(made.stored.has('.publish-staging/agent__1.0.0')).toBe(false);
+    expect(made.stored.size).toBe(1);
+  });
+
+  describe('a folder in the listing', () => {
+    const KB = { contexts: [{ url: 'files/b1/knowledge/' }] };
+    const KB_LISTING = graphOf(
+      [node(1, 'file', 'files/b1/knowledge/')],
+      [edge(0, 1, `${P}/contexts/0/url`)],
+    );
+
+    it('answers 422 to a caller who is not a DIAL admin for a Quick App knowledge-base folder, copying nothing', async () => {
+      const made = makeHarness(KB, KB_LISTING);
+
+      const refusal = await copy(made.service).then(
+        () => undefined,
+        (error: unknown) => error as UnprocessableEntityException,
+      );
+
+      expect(refusal).toBeInstanceOf(UnprocessableEntityException);
+      expect(refusal?.getResponse()).toMatchObject({
+        code: OrgUnitCopyErrorCode.FolderReferenceNeedsRequest,
+      });
+      expect(made.copyResource).not.toHaveBeenCalled();
+      expect(made.listDependencies).toHaveBeenCalledOnce();
+    });
+
+    it('lets a DIAL admin write it', async () => {
+      const made = makeHarness(KB, KB_LISTING);
+      made.orgUnitsService.isDialAdmin.mockResolvedValue(true);
+
+      await expect(copy(made.service)).resolves.toEqual({
+        id: 'applications/public/Acme/agent__1.0.0',
+      });
+
+      expect(made.destinations()).toEqual([
+        'applications/public/Acme/agent__1.0.0',
+      ]);
+    });
+
+    it('answers 422 when a dependency application to be copied refers to a folder, with one listing and nothing written', async () => {
+      const made = makeHarness(
+        { apps: ['applications/b1/Helper__1.0.0'] },
+        graphOf(
+          [
+            node(1, 'application', 'applications/b1/Helper__1.0.0'),
+            node(2, 'file', 'files/b1/knowledge/'),
+          ],
+          [edge(0, 1, `${P}/apps/0`), edge(1, 2, `${P}/contexts/0/url`)],
+        ),
+      );
+
+      await expect(copy(made.service)).rejects.toBeInstanceOf(
+        UnprocessableEntityException,
+      );
+
+      expect(made.listDependencies).toHaveBeenCalledOnce();
+      expect(made.copyResource).not.toHaveBeenCalled();
+    });
   });
 });

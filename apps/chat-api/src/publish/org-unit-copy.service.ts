@@ -336,13 +336,12 @@ export class OrgUnitCopyService {
 
   /**
    * Whether the direct write must be refused because the application, or an
-   * application dependency to be copied, refers to a folder of files and the
-   * caller is not a DIAL admin. Asks for admin rights once, and only when
-   * there is something to refuse.
+   * application dependency to be copied, refers to a folder and the caller is
+   * not a DIAL admin. Both folder checks read the plan's one listing. Asks for
+   * admin rights once, and only when there is something to refuse.
    * @param userSub - caller's session subject
    * @param accessToken - caller's bearer token
    * @param plan - the application's dependency plan
-   * @throws {Error} When the dependencies of a dependency to be copied cannot be read
    */
   private async refusesFolderReference(
     userSub: string,
@@ -362,11 +361,7 @@ export class OrgUnitCopyService {
     if (isDialAdmin !== false) return false;
     return (
       plan.hasFolderReference ||
-      (await this.preparation.hasFolderInCopiedApplications(
-        userSub,
-        accessToken,
-        plan,
-      ))
+      this.preparation.hasFolderInCopiedApplications(plan)
     );
   }
 

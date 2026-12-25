@@ -80,6 +80,7 @@ describe('CoreDependencyGraphResolver', () => {
 
     expect(result.dependencies).toEqual([
       {
+        nodeId: 1,
         dependency: {
           id: 'prompts/bucket-1/Support/Hi',
           name: 'Hi',

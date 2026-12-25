@@ -54,6 +54,7 @@ describe('selectFirstLevelDependencies', () => {
 
     expect(result.dependencies).toEqual([
       {
+        nodeId: 1,
         dependency: {
           id: 'skills/b1/Docs%20helper',
           name: 'Docs helper',

@@ -60,11 +60,11 @@ Follow `apps/chat-api/AGENTS.md`: §4 services, §6 errors, §10 logging, §11 t
 
 ## 4. Direct write into an org unit
 
-- [ ] 4.1 Feed `hasFolderReference` of the plan from the graph dependencies, and rewrite `hasFolderInCopiedApplications` to read the folder edges of the dependency application nodes from the plan's graph, with no further request (design D5). Verify:
+- [x] 4.1 Feed `hasFolderReference` of the plan from the graph dependencies, and rewrite `hasFolderInCopiedApplications` to read the folder edges of the dependency application nodes from the plan's graph, with no further request (design D5). Verify:
   - `application-publish-preparation.service.spec.ts` covers a folder under `dial:file`, a folder of prompts (counts, not copied), a dependency application with a folder edge, a reused dependency not checked, and a dependency node with no edges;
   - `org-unit-copy.service.spec.ts` asserts one listing request per write.
-- [ ] 4.2 Check `apps/chat-api/src/publish/org-unit-copy.service.ts` against `org-unit-application-dependencies`: a listing failure answers `503` before any copy, a pointer mismatch at `stage` answers `503` with no dependency or application copied, the Quick App knowledge-base folder answers `422` `folderReferenceNeedsRequest` for a non-admin, and a DIAL admin gets `200`. Verify with `org-unit-copy.service.spec.ts`, `org-unit-copy.controller.spec.ts` and `apps/chat-api/src/publish/tests/dependencies/org-unit-copy-contract.spec.ts`.
-- [ ] 4.3 Update `docs/architecture.md` "Saving an application with its dependencies into an org unit": one listing, folder checks from it, no schema. Verify with `npm run validate:docs`.
+- [x] 4.2 Check `apps/chat-api/src/publish/org-unit-copy.service.ts` against `org-unit-application-dependencies`: a listing failure answers `503` before any copy, a pointer mismatch at `stage` answers `503` with no dependency or application copied, the Quick App knowledge-base folder answers `422` `folderReferenceNeedsRequest` for a non-admin, and a DIAL admin gets `200`. Verify with `org-unit-copy.service.spec.ts`, `org-unit-copy.controller.spec.ts` and `apps/chat-api/src/publish/tests/dependencies/org-unit-copy-contract.spec.ts`.
+- [x] 4.3 Update `docs/architecture.md` "Saving an application with its dependencies into an org unit": one listing, folder checks from it, no schema. Verify with `npm run validate:docs`.
 
 ## 5. Sharing
 

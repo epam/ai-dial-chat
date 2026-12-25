@@ -16,6 +16,7 @@ import {
   type ApplicationPublishCopy,
 } from './application-publish-copy.service';
 import type { ApplicationDependencyGraph } from './dependencies/core-dependency-graph.resolver';
+import { selectFirstLevelDependencies } from './dependencies/dependency-graph.util';
 import {
   getJsonPointer,
   setJsonPointer,
@@ -71,7 +72,7 @@ export interface ApplicationDependencyPlan {
   targets: Map<string, string>;
   /** Dependency id to the JSON Pointers, under `/application_properties/`, that name it, for every dependency in `dependencies`. */
   pointers: Map<string, string[]>;
-  /** Whether the application refers to a folder of files, which is never in `dependencies`. */
+  /** Whether the application's first level holds a folder: of files (a `file` dependency whose id ends with `/`, in any bucket) or of any other type (kept aside by the listing). A folder is never in `dependencies`. */
   hasFolderReference: boolean;
   /** What the listing answered, with the graph and the folders kept aside; absent when nothing was listed. */
   listing?: ApplicationDependencyGraph;
@@ -254,7 +255,8 @@ export class ApplicationPublishPreparationService {
       entityId,
     );
     const found = listing.dependencies.map(({ dependency }) => dependency);
-    const hasFolderReference = hasFolderDependency(found);
+    const hasFolderReference =
+      hasFolderDependency(found) || listing.folders.length > 0;
     const dependencies = selectPublishableDependencies(found, bucket);
     if (dependencies.length === 0) {
       return { ...createEmptyDependencyPlan(hasFolderReference), listing };
@@ -303,33 +305,35 @@ export class ApplicationPublishPreparationService {
 
   /**
    * Whether an application dependency that still has to be copied refers to a
-   * folder of files. Reads only the schema references of those dependencies
-   * (one level, nothing is copied or listed), so a failed read is thrown, never
-   * taken for "no folder". Detection only: replace it by a check on the full
-   * dependency tree if DIAL Core ever returns one.
-   * @param userSub - caller's session subject
-   * @param accessToken - caller's bearer token
+   * folder (any type, origin `private`, named under `/application_properties/`).
+   * Read from the graph of the plan's listing: the edges from the dependency's
+   * own node, one level, with no further request. A dependency whose body Core
+   * could not read has no edges and so no folder; Core still answers for it.
+   * A dependency that is reused, or is not an application, is not checked.
+   * Detection only: nothing is copied or listed.
    * @param plan - the plan returned by `plan()`
-   * @throws {Error} When the dependencies of a dependency cannot be read
    */
-  async hasFolderInCopiedApplications(
-    userSub: string,
-    accessToken: string,
-    plan: ApplicationDependencyPlan,
-  ): Promise<boolean> {
-    const results = await Promise.all(
-      selectApplicationsToCopy(plan).map(({ dependency }) =>
-        this.dependenciesService.getDependenciesStrict(
-          accessToken,
-          userSub,
-          CatalogEntityType.Application,
-          dependency.id,
-        ),
-      ),
+  hasFolderInCopiedApplications(plan: ApplicationDependencyPlan): boolean {
+    const { listing } = plan;
+    if (listing == null) return false;
+    const nodeIds = new Map(
+      listing.dependencies.map(({ dependency, nodeId }) => [
+        dependency.id,
+        nodeId,
+      ]),
     );
-    return results.some(({ dependencies }) =>
-      hasFolderDependency(dependencies),
-    );
+    return selectApplicationsToCopy(plan).some(({ dependency }) => {
+      const nodeId = nodeIds.get(dependency.id);
+      if (nodeId == null) return false;
+      const { dependencies, folders } = selectFirstLevelDependencies(
+        listing.graph,
+        nodeId,
+      );
+      return (
+        folders.length > 0 ||
+        hasFolderDependency(dependencies.map(({ dependency: d }) => d))
+      );
+    });
   }
 
   /**
