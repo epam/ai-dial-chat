@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ApplicationSchemasService } from '../application-schemas/application-schemas.service';
 import { ApplicationResourceService } from '../applications/application-resource.service';
 import type { DialApplication } from '../applications/types/dial-application';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
@@ -16,12 +15,17 @@ import {
   ApplicationPublishCopyService,
   type ApplicationPublishCopy,
 } from './application-publish-copy.service';
+import type { ApplicationDependencyGraph } from './dependencies/core-dependency-graph.resolver';
+import {
+  getJsonPointer,
+  setJsonPointer,
+} from './dependencies/json-pointer.util';
 import { PublishDependenciesService } from './dependencies/publish-dependencies.service';
 import {
   hasFolderDependency,
+  namesDependency,
   selectPublishableDependencies,
 } from './dependencies/publish-dependency.util';
-import { replaceSchemaResources } from './dependencies/schema-resource-collector.util';
 import { CatalogEntityType } from './dto/catalog-entity-params.dto';
 import {
   ResourceDependencyType,
@@ -65,8 +69,20 @@ export interface ApplicationDependencyPlan {
   toCopy: PlannedDependency[];
   /** Dependency id to target url, for every dependency in `dependencies`. */
   targets: Map<string, string>;
+  /** Dependency id to the JSON Pointers, under `/application_properties/`, that name it, for every dependency in `dependencies`. */
+  pointers: Map<string, string[]>;
   /** Whether the application refers to a folder of files, which is never in `dependencies`. */
   hasFolderReference: boolean;
+  /** What the listing answered, with the graph and the folders kept aside; absent when nothing was listed. */
+  listing?: ApplicationDependencyGraph;
+}
+
+/** A pointer that no longer names the dependency it was listed for: the application changed after the listing. */
+export class ReferenceMismatchError extends Error {
+  constructor() {
+    super('A listed reference no longer names its dependency');
+    this.name = 'ReferenceMismatchError';
+  }
 }
 
 /**
@@ -87,6 +103,36 @@ const withIcon = (
 };
 
 /**
+ * Writes each dependency's target at the pointers its listing named, and
+ * nowhere else. A value that no longer names the dependency fails the whole
+ * rewrite, so a changed application is never half rewritten.
+ * @param body - the copy's current body
+ * @param plan - what `plan()` returned
+ * @throws {ReferenceMismatchError} When a pointer does not lead to a string naming its dependency
+ */
+const redirectReferences = (
+  body: DialApplication,
+  plan: ApplicationDependencyPlan,
+): DialApplication => {
+  let rewritten: unknown = body;
+  for (const [dependencyId, targetUrl] of plan.targets) {
+    for (const pointer of plan.pointers.get(dependencyId) ?? []) {
+      let current: unknown;
+      try {
+        current = getJsonPointer(rewritten, pointer);
+      } catch {
+        throw new ReferenceMismatchError();
+      }
+      if (!namesDependency(current, dependencyId)) {
+        throw new ReferenceMismatchError();
+      }
+      rewritten = setJsonPointer(rewritten, pointer, targetUrl);
+    }
+  }
+  return rewritten as DialApplication;
+};
+
+/**
  * A plan with nothing to copy or reuse; a new one each call, so no two callers share its `Map`.
  * @param hasFolderReference - whether the application still refers to a folder of files
  */
@@ -96,6 +142,7 @@ export const createEmptyDependencyPlan = (
   dependencies: [],
   toCopy: [],
   targets: new Map(),
+  pointers: new Map(),
   hasFolderReference,
 });
 
@@ -147,7 +194,6 @@ export class ApplicationPublishPreparationService {
     private readonly dependenciesService: PublishDependenciesService,
     private readonly copyService: ApplicationPublishCopyService,
     private readonly applicationResources: ApplicationResourceService,
-    private readonly schemasService: ApplicationSchemasService,
   ) {}
 
   /**
@@ -176,16 +222,18 @@ export class ApplicationPublishPreparationService {
   }
 
   /**
-   * Resolves the application's first-level private dependencies, computes where
-   * each one goes and which of those targets already exist. Writes nothing.
+   * Lists the application's dependencies with DIAL Core, keeps its first-level
+   * private ones with the pointers that name them, computes where each one goes
+   * and which of those targets already exist. Writes nothing. A listing that
+   * fails is never read as "no dependencies": every caller must not go on
+   * without them.
    * @param scope - the caller and the application; `targetResourceName` is the last segment of the application's own target
-   * @param isStrict - when `true` a failure to read the dependencies is thrown instead of read as "none", for a caller that must not go on without them
-   * @returns the plan, or `undefined` when the application is not the caller's own
-   * @throws {Error} When a target's existence cannot be told, or, with `isStrict`, when the dependencies cannot be read
+   * @returns the plan, or `undefined` when the application is not the caller's own (nothing is listed then)
+   * @throws {DependencyListingError} When the listing fails or its answer is not a graph
+   * @throws {Error} When a target's existence cannot be told
    */
   async plan(
     scope: ApplicationPublicationScope,
-    isStrict = false,
   ): Promise<ApplicationDependencyPlan | undefined> {
     const {
       userSub,
@@ -200,24 +248,23 @@ export class ApplicationPublishPreparationService {
     );
     if (resource != null && resource.bucket !== bucket) return undefined;
 
-    const { dependencies: found } = await (isStrict
-      ? this.dependenciesService.getDependenciesStrict(
-          accessToken,
-          userSub,
-          CatalogEntityType.Application,
-          entityId,
-        )
-      : this.dependenciesService.getDependencies(
-          accessToken,
-          userSub,
-          CatalogEntityType.Application,
-          entityId,
-        ));
+    const listing = await this.dependenciesService.getApplicationGraphStrict(
+      accessToken,
+      userSub,
+      entityId,
+    );
+    const found = listing.dependencies.map(({ dependency }) => dependency);
     const hasFolderReference = hasFolderDependency(found);
     const dependencies = selectPublishableDependencies(found, bucket);
     if (dependencies.length === 0) {
-      return createEmptyDependencyPlan(hasFolderReference);
+      return { ...createEmptyDependencyPlan(hasFolderReference), listing };
     }
+    const publishable = new Set(dependencies);
+    const pointers = new Map(
+      listing.dependencies
+        .filter(({ dependency }) => publishable.has(dependency))
+        .map(({ dependency, pointers: listed }) => [dependency.id, listed]),
+    );
 
     const headers = getBearerAuthHeaders(accessToken);
     const targets = new Map<string, string>();
@@ -244,7 +291,14 @@ export class ApplicationPublishPreparationService {
         targetUrl,
       });
     });
-    return { dependencies, toCopy, targets, hasFolderReference };
+    return {
+      dependencies,
+      toCopy,
+      targets,
+      pointers,
+      hasFolderReference,
+      listing,
+    };
   }
 
   /**
@@ -286,6 +340,7 @@ export class ApplicationPublishPreparationService {
    * @param plan - what {@link plan} returned
    * @param iconUrl - the icon the copy carries: a url sets it, `null` removes it, `undefined` leaves it as it is
    * @throws {ApplicationBeingPublishedException} When another call holds the temporary copy
+   * @throws {ReferenceMismatchError} When a listed pointer no longer names its dependency in the copy; the copy is deleted
    * @throws Core's mapped error (an `HttpException`) when it refuses the copy or the write
    */
   async stage(
@@ -305,27 +360,7 @@ export class ApplicationPublishPreparationService {
       accessToken,
       original,
       async (body) => {
-        let rewritten = body;
-        const schemaId = body.application_type_schema_id;
-        if (
-          plan.targets.size > 0 &&
-          schemaId &&
-          body.application_properties != null
-        ) {
-          const schema = await this.schemasService.getApplicationSchema(
-            userSub,
-            accessToken,
-            schemaId,
-          );
-          rewritten = {
-            ...body,
-            application_properties: replaceSchemaResources(
-              schema,
-              body.application_properties,
-              plan.targets,
-            ) as typeof body.application_properties,
-          };
-        }
+        const rewritten = redirectReferences(body, plan);
         return iconUrl === undefined ? rewritten : withIcon(rewritten, iconUrl);
       },
     );

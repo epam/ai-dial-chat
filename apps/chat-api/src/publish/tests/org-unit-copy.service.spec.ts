@@ -13,6 +13,10 @@ import type { DialClientService } from '../../dial/dial-client.service';
 import type { OrgUnitsService } from '../../org-units/org-units.service';
 import type { ToolsetsListingService } from '../../toolsets/listing/toolsets-listing.service';
 import type { ApplicationPublishPreparationService } from '../application-publish-preparation.service';
+import {
+  DependencyListingError,
+  DependencyListingFailure,
+} from '../dependencies/dependency-listing.error';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
 import { OrgUnitCopyErrorCode } from '../dto/org-unit-copy-error.dto';
 import { OrgUnitCopyService } from '../org-unit-copy.service';
@@ -291,17 +295,14 @@ describe('OrgUnitCopyService', () => {
 
       await copy(made.service, { folderPath: 'Acme/Teams', version: '2.0' });
 
-      expect(made.preparation.plan).toHaveBeenCalledWith(
-        {
-          userSub: 'user1',
-          accessToken: 'token',
-          bucket: 'b1',
-          entityId: ENTITY_ID,
-          folderPath: 'Acme/Teams',
-          targetResourceName: 'agent__2.0',
-        },
-        true,
-      );
+      expect(made.preparation.plan).toHaveBeenCalledWith({
+        userSub: 'user1',
+        accessToken: 'token',
+        bucket: 'b1',
+        entityId: ENTITY_ID,
+        folderPath: 'Acme/Teams',
+        targetResourceName: 'agent__2.0',
+      });
       const destinations = made.copyResource.mock.calls.map(
         ([call]) => call.body.destinationUrl as string,
       );
@@ -744,17 +745,16 @@ describe('OrgUnitCopyService', () => {
       expect(made.preparation.stage).not.toHaveBeenCalled();
     });
 
-    it('plans strictly and writes nothing when the dependencies cannot be read', async () => {
+    it('answers 503 and writes nothing when the dependencies cannot be listed', async () => {
       const made = makeService();
       made.preparation.plan.mockRejectedValue(
-        new BadGatewayException('schema read failed'),
+        new DependencyListingError(DependencyListingFailure.Status, 500),
       );
 
       await expect(run(made.service)).rejects.toBeInstanceOf(
-        BadGatewayException,
+        ServiceUnavailableException,
       );
 
-      expect(made.preparation.plan.mock.calls[0][1]).toBe(true);
       expect(made.copyResource).not.toHaveBeenCalled();
       expect(made.preparation.stage).not.toHaveBeenCalled();
     });

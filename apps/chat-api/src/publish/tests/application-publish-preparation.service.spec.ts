@@ -1,13 +1,16 @@
-import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ApplicationSchemasService } from '../../application-schemas/application-schemas.service';
 import type { ApplicationResourceService } from '../../applications/application-resource.service';
 import type { DialClientService } from '../../dial/dial-client.service';
 import type { ApplicationPublishCopyService } from '../application-publish-copy.service';
 import {
   ApplicationPublishPreparationService,
+  ReferenceMismatchError,
   type ApplicationDependencyPlan,
 } from '../application-publish-preparation.service';
+import {
+  DependencyListingError,
+  DependencyListingFailure,
+} from '../dependencies/dependency-listing.error';
 import { PublishDependenciesService } from '../dependencies/publish-dependencies.service';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
 import { ResourceDependencyType } from '../dto/resource-dependency.dto';
@@ -19,7 +22,6 @@ const COPY = {
   id: `applications/${BUCKET}/Design/.publish-staging/Helper__1.0.0`,
   resource: { bucket: BUCKET, path: 'Design/.publish-staging/Helper__1.0.0' },
 };
-const SCHEMA = { $id: 'schema-1' };
 
 const dependency = (type: ResourceDependencyType, id: string) => ({
   id,
@@ -50,6 +52,16 @@ const FOREIGN_FOLDER = dependency(
 const SKILL_TARGET = `skills/public/Teams/.Helper__1.0.0.deps/${BUCKET}/Plan`;
 const PROMPT_TARGET = `prompts/public/Teams/.Helper__1.0.0.deps/${BUCKET}/Greeting`;
 
+/** The pointer the listing names for the `index`-th found dependency. */
+const pointerOf = (index: number) => `/application_properties/refs/${index}`;
+
+/** A stored body that holds each found dependency at its listed pointer. */
+const bodyOf = (found: { id: string }[]) => ({
+  application_type_schema_id: 'schema-1',
+  application_properties: { refs: found.map(({ id }) => id) },
+  iconUrl: `files/${BUCKET}/icon.png`,
+});
+
 const makeService = (
   found: unknown[],
   existing: Record<string, boolean> = {},
@@ -64,16 +76,20 @@ const makeService = (
     })),
   };
   const dependenciesService = {
-    getDependencies: vi.fn().mockResolvedValue({ dependencies: found }),
+    getApplicationGraphStrict: vi.fn().mockResolvedValue({
+      dependencies: found.map((item, index) => ({
+        dependency: item,
+        pointers: [pointerOf(index)],
+      })),
+      folders: [],
+      graph: { roots: [0], nodes: new Map(), edges: [] },
+      rootId: 0,
+    }),
     getDependenciesStrict: vi.fn().mockResolvedValue({ dependencies: found }),
   };
   const copyService = {
     create: vi.fn().mockImplementation(async (_s, _t, _o, rewrite) => {
-      await rewrite({
-        application_type_schema_id: 'schema-1',
-        application_properties: { skill: SKILL.id },
-        iconUrl: `files/${BUCKET}/icon.png`,
-      });
+      await rewrite(bodyOf(found as { id: string }[]));
       return COPY;
     }),
     delete: vi.fn().mockResolvedValue(undefined),
@@ -83,15 +99,11 @@ const makeService = (
       .fn()
       .mockResolvedValue({ bucket: BUCKET, path: 'Design/Helper__1.0.0' }),
   };
-  const schemasService = {
-    getApplicationSchema: vi.fn().mockResolvedValue(SCHEMA),
-  };
   const service = new ApplicationPublishPreparationService(
     { client } as unknown as DialClientService,
     dependenciesService as unknown as PublishDependenciesService,
     copyService as unknown as ApplicationPublishCopyService,
     applicationResources as unknown as ApplicationResourceService,
-    schemasService as unknown as ApplicationSchemasService,
   );
   return { service, copyService, dependenciesService, applicationResources };
 };
@@ -126,15 +138,38 @@ describe('ApplicationPublishPreparationService', () => {
       ]);
     });
 
+    it('keeps the pointers of every planned dependency, reused ones included', async () => {
+      const { service } = makeService([SKILL, PROMPT, FOREIGN], {
+        [PROMPT_TARGET]: true,
+      });
+
+      const plan = await service.plan(SCOPE);
+
+      expect([...(plan?.pointers ?? [])]).toEqual([
+        [SKILL.id, [pointerOf(0)]],
+        [PROMPT.id, [pointerOf(1)]],
+      ]);
+    });
+
+    it('keeps the listing, with its graph and folders, on the plan', async () => {
+      const { service } = makeService([SKILL]);
+
+      const plan = await service.plan(SCOPE);
+
+      expect(plan?.listing?.rootId).toBe(0);
+      expect(plan?.listing?.folders).toEqual([]);
+    });
+
     it('returns an empty plan when nothing is publishable', async () => {
       const { service } = makeService([FOREIGN, FILE]);
 
       const plan = await service.plan(SCOPE);
 
-      expect(plan).toEqual({
+      expect(plan).toMatchObject({
         dependencies: [],
         toCopy: [],
         targets: new Map(),
+        pointers: new Map(),
         hasFolderReference: false,
       });
     });
@@ -171,19 +206,14 @@ describe('ApplicationPublishPreparationService', () => {
       const plan = await service.plan({ ...SCOPE, bucket: 'someone-else' });
 
       expect(plan).toBeUndefined();
-      expect(dependenciesService.getDependencies).not.toHaveBeenCalled();
+      expect(
+        dependenciesService.getApplicationGraphStrict,
+      ).not.toHaveBeenCalled();
     });
   });
 
-  describe('a dependency read that fails', () => {
-    const failingResolver = () =>
-      new PublishDependenciesService(
-        {} as never,
-        {
-          resolve: vi.fn().mockRejectedValue(new Error('listing failed')),
-        } as never,
-      );
-    const build = () => {
+  describe('a dependency listing that fails', () => {
+    const build = (error: unknown) => {
       const made = makeService([]);
       const service = new ApplicationPublishPreparationService(
         {
@@ -192,60 +222,155 @@ describe('ApplicationPublishPreparationService', () => {
             listSkillMetadata: vi.fn(),
           },
         } as unknown as DialClientService,
-        failingResolver(),
+        new PublishDependenciesService(
+          {} as never,
+          { resolveGraph: vi.fn().mockRejectedValue(error) } as never,
+        ),
         made.copyService as unknown as ApplicationPublishCopyService,
         made.applicationResources as unknown as ApplicationResourceService,
-        {} as unknown as ApplicationSchemasService,
       );
       return { ...made, service };
     };
+    const FAILURE = new DependencyListingError(
+      DependencyListingFailure.Status,
+      500,
+    );
 
-    it('is read as no dependencies on the publish path, which then publishes the application as it is', async () => {
-      vi.spyOn(Logger.prototype, 'warn').mockReturnValue(undefined);
-      const { service, copyService } = build();
+    it('reaches the caller of plan, which never reads it as no dependencies', async () => {
+      const { service, copyService } = build(FAILURE);
 
-      expect(await service.prepare(SCOPE)).toBeUndefined();
+      await expect(service.plan(SCOPE)).rejects.toBe(FAILURE);
       expect(copyService.create).not.toHaveBeenCalled();
     });
 
-    it('reaches the caller when the plan is strict', async () => {
-      const { service, copyService } = build();
+    it('reaches the caller of prepare, with no copy made', async () => {
+      const { service, copyService } = build(FAILURE);
 
-      await expect(service.plan(SCOPE, true)).rejects.toThrow('listing failed');
+      await expect(service.prepare(SCOPE)).rejects.toBe(FAILURE);
       expect(copyService.create).not.toHaveBeenCalled();
-    });
-
-    it('uses the strict read only when asked to', async () => {
-      const { service, dependenciesService } = makeService([SKILL]);
-
-      await service.plan(SCOPE);
-      expect(dependenciesService.getDependenciesStrict).not.toHaveBeenCalled();
-
-      await service.plan(SCOPE, true);
-      expect(dependenciesService.getDependenciesStrict).toHaveBeenCalledTimes(
-        1,
-      );
     });
   });
 
   describe('stage', () => {
-    it('rewrites the schema references to the plan targets and leaves the icon alone by default', async () => {
-      const { service, copyService } = makeService([SKILL]);
-      const plan = await service.plan(SCOPE);
+    const P = '/application_properties';
 
-      const copy = await service.stage(
+    /** Stages `body` against a plan whose listing names `pointers` for SKILL, and returns what the copy is written with. */
+    const stageBody = async (
+      body: Record<string, unknown>,
+      pointers: string[],
+    ) => {
+      const made = makeService([SKILL]);
+      made.dependenciesService.getApplicationGraphStrict.mockResolvedValue({
+        dependencies: [{ dependency: SKILL, pointers }],
+        folders: [],
+        graph: { roots: [0], nodes: new Map(), edges: [] },
+        rootId: 0,
+      });
+      const plan = (await made.service.plan(
         SCOPE,
-        plan as ApplicationDependencyPlan,
+      )) as ApplicationDependencyPlan;
+      let written: unknown;
+      made.copyService.create.mockImplementation(
+        async (_s, _t, _o, rewrite) => {
+          written = await rewrite(body);
+          return COPY;
+        },
       );
+      await made.service.stage(SCOPE, plan);
+      return written as Record<string, unknown>;
+    };
 
-      expect(copy).toBe(COPY);
-      const rewrite = copyService.create.mock.calls[0][3];
-      const body = await rewrite({
-        application_type_schema_id: 'schema-1',
-        application_properties: {},
+    it('writes the target at the listed pointer and leaves the icon alone by default', async () => {
+      const body = {
+        application_properties: { skills: [{ url: SKILL.id }] },
+        iconUrl: 'files/x',
+      };
+
+      const written = await stageBody(body, [`${P}/skills/0/url`]);
+
+      expect(written).toEqual({
+        application_properties: { skills: [{ url: SKILL_TARGET }] },
         iconUrl: 'files/x',
       });
-      expect(body.iconUrl).toBe('files/x');
+      expect(body.application_properties.skills[0].url).toBe(SKILL.id);
+    });
+
+    it('writes the target at every pointer of one dependency', async () => {
+      const written = await stageBody(
+        {
+          application_properties: {
+            skills: [{ url: SKILL.id }],
+            extra: { skill: SKILL.id },
+          },
+        },
+        [`${P}/skills/0/url`, `${P}/extra/skill`],
+      );
+
+      expect(written.application_properties).toEqual({
+        skills: [{ url: SKILL_TARGET }],
+        extra: { skill: SKILL_TARGET },
+      });
+    });
+
+    it.each([
+      ['a fragment', `${SKILL.id}#v2`],
+      ['a query', `${SKILL.id}?x=1`],
+      ['the legacy metadata prefix', `metadata/${SKILL.id}`],
+      ['percent-encoding', SKILL.id.replace('Plan', '%50lan')],
+    ])(
+      'accepts a stored value with %s and writes the clean target',
+      async (_n, stored) => {
+        const written = await stageBody(
+          { application_properties: { skill: stored } },
+          [`${P}/skill`],
+        );
+
+        expect(written.application_properties).toEqual({ skill: SKILL_TARGET });
+      },
+    );
+
+    it('fails when the value at a pointer names something else, and writes nothing', async () => {
+      await expect(
+        stageBody({ application_properties: { skill: 'skills/b/Other' } }, [
+          `${P}/skill`,
+        ]),
+      ).rejects.toBeInstanceOf(ReferenceMismatchError);
+    });
+
+    it.each([
+      ['a pointer to a missing key', `${P}/gone`],
+      ['a pointer into a missing array item', `${P}/skills/3/url`],
+    ])('fails for %s', async (_n, pointer) => {
+      await expect(
+        stageBody({ application_properties: { skills: [] } }, [pointer]),
+      ).rejects.toBeInstanceOf(ReferenceMismatchError);
+    });
+
+    it('fails when the value at a pointer is not a string', async () => {
+      await expect(
+        stageBody({ application_properties: { skill: { id: SKILL.id } } }, [
+          `${P}/skill`,
+        ]),
+      ).rejects.toBeInstanceOf(ReferenceMismatchError);
+    });
+
+    it('leaves an unrelated string equal to the reference untouched', async () => {
+      const written = await stageBody(
+        {
+          application_properties: {
+            skill: SKILL.id,
+            note: SKILL.id,
+            list: [SKILL.id],
+          },
+        },
+        [`${P}/skill`],
+      );
+
+      expect(written.application_properties).toEqual({
+        skill: SKILL_TARGET,
+        note: SKILL.id,
+        list: [SKILL.id],
+      });
     });
 
     it('sets the icon when given a url and removes it when given null', async () => {

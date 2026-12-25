@@ -6,7 +6,10 @@ import {
   ResourceDependencyDto,
 } from '../dto/resource-dependency.dto';
 import { ApplicationDependencyResolver } from './application-dependency.resolver';
-import { CoreDependencyGraphResolver } from './core-dependency-graph.resolver';
+import {
+  type ApplicationDependencyGraph,
+  CoreDependencyGraphResolver,
+} from './core-dependency-graph.resolver';
 import type { DependencyResolver } from './dependency-resolver';
 import { selectDependenciesSavedWithApplication } from './publish-dependency.util';
 
@@ -28,7 +31,7 @@ export class PublishDependenciesService {
 
   constructor(
     private readonly applicationResolver: ApplicationDependencyResolver,
-    graphResolver: CoreDependencyGraphResolver,
+    private readonly graphResolver: CoreDependencyGraphResolver,
   ) {
     this.resolvers = {
       [CatalogEntityType.Application]: graphResolver,
@@ -85,6 +88,23 @@ export class PublishDependenciesService {
       entityId,
     );
     return { dependencies };
+  }
+
+  /**
+   * Reads an application's dependency graph strictly, for a caller that needs
+   * what the plain list leaves out: the pointers that name each dependency and
+   * the graph itself.
+   * @param accessToken - caller's bearer token
+   * @param userSub - caller's session subject
+   * @param entityId - the application's DIAL Core resource path
+   * @throws {DependencyListingError} When the listing fails or its answer is not a graph
+   */
+  getApplicationGraphStrict(
+    accessToken: string,
+    userSub: string,
+    entityId: string,
+  ): Promise<ApplicationDependencyGraph> {
+    return this.graphResolver.resolveGraph({ accessToken, userSub }, entityId);
   }
 
   /**

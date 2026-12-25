@@ -763,7 +763,6 @@ describe('PublishController with application dependencies (integration)', () => 
       ),
       new ApplicationPublishCopyService(dialClient, applications as never),
       applications as never,
-      schemas as never,
     );
     const cacheManager = { get: vi.fn(), set: vi.fn(), del: vi.fn() };
     const publishService = new PublishService(
@@ -870,15 +869,16 @@ describe('PublishController with application dependencies (integration)', () => 
     expect(status.status).toBe(VersionPublicationStatus.InReview);
   });
 
-  it('publishes the application the way it was before when its dependencies cannot be read', async () => {
+  it('answers 503 and publishes nothing when the dependencies cannot be listed', async () => {
     client.listDependencies.mockResolvedValue({
       error: {},
       response: { status: 500 },
     });
 
-    await publishApplication().expect(201);
+    await publishApplication().expect(503);
 
     expect(client.copyResource).not.toHaveBeenCalled();
-    expect(client.createPublication).toHaveBeenCalledOnce();
+    expect(client.createPublication).not.toHaveBeenCalled();
+    expect(stored.has('.publish-staging/Helper__1.0.0')).toBe(false);
   });
 });

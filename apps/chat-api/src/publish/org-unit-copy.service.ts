@@ -474,7 +474,7 @@ export class OrgUnitCopyService {
     scope: ApplicationPublicationScope,
   ): Promise<ApplicationDependencyPlan> {
     const plan =
-      (await this.preparation.plan(scope, true)) ?? createEmptyDependencyPlan();
+      (await this.preparation.plan(scope)) ?? createEmptyDependencyPlan();
     if (
       await this.refusesFolderReference(scope.userSub, scope.accessToken, plan)
     ) {
