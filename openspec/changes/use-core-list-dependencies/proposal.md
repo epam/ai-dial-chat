@@ -41,6 +41,7 @@ None.
 - `conversation-share`: the application-share requirement names the listing instead of the schema for references other than the `dial-prompt` skills and the icon.
 - `catalog-publish-flow`: the list for unsaved form values also holds the files and folders the schema marks `dial:file`.
 - `catalog-publish-api`: the publish endpoint adds a `503` for a failed listing; the "unreadable dependencies do not fail the publish" rule is limited to failures after the listing.
+- `publish-service-decomposition`: the dependency stage of `publish` answers `503` for a failed listing instead of falling back, and `plan` loses its `isStrict` argument because it always reads strictly.
 
 ## Impact
 
