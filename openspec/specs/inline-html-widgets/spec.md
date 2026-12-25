@@ -150,7 +150,9 @@ accept a height only from its own iframe's window and only when it is a finite
 positive number, and SHALL clamp every accepted value. Messages from any other
 source SHALL be ignored. Until the first accepted size message, and when none
 arrives, the frame body SHALL stay at the 100px minimum with the content
-scrolling inside.
+scrolling inside. When the widget's HTML has no doctype, the bootstrap page
+SHALL put `<!doctype html>` in front of it before rendering, so the page renders
+in standards mode and its height does not follow the frame height.
 
 #### Scenario: Short content
 
@@ -161,6 +163,11 @@ scrolling inside.
 
 - **WHEN** a widget's content is 5000px tall on a 900px-tall viewport
 - **THEN** the frame body is 450px tall (`50dvh`) and the content scrolls inside it
+
+#### Scenario: Page without a doctype
+
+- **WHEN** a widget's HTML is `<html><body>Just one line of text</body></html>` with no doctype, on a 1000px-tall viewport
+- **THEN** the frame body is as tall as the one line of text (at the 100px minimum), not 500px
 
 #### Scenario: No size message arrives
 

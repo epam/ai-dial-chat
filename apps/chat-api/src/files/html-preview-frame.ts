@@ -59,7 +59,13 @@ const SIZE_SCRIPT_LITERAL = JSON.stringify(
  * document — and therefore the same relaxed, sandboxed CSP — rather than
  * navigating to a new one. When the render message carries `reportSize: true`
  * a fixed measuring script is appended after the HTML (see
- * `HTML_PREVIEW_FRAME_SIZE_SCRIPT`); the response headers are unchanged.
+ * `HTML_PREVIEW_FRAME_SIZE_SCRIPT`) and `<!doctype html>` is put in front of
+ * HTML that has none; the response headers are unchanged.
+ *
+ * The doctype matters because the written HTML decides the document mode, not
+ * this bootstrap's own doctype: without one the page renders in quirks mode,
+ * where `body` stretches to the frame height and the measured height follows
+ * the frame instead of the content.
  */
 export const HTML_PREVIEW_FRAME_DOCUMENT = `<!doctype html>
 <html>
@@ -72,8 +78,13 @@ export const HTML_PREVIEW_FRAME_DOCUMENT = `<!doctype html>
     var data = event.data;
     if (data == null || data.type !== '${HTML_PREVIEW_FRAME_RENDER_MESSAGE}' || typeof data.html !== 'string') return;
     window.removeEventListener('message', onMessage);
+    var html = data.html;
+    if (data.reportSize === true) {
+      if (!/^\\s*<!doctype/i.test(html)) html = '<!doctype html>' + html;
+      html += ${SIZE_SCRIPT_LITERAL};
+    }
     document.open();
-    document.write(data.reportSize === true ? data.html + ${SIZE_SCRIPT_LITERAL} : data.html);
+    document.write(html);
     document.close();
   };
   window.addEventListener('message', onMessage);
