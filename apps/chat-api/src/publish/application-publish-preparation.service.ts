@@ -135,7 +135,7 @@ const redirectReferences = (
 
 /**
  * A plan with nothing to copy or reuse; a new one each call, so no two callers share its `Map`.
- * @param hasFolderReference - whether the application still refers to a folder of files
+ * @param hasFolderReference - whether the application still refers to a folder, of any type, in a private bucket
  */
 export const createEmptyDependencyPlan = (
   hasFolderReference = false,
@@ -201,6 +201,7 @@ export class ApplicationPublishPreparationService {
    * @param scope - the caller and the application being published; `targetResourceName` is the last segment of its published `targetUrl`
    * @returns `undefined` when the application has nothing to publish with it or is not the caller's own, so the caller sends the unchanged request
    * @throws {ApplicationBeingPublishedException} When the same application is already being published
+   * @throws {DependencyListingError} When DIAL Core's dependency listing fails or answers something that is not a graph; the caller answers 503 and publishes nothing
    * @throws {Error} When anything else in the preparation fails; the caller publishes the application without its dependencies
    */
   async prepare(

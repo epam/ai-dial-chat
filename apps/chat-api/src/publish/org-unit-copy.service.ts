@@ -265,7 +265,7 @@ export class OrgUnitCopyService {
    * @throws {BadRequestException} When the entity type has no org-unit copy, or `entityId` is not a full id where one is required
    * @throws {ForbiddenException} When the entity is not in the caller's own bucket or Core refuses the write
    * @throws {ConflictException} When the target already exists, or Core refuses the copy as a conflict
-   * @throws {UnprocessableEntityException} When an application refers to a folder of files and the caller is not a DIAL admin
+   * @throws {UnprocessableEntityException} When an application refers to a folder (of any type, in a private bucket) and the caller is not a DIAL admin
    */
   async copyIntoOrgUnit(
     userSub: string,
@@ -374,7 +374,7 @@ export class OrgUnitCopyService {
    * @param params - the caller, the own source and the destination of the application
    * @returns the dependencies this call copied, for cache clearing
    * @throws {ForbiddenException} When the caller may not write a namespace the write needs
-   * @throws {UnprocessableEntityException} `folderReferenceNeedsRequest` when the application, or an application dependency to be copied, refers to a folder of files and the caller is not a DIAL admin
+   * @throws {UnprocessableEntityException} `folderReferenceNeedsRequest` when the application, or an application dependency to be copied, refers to a folder (of any type, in a private bucket) and the caller is not a DIAL admin
    */
   private async copyApplication(
     params: CopyApplicationParams,
@@ -463,7 +463,7 @@ export class OrgUnitCopyService {
    * Plans the application's dependencies strictly and refuses a folder
    * reference the caller may not write directly.
    * @param scope - the caller and the application to copy
-   * @throws {UnprocessableEntityException} `folderReferenceNeedsRequest` when the caller is not a DIAL admin and a folder of files is referenced
+   * @throws {UnprocessableEntityException} `folderReferenceNeedsRequest` when the caller is not a DIAL admin and the application refers to a folder (of any type, in a private bucket)
    */
   private async planCopy(
     scope: ApplicationPublicationScope,

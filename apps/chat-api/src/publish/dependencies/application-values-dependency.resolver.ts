@@ -28,7 +28,7 @@ export class ApplicationValuesDependencyResolver {
    * @param context - the caller's credentials
    * @param schemaId - the application type schema the values belong to
    * @param properties - the application property values
-   * @param options - `includeDialFile` also lists the files and folders marked with the deprecated `dial:file`, which publishing leaves to DIAL Core
+   * @param options - `includeDialFile` also collects the values under the `dial:file` marker, which DIAL Core treats as a synonym of `dial:resource`
    * @throws {Error} When the schema cannot be fetched
    */
   async resolveFromValues(

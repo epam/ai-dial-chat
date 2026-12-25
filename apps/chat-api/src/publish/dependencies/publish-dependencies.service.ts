@@ -40,7 +40,7 @@ export class PublishDependenciesService {
 
   /**
    * @param accessToken - caller's bearer token
-   * @param userSub - caller's session subject, used to scope cached schemas
+   * @param userSub - caller's session subject, handed to the resolver in its context
    * @param entityType - catalog entity kind
    * @param entityId - the entity's DIAL Core resource path
    */
@@ -66,11 +66,13 @@ export class PublishDependenciesService {
   }
 
   /**
-   * Like {@link getDependencies}, but a resolver failure reaches the caller
-   * instead of becoming an empty list. For a caller that must not go on with a
-   * list it could not read, such as a direct write into an org unit.
+   * The throwing variant that {@link getDependencies} wraps: a resolver
+   * failure reaches the caller instead of becoming an empty list. Publishing
+   * and the direct write into an org unit read through
+   * {@link getApplicationGraphStrict} instead, which also returns the pointers
+   * and the graph.
    * @param accessToken - caller's bearer token
-   * @param userSub - caller's session subject, used to scope cached schemas
+   * @param userSub - caller's session subject, handed to the resolver in its context
    * @param entityType - catalog entity kind
    * @param entityId - the entity's DIAL Core resource path
    * @throws {Error} Whatever the resolver throws when the dependencies cannot be read
