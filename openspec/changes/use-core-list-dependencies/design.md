@@ -152,6 +152,8 @@ The rules of `org-unit-application-dependencies` on which folders count stay as 
 
 Alternative: a second listing with the dependency applications as roots. Rejected because the first answer already holds those edges.
 
+Follow-up: the user-visible texts of the refusal still say "a folder of files": the `422` message and the OpenAPI descriptions of `copy-to-org-unit` (`OrgUnitCopyErrorDto`, `PublishController`), the Save panel copy in `apps/chat/src/i18n/locales/en.json` and `libs/chat-hooks`, `docs/architecture.md`, and the wording of `org-unit-application-dependencies`. That holds for the real case (a Quick App knowledge base), so this change keeps them. Generalise them, with the UI copy agreed first, if folders of prompts, skills, applications or toolsets start to appear in application properties.
+
 ### D6. Sharing keeps its application read and takes the references from the graph
 
 `ApplicationShareDependenciesReader.read` keeps its `getCustomApplication` read. It supplies:
