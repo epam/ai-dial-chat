@@ -8,7 +8,7 @@ When a share link is created for an application (`applications/...`) or a conver
 
 For an application, the dependencies are of two kinds:
 
-- The first-level dependencies DIAL Core's dependency listing gives for it, as defined in `publish-dependencies-api` ("An application's dependencies are read from DIAL Core's dependency listing"), with one listing request per application read. These are the applications, toolsets, skills, prompts, files and folders its properties name under `dial:resource` or its synonym `dial:file`, such as the knowledge-base files and folders of a Quick App 2.0 in `contexts[].url`.
+- The first-level dependencies DIAL Core's dependency listing gives for it, as defined in `publish-dependencies-api` ("An application's dependencies are read from DIAL Core's dependency listing"), with one listing request per application read. An application without `application_properties` has nothing a listing could name as a first-level dependency, so no listing is requested for it. These are the applications, toolsets, skills, prompts, files and folders its properties name under `dial:resource` or its synonym `dial:file`, such as the knowledge-base files and folders of a Quick App 2.0 in `contexts[].url`.
 - The prompts attached as `dial-prompt` skills, read from the application body.
 
 Publishing and sharing see the same files. DIAL Core treats `dial:file` as `dial:resource` both when it copies an application and when it adds the application's files to an invitation. A resource DIAL Core leaves out of the listing, because the sharer may not read it or it does not exist, SHALL be neither listed nor sent.

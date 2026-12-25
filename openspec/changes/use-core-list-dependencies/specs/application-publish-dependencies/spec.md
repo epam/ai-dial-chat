@@ -1,5 +1,10 @@
 # Spec Delta
 
+## RENAMED Requirements
+
+- FROM: `### Requirement: A failure preparing the dependencies falls back to the unchanged publish`
+- TO: `### Requirement: A failed dependency listing fails the publish; other preparation failures fall back`
+
 ## MODIFIED Requirements
 
 ### Requirement: Publishing an application publishes its first-level private dependencies in the same request
@@ -8,7 +13,7 @@ When an application is published through `POST /api/v1/catalog/applications/:ent
 
 The request, its path parameters, its body (`folderPath`, `version`, `rules`, `publishCredentials`), its success response and every existing error response SHALL NOT change shape; the one new answer is the `503` of "A failure preparing the dependencies falls back to the unchanged publish". An application without private dependencies SHALL produce exactly the Core request it produced before this change. Other entity types (toolset, prompt, skill, project) and conversations SHALL be unaffected.
 
-Dependencies SHALL be submitted with `publishCredentials` unset, whatever the request's `publishCredentials` says for the application. A dependency of type `file`, a folder included, SHALL get neither an `ADD` resource nor a rewritten reference: DIAL Core copies and relinks file references itself when it copies the application, under either schema marker.
+Dependencies SHALL be submitted with `publishCredentials` unset, whatever the request's `publishCredentials` says for the application. A dependency of type `file`, a folder of files included, SHALL get neither an `ADD` resource nor a rewritten reference: DIAL Core copies and relinks file references itself when it copies the application, under either schema marker. A folder of any other type (a url ending with `/`) is never a dependency to publish (see `publish-dependencies-api`).
 
 #### Scenario: Application with private skills publishes them with it
 - **GIVEN** DIAL Core's listing for an application has edges to two private skills of the owner, each with a pointer under `/application_properties/`
@@ -84,9 +89,9 @@ The author's own application SHALL NOT be modified at any point: its stored body
 - **WHEN** the application is published
 - **THEN** the temporary copy is deleted and the publish falls back as for any failure while preparing the dependencies
 
-### Requirement: A failure preparing the dependencies falls back to the unchanged publish
+### Requirement: A failed dependency listing fails the publish; other preparation failures fall back
 
-When DIAL Core's dependency listing fails for the application, as `publish-dependencies-api` defines a failure, the backend SHALL answer `503`, SHALL NOT create a temporary copy or a publication, and SHALL log a warning naming the application and the reason, without tokens, urls or bodies. Without the list it cannot tell which private resources the published application needs. This covers a non-`200` answer of any status, a failed request and a body that is not a graph. A DIAL Core without the listing, or older than epam/ai-dial-core#2538, answers this way for every application. An application that is not in the caller's own bucket SHALL take the unchanged path without the listing and without a warning.
+When DIAL Core's dependency listing fails for the application, as `publish-dependencies-api` defines a failure, the backend SHALL answer `503`, SHALL NOT create a temporary copy or a publication, and SHALL log a warning naming the application and the reason, without tokens, urls or bodies. Without the list it cannot tell which private resources the published application needs. This covers a non-`200` answer of any status, a failed request and a body that is not a graph. A DIAL Core release without the operation answers this way for every application. A stored body of the application that DIAL Core cannot read as an application fails the listing too (`500`). An application that is not in the caller's own bucket SHALL take the unchanged path without the listing and without a warning.
 
 Any other failure while the backend prepares an application's dependencies for publishing SHALL NOT fail the publish. That covers finding out whether a dependency target exists (a DIAL Core answer other than found or not found), creating or writing the temporary copy, and a value at a listed pointer that no longer names the dependency, including a refusal from DIAL Core (for example for an application with interceptors written by a non-administrator). The backend SHALL log a warning naming the application and the reason, without tokens or bodies, delete any temporary copy it made, and publish the application without its dependencies.
 
@@ -98,7 +103,12 @@ The one exception is "the same application is already being published", which st
 - **THEN** the response is `503`, no temporary copy and no publication exist, and a warning without the token is logged
 
 #### Scenario: Core is too old for the listing
-- **GIVEN** DIAL Core answers the dependency listing with `404` or with a body without `edges`
+- **GIVEN** DIAL Core has no such operation and answers it with an error, or a development build answers the former flat list, a body without `edges`
+- **WHEN** the application is published
+- **THEN** the response is `503` and no publication exists
+
+#### Scenario: Core cannot read the application's own stored body
+- **GIVEN** the application's stored body holds a field its type does not have, so DIAL Core answers the listing with `500`
 - **WHEN** the application is published
 - **THEN** the response is `503` and no publication exists
 

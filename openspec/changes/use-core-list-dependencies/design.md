@@ -10,7 +10,7 @@ See `proposal.md` for why. This section covers only the facts of DIAL Core's lis
 - The answer is `roots` (node ids), `nodes` (`id`, `type`, `url`, `name`, `origin`) and `edges` (`from`, `to`, `pointers`).
 - There is one edge per ordered pair of nodes, and it carries every pointer that names the target. An application that names itself has a self-edge.
 - A node `url` keeps the bucket in its encrypted form, the same form the chat uses in resource urls. It is `null` for an entity that only `aidial.config.json` defines.
-- `origin` is `private` for any user bucket. The bucket itself is read from the url.
+- `origin` is `private` for any user bucket, `public` for the public bucket (org-unit folders included), `platform` for a blob of `platform/`, `file` for an entity of `aidial.config.json`. A short name in a reference resolves to the platform blob that holds it and is listed at that blob's url with origin `platform`.
 
 **What Core reads in an Application.**
 - `dependencies`, `interceptors`, `icon_url`, `catalog_schema_id`, `application_type_schema_id`.
@@ -20,9 +20,9 @@ See `proposal.md` for why. This section covers only the facts of DIAL Core's lis
 **Pointers.** A pointer goes into the normalized entity. Only the top-level spellings are normalized (`iconUrl` gives `/icon_url`). Property names under `application_properties` are kept as they are, so a pointer under `/application_properties/` addresses the stored value.
 
 **Folders.**
-- A folder named under a marker or in `dependencies` is a node: `type` is the folder's resource type, `url` ends with `/`, `name` is the last folder.
+- A folder named under a marker or in `dependencies` is a node: `type` is the folder's resource type, `url` ends with `/`, `name` is the last folder. In a user bucket that type can be file, prompt, skill, application or toolset (`USER_BUCKET_TYPES` of `UserAccessPolicy`), so a folder is not always a `file` node.
 - This holds when the folder lies in `public/` or a user bucket. Core does not check that the folder exists or that the caller may read it.
-- No node is made for a folder in `platform/` or in a review bucket, for the root folder of a bucket, or for a folder in `icon_url`.
+- No node is made for a folder in `platform/` or in a review bucket, for the root folder of a bucket, for a folder in `icon_url`, for a folder of an unsupported type, or for a folder named in a body the caller may not read (a `platform/` or file-configuration entity, for a caller who is not an explicit admin).
 
 **Access.**
 - An administrator and any other caller name roots in their own bucket, a bucket shared with them, or `public/`. An administrator may also name roots in `platform/`.
@@ -39,9 +39,9 @@ See `proposal.md` for why. This section covers only the facts of DIAL Core's lis
 | `413` | The body is too large |
 | `500` | The walk failed |
 
-**Incomplete answers.** Core never flags them: the answer has no flag, count or warning. When Core cannot use a schema, or a stored body cannot be read as its type, the references behind it are not followed and the answer is still `200`. Core logs the reason.
+**Incomplete answers.** Core never flags them: the answer has no flag, count or warning. When Core cannot use a schema, or the stored body of a dependency cannot be read as its type, the references behind it are not followed and the answer is still `200`. Core logs the reason. The stored body of a **root** that cannot be read as its type is different: the request fails with `500` (`DependencyWalker`, `examine`).
 
-**Core version and SDK.** The endpoint is `x-preview`. `@epam/ai-dial-typescript-sdk` `0.3.10` types it as `DependencyGraphResponse`; `0.3.9`, used today, still types the former flat answer.
+**Core version and SDK.** The endpoint is `x-preview`. No Core release contains it: `0.51.9`, the latest, has none of epam/ai-dial-core#2381 (the flat list), #2505 (the graph), #2532 or #2538. Development builds between #2505 and #2538 answer a graph without folder nodes and refuse an administrator's own-bucket root with `400`. `@epam/ai-dial-typescript-sdk` `0.3.10` types the graph answer as `components['schemas']['DependencyGraphResponse']` (not a named export; every field is optional, `url` is `string | null`), and the call is `listDependencies(init)` with the body in `init`. `0.3.9`, used today, types the flat answer.
 
 **Chat side today.** One schema walk (`walk` in `apps/chat-api/src/publish/dependencies/schema-resource-collector.util.ts`) serves both `collectSchemaResources` and `replaceSchemaResources`. These callers use it:
 
@@ -72,10 +72,14 @@ A node is a first-level dependency of the root when all of these hold:
 
 - there is an edge `root -> node` with at least one pointer that starts with `/application_properties/`;
 - the node is not the root;
-- its `url` is not `null`;
+- its `url` is not `null` and its `origin` is `private`;
 - its `type` is `application`, `toolset`, `prompt`, `skill` or `file`.
 
-The node's url then goes through the existing `collectDependencies` (`publish-dependency.util.ts`), which already builds `{ id, name, version, type, location }`, drops the public bucket and removes duplicates. A folder is a `file` dependency whose id ends with `/`, as `hasFolderDependency` and the frontend mapper `mapResourceDependencyDto` expect today.
+The `origin` condition matters: `toResourceDependency` drops only the `public` bucket, so without it a short name resolved to `applications/platform/...` would become a "private" dependency, listed in the Publish panel and reported as `notOwned` by sharing. Today such a short name is dropped for having no bucket.
+
+The node's url then goes through the existing `collectDependencies` (`publish-dependency.util.ts`), which already builds `{ id, name, version, type, location }` and removes duplicates.
+
+Folders: a node whose url ends with `/` is a folder reference whatever its type. A folder of files is a `file` dependency whose id ends with `/`, as `hasFolderDependency` and the frontend mapper `mapResourceDependencyDto` expect today. A folder of any other type is kept aside: it is never listed, published or rewritten (today `selectPublishableDependencies` would add a prompt folder as an `ADD`, a latent bug the walk has as well), and it counts only for the org-unit folder check (D5).
 
 Why `/application_properties/` only: it is the reach the chat has always had. Other fields are excluded for these reasons:
 
@@ -94,21 +98,25 @@ A new resolver in `apps/chat-api/src/publish/dependencies/` implements the exist
 
 It returns, per first-level dependency, the `ResourceDependencyDto` and the pointers of its edge under `/application_properties/` (D4 uses them). It also returns the graph, so the org-unit check (D5) can follow edges without a second request.
 
-It throws a typed error carrying the reason for any of these:
+It throws a typed error carrying the reason for any of these. The error is not an `HttpException`, so the org-unit write maps it through `handleDialFetchError` to `503`, and the publish path catches it to answer its own `503`:
 - a non-200 answer;
 - a thrown transport error;
 - a `200` body that is not a graph: `roots`, `nodes` or `edges` missing; a root id that is not a node; an edge end that is not a node.
 
 An empty `edges` is a valid answer: the application has no dependencies. The resolver never returns `undefined` (`apps/chat-api/AGENTS.md` §4).
 
-`PublishDependenciesService` gets this resolver for `CatalogEntityType.Application`. `getDependencies` keeps its best-effort contract (warn, empty list) and `getDependenciesStrict` keeps its throwing one. Both now sit on the graph. The former `ApplicationDependencyResolver.resolve` (application read and schema fetch) is deleted.
+`PublishDependenciesService` gets this resolver for `CatalogEntityType.Application`. `getDependenciesStrict` keeps its throwing contract, and `getDependencies` keeps its best-effort one (warn, empty list). Both now sit on the graph.
+
+The former `ApplicationDependencyResolver.resolve` (application read and schema fetch) is deleted. What remains of that class serves only unsaved values (D7). It no longer implements `DependencyResolver`, so it is renamed after that role and its JSDoc rewritten.
+
+Wiring: `ShareModule` (`apps/chat-api/src/share/share.module.ts`) provides `ApplicationDependencyResolver` itself and does not import `PublishModule`, so the new resolver is provided in both modules. The share fixtures (`share-invitation.fixtures.ts`) mock it, and `ApplicationPublishPreparationService` drops its `ApplicationSchemasService` dependency.
 
 ### D3. Failures follow the caller's stake in the list
 
 | Caller | On a listing failure |
 |---|---|
 | `GET .../publish-dependencies` | `200` with an empty list, `logger.warn` with the reason (unchanged contract) |
-| Publish plan (`ApplicationPublishPreparationService.plan`, called from `prepare`) | Reads strictly. `PublishService.publish` answers `503` (`ServiceUnavailableException`) and creates no copy and no publication |
+| Publish plan (`ApplicationPublishPreparationService.plan`, called from `prepare`) | Reads strictly. `PublishService.publish` answers `503` (`ServiceUnavailableException`) and creates no copy and no publication. This includes an application whose own stored body Core cannot read (`500`), which today publishes without dependencies. The `503` is described in `publish.controller.ts` and regenerated into `openapi.json` |
 | Org-unit plan and folder checks | Reads strictly, `503` (unchanged mapping of a failed Core read) |
 | Application share, and each dependency application of a conversation share | `isComplete: false`, no schema references; the `dial-prompt` prompts and the icon from the application body stay |
 
@@ -128,7 +136,7 @@ Logging: `warn` with the reason and the application id, never the token, a node 
 
 The plan keeps, for each dependency to publish or reuse, the pointers of its edge under `/application_properties/`. `stage` writes the dependency's target url, in the percent-encoded form Core receives, at each of those pointers in the copy's `application_properties`. It does this with a small JSON Pointer setter (RFC 6901 unescaping of `~1`/`~0`) in the publish dependencies utilities.
 
-Before writing, it checks that the value at the pointer is still a string that names the dependency, after the normalization `replaceSchemaResources` uses today: percent-decoding, dropping a `?query`, a `#fragment` and the legacy `metadata/` prefix. A pointer that no longer resolves, or a value that changed, is a preparation failure: the copy is deleted and the publish falls back as for any other staging failure. The org-unit write answers with the failure.
+Before writing, it checks that the value at the pointer is still a string that names the dependency, after the normalization `replaceSchemaResources` uses today: percent-decoding, dropping a `?query`, a `#fragment` and the legacy `metadata/` prefix. A pointer that no longer resolves, or a value that changed, is a preparation failure: the copy is deleted and the publish falls back as for any other staging failure. The org-unit write answers `503` (the error is not an `HttpException`, so `handleDialFetchError` maps it). `stage` runs before any dependency copy, so nothing but a possible icon copy has been written.
 
 `stage` no longer fetches the schema, and `replaceSchemaResources` is deleted. The stored body's `application_properties` is what Core read through those pointers, so the write lands on the same values Core named.
 
@@ -136,9 +144,9 @@ Alternative: keep `replaceSchemaResources`. Rejected because it keeps a schema f
 
 ### D5. Folder checks read the same graph
 
-`hasFolderReference` of the plan: a first-level `file` dependency whose id ends with `/` (D1), whatever marker named it.
+`hasFolderReference` of the plan: a first-level folder node (D1, url ending with `/`, origin `private`) of any type, whatever marker named it.
 
-`hasFolderInCopiedApplications` is fed from the plan's graph: for each application dependency that will be copied, it looks for an edge from that node to a folder node with a pointer under `/application_properties/`. Edges from a dependency exist only when Core read it. For a dependency in the caller's own bucket, the only kind that is copied, that is the case unless its body cannot be read as its type.
+`hasFolderInCopiedApplications` is fed from the plan's graph: for each application dependency that will be copied, it looks for an edge from that node to a folder node (any type, origin `private`) with a pointer under `/application_properties/`. Edges from a dependency exist only when Core read it. For a dependency in the caller's own bucket, the only kind that is copied, that is the case unless its body cannot be read as its type.
 
 The rules of `org-unit-application-dependencies` on which folders count stay as they are: own or another user's bucket, not `public`.
 
@@ -151,7 +159,7 @@ Alternative: a second listing with the dependency applications as roots. Rejecte
 - the `dial-prompt` prompts (`collectApplicationPromptResourceUrls`);
 - the icon (`collectApplicationIconResourceUrl`).
 
-The schema references come from the graph resolver instead of `resolveFromValues`. The dot-segment filter (`hasDotPathSegment`) still applies to every url, because this reader stays the entry point for untrusted urls.
+The schema references come from the graph resolver instead of `resolveFromValues`, and only when the application has `application_properties`, as today's `schemaId && properties` guard. Only pointers under `/application_properties/` count, so a listing for an application without them could name nothing, and calling it would turn a failed listing into `isComplete: false` for a plain custom application. The dot-segment filter (`hasDotPathSegment`) still applies to every url, because this reader stays the entry point for untrusted urls.
 
 The graph has every first-level file and folder, so `includeDialFile` has nothing left to select there. The icon-is-a-schema-file rule keeps comparing urls, as today.
 
@@ -173,13 +181,15 @@ What changes for the sharer, because Core leaves a resource the caller may not r
 
 - `@epam/ai-dial-typescript-sdk` is pinned to `0.3.10`.
 - No runtime version check. Core does not report its version to the chat in a form the other features use, and the fallback was rejected.
-- The requirement is stated in `docs/architecture.md`, in the form the README uses for other Core-gated features ("needs DIAL Core X or later"), with the Core PR number until the release number is known.
+- The requirement is stated in `docs/architecture.md`, in the form `apps/chat-api/README.md` uses for other Core-gated features ("Requires DIAL Core 0.48.0 or later" for `RESPONSES_BACKGROUND_ENABLED`), with the Core PR number until the release number is known. It names epam/ai-dial-core#2538 specifically: a build with the endpoint but without that PR gives no folder nodes.
 
 ## Risks / Trade-offs
 
 - **[Core release not out]** epam/ai-dial-core#2538 is merged in Core `development` and is in no release yet. → The change is implemented now and merged when a Core release contains it. Task 7.1 records the version.
-- **[Older Core breaks application publish]** Every application publish and org-unit write answers `503`. → Called out as BREAKING in the proposal and the docs. The `warn` log names the listing status, so an operator sees the cause.
-- **[Silent incompleteness]** A schema Core cannot load, a dependency body Core cannot bind, or a reference to something the caller cannot read gives a `200` graph without those edges. The chat cannot tell. → Accepted as Core's contract. The same reading is what Core uses when it copies the application, so the chat publishes what Core would carry. The schema case was a failure before (preview empty, publish fallback); now it is a shorter list.
+- **[Core without the operation breaks application publish]** Every Core release so far: every application publish and org-unit write answers `503`. → Called out as BREAKING in the proposal and the docs. The `warn` log names the listing status, so an operator sees the cause.
+- **[Development build between #2505 and #2538]** A regular user gets a graph without folder nodes, so the org-unit folder check passes, and Core refuses the write after dependencies were copied (they stay, as for any failed write; a retry reuses them). An administrator gets `400`, so `503`. → Only development environments run such builds; the docs name #2538 as the requirement.
+- **[Legacy application body]** An application whose stored body holds a field its type does not have makes Core answer `500`, so its publish answers `503` where it used to publish without dependencies. → Accepted: Core cannot read the application either way; the `warn` log names the status.
+- **[Silent incompleteness]** A schema Core cannot load, a **dependency** body Core cannot bind, or a reference to something the caller cannot read gives a `200` graph without those edges. The chat cannot tell. → Accepted as Core's contract. The same reading is what Core uses when it copies the application, so the chat publishes what Core would carry. The schema case was a failure before (preview empty, publish fallback); now it is a shorter list.
 - **[Whole-graph cost]** Core walks the full transitive closure to answer, and the chat uses one level. A large tree can hit `maxResources` / `maxReferences` (`400`), which the publish answers with `503`. → Same limits Core applies to itself. Recorded here. No mitigation in the chat.
 - **[Publish panel lists more files]** The `dial:file` files and folders of an application now appear as `file` rows. → Agreed product decision: they are what Core carries with the application.
 - **[Pointer drift]** The body changes between the listing and the copy. → D4 checks the value at each pointer and treats a mismatch as a preparation failure.

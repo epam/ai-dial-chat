@@ -44,11 +44,16 @@ The request and the success response (`{ id }`, the id of the application in the
 - **WHEN** DIAL Core's dependency listing for the application fails
 - **THEN** the call answers `503` and nothing is written
 
+#### Scenario: The application changed after the listing
+- **GIVEN** the value at a listed pointer names another resource by the time the temporary copy is rewritten
+- **WHEN** the application is saved into a unit folder
+- **THEN** the call answers `503`, the temporary copy is deleted, and no dependency and no application is copied into the unit
+
 ### Requirement: An application that refers to a folder is written directly only by a DIAL admin
 
 When `POST /api/v1/catalog/applications/:entityId/copy-to-org-unit` (see `org-units-api`) is asked to copy an application that refers to a folder of files, the backend SHALL write it only for a caller who is a DIAL admin. For any other caller it SHALL answer `422` with the code `folderReferenceNeedsRequest` and a message saying the application refers to a folder and has to be published through a request, and SHALL NOT write or copy anything.
 
-A folder reference is a first-level `file` dependency of the application, taken from DIAL Core's dependency listing (`publish-dependencies-api`), whose url ends with `/` and lies in the caller's own bucket or in another user's bucket, whichever schema marker names it (`dial:resource` or its synonym `dial:file`, such as a Quick App knowledge-base folder in `contexts`). DIAL Core lists such a folder whether or not it exists and whether or not the caller may read it. Folders in the public bucket are not covered by this check: DIAL Core still answers for them.
+A folder reference is a node of DIAL Core's dependency listing (`publish-dependencies-api`) that has an edge from the application with a pointer under `/application_properties/`, whose url ends with `/` and whose origin is `private` (the caller's own bucket or another user's bucket), whatever its type (a folder of files, prompts, skills, applications or toolsets) and whichever schema marker names it (`dial:resource` or its synonym `dial:file`, such as a Quick App knowledge-base folder in `contexts`). DIAL Core lists such a folder whether or not it exists and whether or not the caller may read it. Folders in the public bucket are not covered by this check: DIAL Core still answers for them.
 
 The caller is a DIAL admin when the org-units rights say so (`hasAdminAccess` of `org-units-api`), which is stricter than DIAL Core's own notion on a deployment without admin rules, so such a deployment sends a folder-reference application through the request. The check SHALL run before any copy, including the single copy of an application with no other dependency, and before the rights check of this capability. It SHALL be skipped, leaving DIAL Core as the authority, when the caller's rights cannot be read or org units are off for the deployment. Other entity types and applications without a folder reference SHALL be unaffected, and a DIAL admin SHALL get exactly what they got before this change.
 
@@ -98,7 +103,7 @@ The caller is a DIAL admin when the org-units rights say so (`hasAdminAccess` of
 
 When the direct write of an application would copy a dependency of type application, and that dependency refers to a folder of files, the backend SHALL write it only for a caller who is a DIAL admin, as for a folder referenced by the application itself ("An application that refers to a folder is written directly only by a DIAL admin", a requirement of `route-folder-reference-apps-to-request`, which defines who a DIAL admin is). For any other caller it SHALL answer `422` with the same code `folderReferenceNeedsRequest` and the same message as the own-folder refusal, and SHALL NOT write or copy anything, including the icon and the temporary copy.
 
-The dependency refers to a folder when the application's dependency listing has an edge from the dependency's node to a folder node (a `file` node whose url ends with `/`, in the caller's own or another user's bucket), with a pointer that starts with `/application_properties/`. The backend SHALL read this from the listing it already has for the saved application, without another request to DIAL Core.
+The dependency refers to a folder when the application's dependency listing has an edge from the dependency's node to a folder node (a node whose url ends with `/` and whose origin is `private`, whatever its type), with a pointer that starts with `/application_properties/`. The backend SHALL read this from the listing it already has for the saved application, without another request to DIAL Core.
 
 Only a dependency that would be copied is checked: a dependency whose target already exists in the unit, a dependency in another user's bucket and a dependency of any other type are not. Only dependencies one level below the saved application are checked, and a folder they refer to is detected, never copied. A failure of the listing SHALL fail the call, answered like any other failed read of DIAL Core (`503`), never be treated as free of folders. A dependency whose references DIAL Core does not follow (for example a stored body Core cannot read as an application) has no edge to a folder and so is not refused by this check; DIAL Core still answers for it.
 

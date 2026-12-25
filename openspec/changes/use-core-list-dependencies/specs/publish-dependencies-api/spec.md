@@ -79,7 +79,7 @@ Gating: not behind `ENABLED_FEATURES` or `ENABLED_FEATURES_ROLES`; it is availab
 
 ### Requirement: A dependency is a direct reference to a resource outside the public bucket
 
-The set returned for an item SHALL contain only its **direct** references. A listed dependency's own references SHALL NOT be listed. A reference is a dependency when it is a DIAL Core resource url of type application, toolset, prompt, skill or file whose bucket segment is not `public`; a folder is a `file` dependency whose url ends with `/`. A reference without a bucket is not a dependency: a built-in model or bare deployment id has none and is always reachable. Duplicates SHALL collapse by `id` and keep first-seen order.
+The set returned for an item SHALL contain only its **direct** references. A listed dependency's own references SHALL NOT be listed. A reference is a dependency when it is a DIAL Core resource url of type application, toolset, prompt, skill or file whose bucket segment is not `public`; a folder is a `file` dependency whose url ends with `/`. A reference to a deployment of the configuration is not a dependency: a built-in model, a bare deployment id or a `platform/` url is reachable without being published. Duplicates SHALL collapse by `id` and keep first-seen order.
 
 The set SHALL exclude resources that publishing the item carries along by other means:
 
@@ -136,14 +136,17 @@ For an application, the backend SHALL ask DIAL Core for its dependency graph wit
 - the graph has an edge from the application's node to the resource's node;
 - at least one pointer of that edge starts with `/application_properties/`;
 - the node is not the application itself;
-- the node has a url;
+- the node has a url and the origin `private` (a user bucket, the caller's own or another user's);
 - the node's type is application, toolset, prompt, skill or file.
 
 The url then follows the rules of "A dependency is a direct reference to a resource outside the public bucket".
 
+A node whose url ends with `/` is a folder reference, whatever its type: DIAL Core lists a folder of files, prompts, skills, applications or toolsets in a user bucket as a node of that type. Only a folder of files SHALL be listed as a dependency (`type` `file`). A folder of any other type SHALL NOT be listed, published, copied or rewritten; it still counts as a folder reference where `org-unit-application-dependencies` checks for one.
+
 The following SHALL NOT make a dependency:
 - an edge whose pointers are all outside `/application_properties/` (`/dependencies/…`, `/interceptors/…`, `/icon_url`, `/catalog_properties/…`, `/application_type_schema_id`, `/catalog_schema_id`);
 - a model, interceptor or schema node;
+- a node of origin `public` (the public bucket, org-unit folders included), `platform` (a deployment the configuration holds, which DIAL Core also gives for a short name such as `summarizer`) or `file`;
 - a node reached only through another node.
 
 An answer that is not `200`, a failed request, or a `200` body that is not a graph (`roots`, `nodes` or `edges` missing, or a root or an edge end that is not a node) SHALL count as a failure of the listing. A graph without an edge from the root SHALL mean that the application has no dependencies.
@@ -154,12 +157,22 @@ The application's type schema SHALL NOT be fetched, and the application SHALL NO
 
 Known gap: a quick app system prompt of `type: 'dial'` keeps its prompt in a `path` property that its schema does not mark; DIAL Core does not follow it, so it is not listed. Marking is owned by the schema.
 
-This requires a DIAL Core release that contains epam/ai-dial-core#2538 (applications in the caller's own or shared buckets for a Core administrator, and folder references as nodes). With an older DIAL Core the listing fails.
+This requires DIAL Core with epam/ai-dial-core#2538 (applications in the caller's own or shared buckets for a Core administrator, and folder references as nodes). A DIAL Core release without the operation answers it with an error, so the listing fails; a development build with the graph answer but without #2538 answers without folder nodes.
 
 #### Scenario: A schema-marked deployment reference is listed
 - **GIVEN** the graph has an edge from the application to `applications/bucket-123/Calculator__1.0.0` with the pointer `/application_properties/tool_sets/0/deployment_id`
 - **WHEN** the application's publish dependencies are requested
 - **THEN** the response lists `Calculator` with `type` `application` and `version` `1.0.0`
+
+#### Scenario: A platform deployment named by a short name is not listed
+- **GIVEN** a Quick App whose `tool_sets[0].deployment_id` is the short name `summarizer`, which DIAL Core lists as `applications/platform/summarizer` with origin `platform`
+- **WHEN** its publish dependencies are requested
+- **THEN** it is not listed
+
+#### Scenario: A folder of prompts is not listed
+- **GIVEN** the graph has an edge from the application to `prompts/bucket-123/Support/` (type `prompt`) with a pointer under `/application_properties/`
+- **WHEN** its publish dependencies are requested
+- **THEN** it is not listed
 
 #### Scenario: A reference outside the application properties is not listed
 - **GIVEN** the graph's only edge from the application to a private application carries the pointer `/dependencies/0`
