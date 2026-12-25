@@ -177,9 +177,12 @@ describe('ApplicationPublishPreparationService', () => {
 
   describe('a dependency read that fails', () => {
     const failingResolver = () =>
-      new PublishDependenciesService({
-        resolve: vi.fn().mockRejectedValue(new Error('schema read failed')),
-      } as never);
+      new PublishDependenciesService(
+        {} as never,
+        {
+          resolve: vi.fn().mockRejectedValue(new Error('listing failed')),
+        } as never,
+      );
     const build = () => {
       const made = makeService([]);
       const service = new ApplicationPublishPreparationService(
@@ -208,9 +211,7 @@ describe('ApplicationPublishPreparationService', () => {
     it('reaches the caller when the plan is strict', async () => {
       const { service, copyService } = build();
 
-      await expect(service.plan(SCOPE, true)).rejects.toThrow(
-        'schema read failed',
-      );
+      await expect(service.plan(SCOPE, true)).rejects.toThrow('listing failed');
       expect(copyService.create).not.toHaveBeenCalled();
     });
 

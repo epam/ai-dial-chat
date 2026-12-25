@@ -1,11 +1,13 @@
 import {
   INestApplication,
+  Logger,
   ValidationPipe,
   VersioningType,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CoreDependencyGraphResolver } from '../dependencies/core-dependency-graph.resolver';
 import { PublishDependenciesService } from '../dependencies/publish-dependencies.service';
 import { MAX_APPLICATION_VALUES_LENGTH } from '../dto/application-values-dependencies.dto';
 import { ResourceDependencyType } from '../dto/resource-dependency.dto';
@@ -161,5 +163,143 @@ describe('PublishDependenciesController (integration)', () => {
 
       expect(service.getApplicationValueDependencies).not.toHaveBeenCalled();
     });
+  });
+});
+
+/*
+ * The same endpoint over the real service and the Core listing resolver, with
+ * the SDK client faked: what the Publish panel gets for a Core answer.
+ */
+describe('PublishDependenciesController over the Core listing (integration)', () => {
+  const ENTITY = 'applications/b-1/App__1.0.0';
+  const PROP = '/application_properties/items/0';
+  const node = (id: number, type: string, url: string) => ({
+    id,
+    type,
+    url,
+    name: url,
+    origin: 'private',
+  });
+  let app: INestApplication;
+  let listDependencies: ReturnType<typeof vi.fn>;
+  let warn: ReturnType<typeof vi.spyOn>;
+
+  const get = () =>
+    request(app.getHttpServer()).get(
+      `/api/v1/catalog/application/${encodeURIComponent(ENTITY)}/publish-dependencies`,
+    );
+
+  beforeEach(async () => {
+    listDependencies = vi.fn();
+    warn = vi.spyOn(Logger.prototype, 'warn').mockReturnValue(undefined);
+    const dialClient = { client: { listDependencies } } as never;
+    const module = await Test.createTestingModule({
+      controllers: [PublishDependenciesController],
+      providers: [
+        {
+          provide: PublishDependenciesService,
+          useValue: new PublishDependenciesService(
+            {} as never,
+            new CoreDependencyGraphResolver(dialClient),
+          ),
+        },
+      ],
+    }).compile();
+    app = module.createNestApplication();
+    app.use(
+      (
+        req: Express.Request & { user?: unknown },
+        _res: unknown,
+        next: () => void,
+      ) => {
+        req.user = TEST_USER;
+        next();
+      },
+    );
+    app.setGlobalPrefix('api');
+    app.enableVersioning({ type: VersioningType.URI });
+    await app.init();
+    await app.listen(0, '127.0.0.1');
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await app.close();
+  });
+
+  it('lists a folder of files, a dial:file file and a prompt the application names', async () => {
+    listDependencies.mockResolvedValue({
+      data: {
+        roots: [0],
+        nodes: [
+          node(0, 'application', ENTITY),
+          node(1, 'file', 'files/b-1/docs/'),
+          node(2, 'file', 'files/b-1/docs/legacy.pdf'),
+          node(3, 'prompt', 'prompts/b-1/Greeting'),
+        ],
+        edges: [
+          { from: 0, to: 1, pointers: [PROP] },
+          { from: 0, to: 2, pointers: ['/application_properties/legacy'] },
+          { from: 0, to: 3, pointers: ['/application_properties/prompt'] },
+        ],
+      },
+      response: { status: 200 },
+    });
+
+    const res = await get().expect(200);
+
+    expect(res.body.dependencies.map((d: { id: string }) => d.id)).toEqual([
+      'files/b-1/docs/',
+      'files/b-1/docs/legacy.pdf',
+      'prompts/b-1/Greeting',
+    ]);
+    expect(res.body.dependencies[0]).toMatchObject({
+      type: ResourceDependencyType.File,
+      name: 'docs',
+    });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('leaves out a reference Core did not list, such as an unreadable one', async () => {
+    listDependencies.mockResolvedValue({
+      data: {
+        roots: [0],
+        nodes: [node(0, 'application', ENTITY)],
+        edges: [],
+      },
+      response: { status: 200 },
+    });
+
+    const res = await get().expect(200);
+
+    expect(res.body).toEqual({ dependencies: [] });
+  });
+
+  it('answers 200 with an empty list when the listing fails, logging no token, url or body', async () => {
+    listDependencies.mockResolvedValue({
+      error: { message: 'secret body' },
+      response: { status: 500 },
+    });
+
+    const res = await get().expect(200);
+
+    expect(res.body).toEqual({ dependencies: [] });
+    expect(warn).toHaveBeenCalledOnce();
+    const message = String(warn.mock.calls[0][0]);
+    expect(message).toContain('500');
+    expect(message).not.toContain(TEST_USER.at);
+    expect(message).not.toContain('secret body');
+  });
+
+  it('answers 200 with an empty list when the answer is not a graph', async () => {
+    listDependencies.mockResolvedValue({
+      data: { roots: [0] },
+      response: { status: 200 },
+    });
+
+    const res = await get().expect(200);
+
+    expect(res.body).toEqual({ dependencies: [] });
+    expect(warn).toHaveBeenCalledOnce();
   });
 });

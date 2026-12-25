@@ -11,10 +11,12 @@ import type { DialClientService } from '../../dial/dial-client.service';
 import { ApplicationPublishCopyService } from '../application-publish-copy.service';
 import { ApplicationPublishPreparationService } from '../application-publish-preparation.service';
 import { ApplicationDependencyResolver } from '../dependencies/application-dependency.resolver';
+import { CoreDependencyGraphResolver } from '../dependencies/core-dependency-graph.resolver';
 import { PublishDependenciesService } from '../dependencies/publish-dependencies.service';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
 import { PublicationReaderService } from '../publication-reader.service';
 import { PublishService } from '../publish.service';
+import { fakeListDependencies } from './dependency-graph.fixtures';
 import {
   TEST_BUCKET,
   buildPublishRequest,
@@ -96,6 +98,16 @@ describe('PublishService, publishing an application with its dependencies', () =
           data: stored.get(path) ?? {},
           response: { status: 200, headers: new Headers({ etag: 'e1' }) },
         })),
+      listDependencies: vi.fn().mockImplementation(
+        fakeListDependencies(
+          (rootUrl) =>
+            (
+              stored.get(rootUrl.replace('applications/bucket-123/', '')) as {
+                application_properties?: unknown;
+              }
+            )?.application_properties,
+        ),
+      ),
       saveCustomApplication: vi.fn(),
       copyResource: vi.fn().mockImplementation(async (init) => {
         const target = String(init.body.destinationUrl).replace(
@@ -152,6 +164,7 @@ describe('PublishService, publishing an application with its dependencies', () =
       dialClient,
       new PublishDependenciesService(
         new ApplicationDependencyResolver(dialClient, schemas as never),
+        new CoreDependencyGraphResolver(dialClient),
       ),
       copyService,
       applications as never,

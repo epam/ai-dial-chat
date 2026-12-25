@@ -20,10 +20,10 @@ describe('PublishDependenciesService', () => {
   beforeEach(() => {
     resolve = vi.fn().mockResolvedValue([DEPENDENCY]);
     resolveFromValues = vi.fn().mockResolvedValue([DEPENDENCY]);
-    service = new PublishDependenciesService({
-      resolve,
-      resolveFromValues,
-    } as never);
+    service = new PublishDependenciesService(
+      { resolveFromValues } as never,
+      { resolve } as never,
+    );
     warn = vi.spyOn(Logger.prototype, 'warn').mockReturnValue(undefined);
   });
 

@@ -6,6 +6,7 @@ import {
   ResourceDependencyDto,
 } from '../dto/resource-dependency.dto';
 import { ApplicationDependencyResolver } from './application-dependency.resolver';
+import { CoreDependencyGraphResolver } from './core-dependency-graph.resolver';
 import type { DependencyResolver } from './dependency-resolver';
 import { selectDependenciesSavedWithApplication } from './publish-dependency.util';
 
@@ -13,8 +14,9 @@ import { selectDependenciesSavedWithApplication } from './publish-dependency.uti
  * Lists the direct dependencies of a catalog entity that are not in the public
  * bucket. Only an application references other resources; every other kind
  * resolves to an empty list without a DIAL Core call, because its DIAL Core
- * model carries no such reference. Resolution is best-effort: the list is
- * advisory, so a failure yields an empty list instead of an error.
+ * model carries no such reference. An application's list is DIAL Core's own
+ * dependency listing. Resolution is best-effort: the list is advisory, so a
+ * failure yields an empty list instead of an error.
  */
 @Injectable()
 export class PublishDependenciesService {
@@ -26,9 +28,10 @@ export class PublishDependenciesService {
 
   constructor(
     private readonly applicationResolver: ApplicationDependencyResolver,
+    graphResolver: CoreDependencyGraphResolver,
   ) {
     this.resolvers = {
-      [CatalogEntityType.Application]: applicationResolver,
+      [CatalogEntityType.Application]: graphResolver,
     };
   }
 

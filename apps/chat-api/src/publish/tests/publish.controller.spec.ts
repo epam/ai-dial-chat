@@ -19,6 +19,7 @@ import { UserRolesService } from '../../auth/user-roles.service';
 import { ApplicationPublishCopyService } from '../application-publish-copy.service';
 import { ApplicationPublishPreparationService } from '../application-publish-preparation.service';
 import { ApplicationDependencyResolver } from '../dependencies/application-dependency.resolver';
+import { CoreDependencyGraphResolver } from '../dependencies/core-dependency-graph.resolver';
 import { PublishDependenciesService } from '../dependencies/publish-dependencies.service';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
 import { PublishResultDto } from '../dto/publish-result.dto';
@@ -30,6 +31,7 @@ import { PublishController } from '../publish.controller';
 import { PublishService } from '../publish.service';
 import { resolveVersionStatus } from '../version-status.util';
 import { VersionStatusesService } from '../version-statuses.service';
+import { fakeListDependencies } from './dependency-graph.fixtures';
 
 const TEST_USER = {
   sub: 'user-123',
@@ -714,6 +716,16 @@ describe('PublishController with application dependencies (integration)', () => 
           stored.delete(path);
           return { response: { status: 200 } };
         }),
+      listDependencies: vi.fn().mockImplementation(
+        fakeListDependencies(
+          (rootUrl) =>
+            (
+              stored.get(rootUrl.replace('applications/bucket-123/', '')) as {
+                application_properties?: unknown;
+              }
+            )?.application_properties,
+        ),
+      ),
       getApplicationMetadata: notFound,
       getPromptMetadata: notFound,
       listSkillMetadata: notFound,
@@ -747,6 +759,7 @@ describe('PublishController with application dependencies (integration)', () => 
       dialClient,
       new PublishDependenciesService(
         new ApplicationDependencyResolver(dialClient, schemas as never),
+        new CoreDependencyGraphResolver(dialClient),
       ),
       new ApplicationPublishCopyService(dialClient, applications as never),
       applications as never,
@@ -858,7 +871,7 @@ describe('PublishController with application dependencies (integration)', () => 
   });
 
   it('publishes the application the way it was before when its dependencies cannot be read', async () => {
-    client.getCustomApplication.mockResolvedValue({
+    client.listDependencies.mockResolvedValue({
       error: {},
       response: { status: 500 },
     });

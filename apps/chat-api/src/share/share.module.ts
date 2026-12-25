@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ApplicationSchemasModule } from '../application-schemas/application-schemas.module';
 import { DeploymentsModule } from '../deployments/deployments.module';
 import { ApplicationDependencyResolver } from '../publish/dependencies/application-dependency.resolver';
+import { CoreDependencyGraphResolver } from '../publish/dependencies/core-dependency-graph.resolver';
 import { SkillsModule } from '../skills/skills.module';
 import { ToolsetsModule } from '../toolsets/toolsets.module';
 import { ApplicationShareDependenciesReader } from './dependencies/application-share-dependencies.reader';
@@ -30,6 +31,7 @@ import { ShareService } from './share.service';
     ConversationShareDependenciesReader,
     DependencyApplicationExistenceCheck,
     ApplicationDependencyResolver,
+    CoreDependencyGraphResolver,
   ],
 })
 export class ShareModule {}

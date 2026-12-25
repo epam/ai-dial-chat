@@ -11,6 +11,7 @@ import { ToolsetsListingModule } from '../toolsets/listing/toolsets-listing.modu
 import { ApplicationPublishCopyService } from './application-publish-copy.service';
 import { ApplicationPublishPreparationService } from './application-publish-preparation.service';
 import { ApplicationDependencyResolver } from './dependencies/application-dependency.resolver';
+import { CoreDependencyGraphResolver } from './dependencies/core-dependency-graph.resolver';
 import { PublishDependenciesService } from './dependencies/publish-dependencies.service';
 import { OrgUnitCopyService } from './org-unit-copy.service';
 import { PublicationReaderService } from './publication-reader.service';
@@ -52,6 +53,7 @@ import { VersionStatusesService } from './version-statuses.service';
     PublishRulesGate,
     PublishDependenciesService,
     ApplicationDependencyResolver,
+    CoreDependencyGraphResolver,
   ],
 })
 export class PublishModule {}

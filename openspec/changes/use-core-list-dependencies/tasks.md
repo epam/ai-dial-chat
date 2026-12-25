@@ -23,19 +23,19 @@ Follow `apps/chat-api/AGENTS.md`: §4 services, §6 errors, §10 logging, §11 t
 
 ## 2. Graph reading behind the read-only list
 
-- [ ] 2.1 Add the graph types and pure helpers next to `apps/chat-api/src/publish/dependencies/publish-dependency.util.ts` (design D1):
+- [x] 2.1 Add the graph types and pure helpers next to `apps/chat-api/src/publish/dependencies/publish-dependency.util.ts` (design D1):
   - validate the graph: `roots`, `nodes`, `edges` present; every root and edge end is a node;
   - select first-level dependencies (an edge from the root, a pointer under `/application_properties/`, not the root, a url, origin `private`, type application/toolset/prompt/skill/file) with their pointers;
   - keep folder nodes (url ending with `/`) of a type other than `file` aside: never listed or published, returned only for the folder check;
   - map node urls through the existing `collectDependencies`.
 
   Verify with specs in `apps/chat-api/src/publish/tests/dependencies/`. Cover a pointer under `/application_properties/`, only `/dependencies/0`, a mixed edge, an edge with `/icon_url` and a property pointer, model/interceptor/schema nodes, a second-level node, a self-edge, a `null` url, a public node, a `platform` node reached by a short name, a `file` node, a folder of files, a folder of prompts, an empty `edges`, and each malformed body.
-- [ ] 2.2 Add the graph resolver in `apps/chat-api/src/publish/dependencies/` implementing `DependencyResolver` (`dependency-resolver.ts`). It calls `DialClientService.client.listDependencies` with `getBearerAuthHeaders(accessToken)` and one root encoded with `encodeDialResourcePath`. It returns the dependencies, their pointers and the graph, and throws a typed error (not an `HttpException`) with a reason for a non-200 answer, a transport error and a body that is not a graph (design D2). Verify with a resolver spec covering `200`, `400`, `403`, `404`, `413`, `500`, a thrown request and each malformed body. Also verify that no application read and no schema fetch is made.
-- [ ] 2.3 Register the resolver for `CatalogEntityType.Application` in `apps/chat-api/src/publish/dependencies/publish-dependencies.service.ts`, keeping `getDependencies` best-effort (warn with reason, empty list) and `getDependenciesStrict` throwing. Provide it in `apps/chat-api/src/publish/publish.module.ts` and `apps/chat-api/src/share/share.module.ts`. Verify:
+- [x] 2.2 Add the graph resolver in `apps/chat-api/src/publish/dependencies/` implementing `DependencyResolver` (`dependency-resolver.ts`). It calls `DialClientService.client.listDependencies` with `getBearerAuthHeaders(accessToken)` and one root encoded with `encodeDialResourcePath`. It returns the dependencies, their pointers and the graph, and throws a typed error (not an `HttpException`) with a reason for a non-200 answer, a transport error and a body that is not a graph (design D2). Verify with a resolver spec covering `200`, `400`, `403`, `404`, `413`, `500`, a thrown request and each malformed body. Also verify that no application read and no schema fetch is made.
+- [x] 2.3 Register the resolver for `CatalogEntityType.Application` in `apps/chat-api/src/publish/dependencies/publish-dependencies.service.ts`, keeping `getDependencies` best-effort (warn with reason, empty list) and `getDependenciesStrict` throwing. Provide it in `apps/chat-api/src/publish/publish.module.ts` and `apps/chat-api/src/share/share.module.ts`. Verify:
   - `npm exec nx build chat-api` and a module-compile test (`Test.createTestingModule` for both modules), since a missing provider fails only at boot;
   - `publish-dependencies.service.spec.ts` and `apps/chat-api/src/publish/tests/publish-dependencies.controller.spec.ts` cover a listed folder and a `dial:file` file, an unreadable reference left out, and a listing failure answering `200 { dependencies: [] }`;
   - no log line holds the token, a node url or a body.
-- [ ] 2.4 Update `docs/architecture.md` "Publish dependencies": the **Applications** bullet now names the listing, and the **Best-effort** bullet the new failure rules (design D3). Verify with `npm run validate:docs`.
+- [x] 2.4 Update `docs/architecture.md` "Publish dependencies": the **Applications** bullet now names the listing, and the **Best-effort** bullet the new failure rules (design D3). Verify with `npm run validate:docs`.
 
 ## 3. Publishing
 
