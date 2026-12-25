@@ -33,7 +33,7 @@ const setup = (coreAnswer: never) => {
       application_properties: {},
     }),
   );
-  vi.mocked(harness.dependencyResolver.resolveFromValues).mockResolvedValue([
+  vi.mocked(harness.dependencyResolver.resolve).mockResolvedValue([
     {
       id: AGENT_ID,
       name: 'My Agent',
@@ -219,12 +219,13 @@ describe('DIAL Core refusal of a dependency application of a conversation', () =
         iconUrl: path.startsWith('AgentA') ? ICON_A : ICON_B,
         application_properties: { agent: path.slice(0, 6) },
       })) as never);
-    vi.mocked(harness.dependencyResolver.resolveFromValues).mockImplementation(
-      (async (_context: unknown, _schema: string, properties: unknown) =>
-        (properties as { agent: string }).agent === 'AgentA'
-          ? [dependency(ONLY_A, 'toolset'), dependency(SEARCH, 'toolset')]
-          : [dependency(SEARCH, 'toolset')]) as never,
-    );
+    vi.mocked(harness.dependencyResolver.resolve).mockImplementation((async (
+      _context: unknown,
+      applicationUrl: string,
+    ) =>
+      applicationUrl.includes('AgentA')
+        ? [dependency(ONLY_A, 'toolset'), dependency(SEARCH, 'toolset')]
+        : [dependency(SEARCH, 'toolset')]) as never);
     const shareResource = vi.mocked(harness.dialClient.client.shareResource);
     for (const answer of answers) shareResource.mockResolvedValueOnce(answer);
     const share = () =>

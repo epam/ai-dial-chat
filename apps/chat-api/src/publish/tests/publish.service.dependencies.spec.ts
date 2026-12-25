@@ -11,7 +11,7 @@ import type { AdminRoleService } from '../../auth/admin-role.service';
 import type { DialClientService } from '../../dial/dial-client.service';
 import { ApplicationPublishCopyService } from '../application-publish-copy.service';
 import { ApplicationPublishPreparationService } from '../application-publish-preparation.service';
-import { ApplicationDependencyResolver } from '../dependencies/application-dependency.resolver';
+import { ApplicationValuesDependencyResolver } from '../dependencies/application-values-dependency.resolver';
 import { CoreDependencyGraphResolver } from '../dependencies/core-dependency-graph.resolver';
 import { PublishDependenciesService } from '../dependencies/publish-dependencies.service';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
@@ -164,7 +164,7 @@ describe('PublishService, publishing an application with its dependencies', () =
     const preparation = new ApplicationPublishPreparationService(
       dialClient,
       new PublishDependenciesService(
-        new ApplicationDependencyResolver(dialClient, schemas as never),
+        new ApplicationValuesDependencyResolver(schemas as never),
         new CoreDependencyGraphResolver(dialClient),
       ),
       copyService,

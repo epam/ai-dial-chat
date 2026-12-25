@@ -3,8 +3,9 @@ import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it } from 'vitest';
 import { DialCoreModule } from '../../dial/dial-core.module';
+import { ApplicationShareDependenciesReader } from '../../share/dependencies/application-share-dependencies.reader';
 import { ShareModule } from '../../share/share.module';
-import { ApplicationDependencyResolver } from '../dependencies/application-dependency.resolver';
+import { ApplicationValuesDependencyResolver } from '../dependencies/application-values-dependency.resolver';
 import { CoreDependencyGraphResolver } from '../dependencies/core-dependency-graph.resolver';
 import { PublishDependenciesService } from '../dependencies/publish-dependencies.service';
 import { PublishModule } from '../publish.module';
@@ -41,7 +42,7 @@ describe('modules that resolve application dependencies', () => {
     expect(moduleRef.get(CoreDependencyGraphResolver)).toBeInstanceOf(
       CoreDependencyGraphResolver,
     );
-    expect(moduleRef.get(ApplicationDependencyResolver)).toBeDefined();
+    expect(moduleRef.get(ApplicationValuesDependencyResolver)).toBeDefined();
     await moduleRef.close();
   });
 
@@ -50,6 +51,9 @@ describe('modules that resolve application dependencies', () => {
 
     expect(moduleRef.get(CoreDependencyGraphResolver)).toBeInstanceOf(
       CoreDependencyGraphResolver,
+    );
+    expect(moduleRef.get(ApplicationShareDependenciesReader)).toBeInstanceOf(
+      ApplicationShareDependenciesReader,
     );
     await moduleRef.close();
   });

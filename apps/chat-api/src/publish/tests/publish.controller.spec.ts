@@ -18,7 +18,7 @@ import { FeatureGuard } from '../../app-config/feature-flags/feature.guard';
 import { UserRolesService } from '../../auth/user-roles.service';
 import { ApplicationPublishCopyService } from '../application-publish-copy.service';
 import { ApplicationPublishPreparationService } from '../application-publish-preparation.service';
-import { ApplicationDependencyResolver } from '../dependencies/application-dependency.resolver';
+import { ApplicationValuesDependencyResolver } from '../dependencies/application-values-dependency.resolver';
 import { CoreDependencyGraphResolver } from '../dependencies/core-dependency-graph.resolver';
 import { PublishDependenciesService } from '../dependencies/publish-dependencies.service';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
@@ -758,7 +758,7 @@ describe('PublishController with application dependencies (integration)', () => 
     const preparation = new ApplicationPublishPreparationService(
       dialClient,
       new PublishDependenciesService(
-        new ApplicationDependencyResolver(dialClient, schemas as never),
+        new ApplicationValuesDependencyResolver(schemas as never),
         new CoreDependencyGraphResolver(dialClient),
       ),
       new ApplicationPublishCopyService(dialClient, applications as never),

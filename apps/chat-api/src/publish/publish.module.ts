@@ -10,7 +10,7 @@ import { OrgUnitsModule } from '../org-units/org-units.module';
 import { ToolsetsListingModule } from '../toolsets/listing/toolsets-listing.module';
 import { ApplicationPublishCopyService } from './application-publish-copy.service';
 import { ApplicationPublishPreparationService } from './application-publish-preparation.service';
-import { ApplicationDependencyResolver } from './dependencies/application-dependency.resolver';
+import { ApplicationValuesDependencyResolver } from './dependencies/application-values-dependency.resolver';
 import { CoreDependencyGraphResolver } from './dependencies/core-dependency-graph.resolver';
 import { PublishDependenciesService } from './dependencies/publish-dependencies.service';
 import { OrgUnitCopyService } from './org-unit-copy.service';
@@ -52,7 +52,7 @@ import { VersionStatusesService } from './version-statuses.service';
     PublishRulesService,
     PublishRulesGate,
     PublishDependenciesService,
-    ApplicationDependencyResolver,
+    ApplicationValuesDependencyResolver,
     CoreDependencyGraphResolver,
   ],
 })

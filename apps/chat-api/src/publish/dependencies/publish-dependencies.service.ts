@@ -5,7 +5,7 @@ import {
   ResourceDependenciesResultDto,
   ResourceDependencyDto,
 } from '../dto/resource-dependency.dto';
-import { ApplicationDependencyResolver } from './application-dependency.resolver';
+import { ApplicationValuesDependencyResolver } from './application-values-dependency.resolver';
 import {
   type ApplicationDependencyGraph,
   CoreDependencyGraphResolver,
@@ -30,7 +30,7 @@ export class PublishDependenciesService {
   >;
 
   constructor(
-    private readonly applicationResolver: ApplicationDependencyResolver,
+    private readonly valuesResolver: ApplicationValuesDependencyResolver,
     private readonly graphResolver: CoreDependencyGraphResolver,
   ) {
     this.resolvers = {
@@ -127,7 +127,7 @@ export class PublishDependenciesService {
   ): Promise<ResourceDependenciesResultDto> {
     let dependencies: ResourceDependencyDto[] = [];
     try {
-      dependencies = await this.applicationResolver.resolveFromValues(
+      dependencies = await this.valuesResolver.resolveFromValues(
         { accessToken, userSub },
         schemaId,
         properties,

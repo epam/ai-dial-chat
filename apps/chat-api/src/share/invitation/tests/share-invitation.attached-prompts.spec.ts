@@ -425,7 +425,7 @@ describe('ShareInvitationService', () => {
           },
         }),
       );
-      vi.mocked(dependencyResolver.resolveFromValues).mockResolvedValue([
+      vi.mocked(dependencyResolver.resolve).mockResolvedValue([
         {
           id: 'prompts/owner-bucket/My prompt',
           name: 'My prompt',
@@ -447,11 +447,9 @@ describe('ShareInvitationService', () => {
         'user-sub',
       );
 
-      expect(dependencyResolver.resolveFromValues).toHaveBeenCalledWith(
+      expect(dependencyResolver.resolve).toHaveBeenCalledWith(
         { accessToken: 'token-abc', userSub: 'user-sub' },
-        'https://schema/quick',
-        expect.any(Object),
-        { includeDialFile: true },
+        'applications/owner-bucket/my-app__1.0',
       );
       expect(shareSpy.mock.calls[0][0].body.resources).toEqual([
         {
@@ -475,7 +473,7 @@ describe('ShareInvitationService', () => {
           iconUrl: 'files/owner-bucket/icons/app%20icon.png',
         }),
       );
-      vi.mocked(dependencyResolver.resolveFromValues).mockResolvedValue([
+      vi.mocked(dependencyResolver.resolve).mockResolvedValue([
         {
           id: 'files/owner-bucket/icons/app icon.png',
           name: 'app icon.png',

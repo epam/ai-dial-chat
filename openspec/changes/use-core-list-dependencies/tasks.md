@@ -68,14 +68,14 @@ Follow `apps/chat-api/AGENTS.md`: §4 services, §6 errors, §10 logging, §11 t
 
 ## 5. Sharing
 
-- [ ] 5.1 Make `ApplicationShareDependenciesReader.read` (`apps/chat-api/src/share/dependencies/application-share-dependencies.reader.ts`) take its listed references from the graph resolver, and keep:
+- [x] 5.1 Make `ApplicationShareDependenciesReader.read` (`apps/chat-api/src/share/dependencies/application-share-dependencies.reader.ts`) take its listed references from the graph resolver, and keep:
   - the application read (status, `dial-prompt` prompts, icon);
   - the `hasDotPathSegment` filter.
 
   The listing is requested only when the application has `application_properties`. A listing failure gives `isComplete: false` with the prompts and the icon (design D6). Verify with `apps/chat-api/src/share/tests/dependencies/application-share-dependencies.reader.spec.ts`: knowledge-base file and folder listed, listing failure, no listing (and `isComplete: true`) for an application without properties, platform short-name node absent, dot-segment node url dropped, unreadable foreign file absent, icon that is also a listed file.
-- [ ] 5.2 Check the conversation path end to end: one listing per dependency application, one failing listing keeps the other agents, a sub-agent missing at listing time is in neither list, one deleted after the listing is `unavailable`. Also check that an application share whose dependency application vanished after the listing still answers `422` `shareDependencyNotFound`. Verify with `share-dependency-collector.service.spec.ts`, `conversation-share-dependencies.reader.spec.ts` and `apps/chat-api/src/share/tests/share-dependency-refusal.spec.ts`.
-- [ ] 5.3 Delete the former application reading of `ApplicationDependencyResolver.resolve` (`apps/chat-api/src/publish/dependencies/application-dependency.resolver.ts`), now without callers, and its cases in `application-dependency.resolver.spec.ts`; keep `resolveFromValues`. Rename the class after its only role (unsaved values), rewrite its JSDoc, drop `implements DependencyResolver`, and update `share-invitation.fixtures.ts` and every module that provided it. Verify with `npm exec nx lint chat-api`, the module-compile test of 2.3 and chat-api tests green.
-- [ ] 5.4 Update `docs/sharing.md`:
+- [x] 5.2 Check the conversation path end to end: one listing per dependency application, one failing listing keeps the other agents, a sub-agent missing at listing time is in neither list, one deleted after the listing is `unavailable`. Also check that an application share whose dependency application vanished after the listing still answers `422` `shareDependencyNotFound`. Verify with `share-dependency-collector.service.spec.ts`, `conversation-share-dependencies.reader.spec.ts` and `apps/chat-api/src/share/tests/share-dependency-refusal.spec.ts`.
+- [x] 5.3 Delete the former application reading of `ApplicationDependencyResolver.resolve` (`apps/chat-api/src/publish/dependencies/application-dependency.resolver.ts`), now without callers, and its cases in `application-dependency.resolver.spec.ts`; keep `resolveFromValues`. Rename the class after its only role (unsaved values), rewrite its JSDoc, drop `implements DependencyResolver`, and update `share-invitation.fixtures.ts` and every module that provided it. Verify with `npm exec nx lint chat-api`, the module-compile test of 2.3 and chat-api tests green.
+- [x] 5.4 Update `docs/sharing.md`:
   - files named by an application now come from Core's listing;
   - what Core leaves out is no longer reported;
   - replace the closing note on a Core-backed resolver with how it works now.

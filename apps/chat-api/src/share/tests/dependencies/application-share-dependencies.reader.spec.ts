@@ -1,80 +1,9 @@
 import { BadRequestException, Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApplicationDependencyResolver } from '../../../publish/dependencies/application-dependency.resolver';
+import { CoreDependencyGraphResolver } from '../../../publish/dependencies/core-dependency-graph.resolver';
+import { fakeListDependencies } from '../../../publish/tests/dependency-graph.fixtures';
 import { ApplicationShareDependenciesReader } from '../../dependencies/application-share-dependencies.reader';
 import { ApplicationReadStatus } from '../../types/application-read-status.enum';
-
-const SCHEMA = {
-  $defs: {
-    PromptSkill: {
-      properties: {
-        type: { const: 'dial-prompt' },
-        url: { 'dial:resource': true },
-      },
-    },
-    SkillRef: {
-      properties: {
-        type: { const: 'dial-skill' },
-        skill_id: { 'dial:resource': true },
-      },
-    },
-    AgentTool: {
-      properties: {
-        type: { const: 'dial-app' },
-        deployment_id: { 'dial:resource': true },
-      },
-    },
-    ToolsetTool: {
-      properties: {
-        type: { const: 'dial-toolset' },
-        toolset_id: { 'dial:resource': true },
-      },
-    },
-    FileContext: {
-      properties: {
-        type: { const: 'file' },
-        url: { 'dial:file': true, type: 'string' },
-      },
-    },
-    FolderContext: {
-      properties: {
-        type: { const: 'folder' },
-        url: { 'dial:file': true, type: 'string' },
-      },
-    },
-    InlineTool: {
-      properties: {
-        type: { const: 'inline' },
-        name: { type: 'string' },
-      },
-    },
-  },
-  properties: {
-    skills: {
-      items: {
-        oneOf: [{ $ref: '#/$defs/PromptSkill' }, { $ref: '#/$defs/SkillRef' }],
-      },
-    },
-    tool_sets: {
-      items: {
-        oneOf: [
-          { $ref: '#/$defs/AgentTool' },
-          { $ref: '#/$defs/ToolsetTool' },
-          { $ref: '#/$defs/InlineTool' },
-        ],
-      },
-    },
-    data_files: { items: { 'dial:resource': true } },
-    contexts: {
-      items: {
-        oneOf: [
-          { $ref: '#/$defs/FileContext' },
-          { $ref: '#/$defs/FolderContext' },
-        ],
-      },
-    },
-  },
-};
 
 const CONTEXT = { accessToken: 'secret-token', userSub: 'user-1' };
 const APP_URL = 'applications/owner-bucket/My%20App__1.0.0';
@@ -82,22 +11,61 @@ const APP_URL = 'applications/owner-bucket/My%20App__1.0.0';
 const ok = (data: unknown): never =>
   ({ data, response: { status: 200 } }) as never;
 
+/** A node of a hand-built listing, in a user bucket unless said otherwise. */
+const node = (
+  id: number,
+  type: string,
+  url: string | null,
+  origin = 'private',
+) => ({
+  id,
+  type,
+  url,
+  name: String(url),
+  origin,
+});
+
+/** A listing with the application as node 0 and the given nodes, each named under `/application_properties/`. */
+const listing = (nodes: ReturnType<typeof node>[]) => ({
+  data: {
+    roots: [0],
+    nodes: [node(0, 'application', APP_URL), ...nodes],
+    edges: nodes.map(({ id }) => ({
+      from: 0,
+      to: id,
+      pointers: [`/application_properties/ref${id}`],
+    })),
+  },
+  response: { status: 200 },
+});
+
+/**
+ * The real reader and resolver over a faked SDK client. `listDependencies`
+ * answers what Core would for the stored properties: one node per resource
+ * url in them, unless a spec sets its own answer.
+ */
 const makeReader = () => {
   const getCustomApplication = vi.fn();
-  const getApplicationSchema = vi.fn().mockResolvedValue(SCHEMA);
+  const listDependencies = vi.fn();
+  let storedProperties: unknown;
+  listDependencies.mockImplementation(
+    fakeListDependencies(() => storedProperties),
+  );
+  const dialClient = {
+    client: { getCustomApplication, listDependencies },
+  } as never;
   const reader = new ApplicationShareDependenciesReader(
-    { client: { getCustomApplication } } as never,
-    new ApplicationDependencyResolver(
-      { client: { getCustomApplication } } as never,
-      { getApplicationSchema } as never,
-    ),
+    dialClient,
+    new CoreDependencyGraphResolver(dialClient),
   );
   return {
     reader,
     getCustomApplication,
-    getApplicationSchema,
-    withApplication: (data: unknown) =>
-      getCustomApplication.mockResolvedValue(ok(data)),
+    listDependencies,
+    withApplication: (data: { application_properties?: unknown }) => {
+      storedProperties = data.application_properties;
+      getCustomApplication.mockResolvedValue(ok(data));
+    },
   };
 };
 
@@ -129,8 +97,8 @@ describe('ApplicationShareDependenciesReader', () => {
     );
   });
 
-  it('lists the prompt, toolset, skill and agent the schema marks as references, leaving deduplication to the plan', async () => {
-    const { reader, getApplicationSchema, withApplication } = makeReader();
+  it('lists the prompt, toolset, skill and agent the listing names, leaving deduplication to the plan', async () => {
+    const { reader, listDependencies, withApplication } = makeReader();
     withApplication(
       quickApp({
         skills: [
@@ -160,11 +128,11 @@ describe('ApplicationShareDependenciesReader', () => {
       ['toolset', 'toolsets/owner-bucket/Search__1.0.0'],
       ['application', 'applications/owner-bucket/Agent__1.0.0'],
     ]);
-    expect(getApplicationSchema).toHaveBeenCalledWith(
-      'user-1',
-      'secret-token',
-      'https://schema/quick',
-    );
+    expect(listDependencies).toHaveBeenCalledOnce();
+    expect(listDependencies).toHaveBeenCalledWith({
+      body: { resources: [{ url: APP_URL }] },
+      headers: { Authorization: 'Bearer secret-token' },
+    });
   });
 
   it('adds nothing for an inline tool set', async () => {
@@ -180,7 +148,7 @@ describe('ApplicationShareDependenciesReader', () => {
     });
   });
 
-  it('lists the files and folders the schema marks as references', async () => {
+  it('lists the files and folders the listing names', async () => {
     const { reader, withApplication } = makeReader();
     withApplication(
       quickApp({
@@ -199,7 +167,7 @@ describe('ApplicationShareDependenciesReader', () => {
     ]);
   });
 
-  it('lists the knowledge-base file and folder marked with the deprecated dial:file, as DIAL Core shares them', async () => {
+  it('lists the knowledge-base file and folder, as DIAL Core shares them', async () => {
     const { reader, withApplication } = makeReader();
     withApplication(
       quickApp({
@@ -265,7 +233,7 @@ describe('ApplicationShareDependenciesReader', () => {
     ]);
   });
 
-  it('puts the prompts attached as dial-prompt skills ahead of the schema references', async () => {
+  it('puts the prompts attached as dial-prompt skills ahead of the listed references', async () => {
     const { reader, withApplication } = makeReader();
     withApplication(
       quickApp({
@@ -285,8 +253,8 @@ describe('ApplicationShareDependenciesReader', () => {
 
     expect(result.dependencies.map(({ id }) => id)).toEqual([
       'prompts/owner-bucket/My%20prompt',
-      'prompts/owner-bucket/My prompt',
       'toolsets/owner-bucket/Search__1.0.0',
+      'prompts/owner-bucket/My prompt',
     ]);
   });
 
@@ -309,8 +277,20 @@ describe('ApplicationShareDependenciesReader', () => {
     expect(await reader.read(CONTEXT, APP_URL)).not.toHaveProperty('iconUrl');
   });
 
-  it('does not fetch a schema for an application without one', async () => {
-    const { reader, getApplicationSchema, withApplication } = makeReader();
+  it('asks for no listing, and is complete, for an application without application_properties', async () => {
+    const { reader, listDependencies, withApplication } = makeReader();
+    withApplication({});
+
+    await expect(reader.read(CONTEXT, APP_URL)).resolves.toEqual({
+      dependencies: [],
+      isComplete: true,
+      status: ApplicationReadStatus.Read,
+    });
+    expect(listDependencies).not.toHaveBeenCalled();
+  });
+
+  it('asks for the listing of an application with application_properties even without a type schema', async () => {
+    const { reader, listDependencies, withApplication } = makeReader();
     withApplication({ application_properties: {} });
 
     await expect(reader.read(CONTEXT, APP_URL)).resolves.toEqual({
@@ -318,7 +298,65 @@ describe('ApplicationShareDependenciesReader', () => {
       isComplete: true,
       status: ApplicationReadStatus.Read,
     });
-    expect(getApplicationSchema).not.toHaveBeenCalled();
+    expect(listDependencies).toHaveBeenCalledOnce();
+  });
+
+  it('leaves out a platform node that a short name resolved to, a node without a url and a public one', async () => {
+    const { reader, listDependencies, withApplication } = makeReader();
+    withApplication(quickApp({ a: 1 }));
+    listDependencies.mockResolvedValue(
+      listing([
+        node(1, 'application', 'applications/platform/Echo__1.0.0', 'platform'),
+        node(2, 'application', null, 'file'),
+        node(3, 'prompt', 'prompts/public/Shared', 'public'),
+        node(4, 'prompt', 'prompts/owner-bucket/Mine'),
+      ]),
+    );
+
+    const result = await reader.read(CONTEXT, APP_URL);
+
+    expect(result.dependencies.map(({ id }) => id)).toEqual([
+      'prompts/owner-bucket/Mine',
+    ]);
+  });
+
+  it("does not report a file Core left out of the listing, such as an unreadable one in another user's bucket", async () => {
+    const { reader, listDependencies, withApplication } = makeReader();
+    withApplication(
+      quickApp({
+        data_files: [
+          'files/other-bucket/secret.pdf',
+          'files/owner-bucket/a.pdf',
+        ],
+      }),
+    );
+    listDependencies.mockResolvedValue(
+      listing([node(1, 'file', 'files/owner-bucket/a.pdf')]),
+    );
+
+    const result = await reader.read(CONTEXT, APP_URL);
+
+    expect(result.dependencies.map(({ id }) => id)).toEqual([
+      'files/owner-bucket/a.pdf',
+    ]);
+    expect(result.isComplete).toBe(true);
+  });
+
+  it('returns the icon and also lists it when a property names the same file', async () => {
+    const { reader, withApplication } = makeReader();
+    withApplication(
+      quickApp(
+        { data_files: ['files/owner-bucket/icon.png'] },
+        { iconUrl: 'files/owner-bucket/icon.png' },
+      ),
+    );
+
+    const result = await reader.read(CONTEXT, APP_URL);
+
+    expect(result.iconUrl).toBe('files/owner-bucket/icon.png');
+    expect(result.dependencies.map(({ id }) => id)).toEqual([
+      'files/owner-bucket/icon.png',
+    ]);
   });
 
   describe('failures', () => {
@@ -368,32 +406,47 @@ describe('ApplicationShareDependenciesReader', () => {
       },
     );
 
-    it('keeps the prompts and the icon and gives isComplete false when the schema cannot be fetched', async () => {
-      const { reader, getApplicationSchema, withApplication } = makeReader();
-      getApplicationSchema.mockRejectedValue(new Error('schema unavailable'));
-      withApplication(
-        quickApp(
-          {
-            skills: [
-              { type: 'dial-prompt', url: 'prompts/owner-bucket/Greeting' },
-            ],
-          },
-          { iconUrl: 'files/owner-bucket/icon.png' },
-        ),
-      );
-      const warn = vi.spyOn(Logger.prototype, 'warn');
+    it.each([
+      ['a 500', { error: {}, response: { status: 500 } }],
+      ['a 404', { error: {}, response: { status: 404 } }],
+      ['a 400', { error: {}, response: { status: 400 } }],
+      [
+        'a body that is not a graph',
+        { data: { roots: [0] }, response: { status: 200 } },
+      ],
+      ['a request that throws', new Error('network')],
+    ])(
+      'keeps the prompts and the icon and gives isComplete false when the listing fails with %s',
+      async (_name, answer) => {
+        const { reader, listDependencies, withApplication } = makeReader();
+        if (answer instanceof Error) listDependencies.mockRejectedValue(answer);
+        else listDependencies.mockResolvedValue(answer);
+        withApplication(
+          quickApp(
+            {
+              skills: [
+                { type: 'dial-prompt', url: 'prompts/owner-bucket/Greeting' },
+              ],
+            },
+            { iconUrl: 'files/owner-bucket/icon.png' },
+          ),
+        );
+        const warn = vi.spyOn(Logger.prototype, 'warn');
 
-      const result = await reader.read(CONTEXT, APP_URL);
+        const result = await reader.read(CONTEXT, APP_URL);
 
-      expect(result.isComplete).toBe(false);
-      expect(result.status).toBe(ApplicationReadStatus.Read);
-      expect(result.dependencies.map(({ id }) => id)).toEqual([
-        'prompts/owner-bucket/Greeting',
-      ]);
-      expect(result.iconUrl).toBe('files/owner-bucket/icon.png');
-      expect(warn).toHaveBeenCalledOnce();
-      expect(JSON.stringify(warn.mock.calls)).not.toContain('secret-token');
-    });
+        expect(result.isComplete).toBe(false);
+        expect(result.status).toBe(ApplicationReadStatus.Read);
+        expect(result.dependencies.map(({ id }) => id)).toEqual([
+          'prompts/owner-bucket/Greeting',
+        ]);
+        expect(result.iconUrl).toBe('files/owner-bucket/icon.png');
+        expect(warn).toHaveBeenCalledOnce();
+        const logged = JSON.stringify(warn.mock.calls);
+        expect(logged).not.toContain('secret-token');
+        expect(logged).not.toContain('Bearer');
+      },
+    );
   });
 
   it('refuses an application id whose bucket is not a bucket name', async () => {

@@ -1,15 +1,18 @@
 import { Logger, UnprocessableEntityException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CoreDependencyGraphResolver } from '../../../publish/dependencies/core-dependency-graph.resolver';
 import { toResourceDependency } from '../../../publish/dependencies/publish-dependency.util';
 import type { ResourceDependencyDto } from '../../../publish/dto/resource-dependency.dto';
 import type {
   ApplicationShareDependencies,
   ApplicationShareDependenciesReader,
 } from '../../dependencies/application-share-dependencies.reader';
+import { ApplicationShareDependenciesReader as RealApplicationReader } from '../../dependencies/application-share-dependencies.reader';
 import type {
   ConversationShareDependencies,
   ConversationShareDependenciesReader,
 } from '../../dependencies/conversation-share-dependencies.reader';
+import { DependencyApplicationExistenceCheck as RealExistenceCheck } from '../../dependencies/dependency-application-existence.check';
 import type { DependencyApplicationExistenceCheck } from '../../dependencies/dependency-application-existence.check';
 import { ShareDependencyCollector } from '../../dependencies/share-dependency-collector.service';
 import { ShareNotSharedReason } from '../../dto/share-dependencies.dto';
@@ -897,5 +900,195 @@ describe('ShareDependencyCollector', () => {
     expect(message).toContain('shared=2');
     expect(message).toContain('notShared=1');
     expect(message).not.toContain('secret-token');
+  });
+});
+
+/*
+ * The collector over the real application reader, listing resolver and
+ * existence check, with only the SDK client faked: what Core is asked per
+ * dependency application and what survives a listing that fails or leaves a
+ * resource out.
+ */
+describe('ShareDependencyCollector over the real dependency listing', () => {
+  const AGENT_A = 'applications/owner-bucket/AgentA__1.0.0';
+  const AGENT_B = 'applications/owner-bucket/AgentB__1.0.0';
+  const NESTED = 'applications/owner-bucket/Nested__1.0.0';
+  const SEARCH = 'toolsets/owner-bucket/Search__1.0.0';
+  const DOCS = 'skills/owner-bucket/Docs';
+
+  const node = (id: number, type: string, url: string) => ({
+    id,
+    type,
+    url,
+    name: url,
+    origin: 'private',
+  });
+  /** What Core lists for `root`: each url is a node named under `/application_properties/`. */
+  const listingOf = (root: string, ...urls: string[]) => ({
+    data: {
+      roots: [0],
+      nodes: [
+        node(0, 'application', root),
+        ...urls.map((url, index) =>
+          node(index + 1, url.split('/')[0].replace(/s$/, ''), url),
+        ),
+      ],
+      edges: urls.map((_, index) => ({
+        from: 0,
+        to: index + 1,
+        pointers: [`/application_properties/ref${index}`],
+      })),
+    },
+    response: { status: 200 },
+  });
+
+  const makeReal = (
+    listings: Record<string, unknown>,
+    existing: Record<string, boolean> = {},
+  ) => {
+    const listDependencies = vi
+      .fn()
+      .mockImplementation(
+        async (init: { body: { resources: { url: string }[] } }) =>
+          listings[init.body.resources[0].url],
+      );
+    const getCustomApplication = vi
+      .fn()
+      .mockImplementation(async (bucket: string, path: string) =>
+        existing[`applications/${bucket}/${path}`] === false
+          ? { error: {}, response: { status: 404 } }
+          : {
+              data: { application_properties: {} },
+              response: { status: 200 },
+            },
+      );
+    const dialClient = {
+      client: { listDependencies, getCustomApplication },
+    } as never;
+    const conversationReader = {
+      read: vi.fn().mockResolvedValue({
+        ownerBucket: 'owner-bucket',
+        attachmentFileUrls: [],
+        dependencies: dependenciesOf(AGENT_A, AGENT_B),
+      }),
+    };
+    const collector = new ShareDependencyCollector(
+      new RealApplicationReader(
+        dialClient,
+        new CoreDependencyGraphResolver(dialClient),
+      ),
+      conversationReader as unknown as ConversationShareDependenciesReader,
+      new RealExistenceCheck(dialClient),
+    );
+    return { collector, listDependencies, getCustomApplication };
+  };
+
+  const share = (collector: ShareDependencyCollector) =>
+    collectPlan(collector, CONTEXT, CONVERSATION_URL, ['READ']);
+
+  beforeEach(() => {
+    vi.spyOn(Logger.prototype, 'warn').mockReturnValue(undefined);
+  });
+
+  it('asks for one listing per dependency application and grants what each lists', async () => {
+    const { collector, listDependencies } = makeReal({
+      [AGENT_A]: listingOf(AGENT_A, SEARCH),
+      [AGENT_B]: listingOf(AGENT_B, DOCS),
+    });
+
+    const plan = await share(collector);
+
+    expect(listDependencies).toHaveBeenCalledTimes(2);
+    expect(
+      listDependencies.mock.calls.map(([init]) => init.body.resources[0].url),
+    ).toEqual([AGENT_A, AGENT_B]);
+    expect(plan?.resources.map(({ url }) => url)).toEqual([
+      AGENT_A,
+      AGENT_B,
+      SEARCH,
+      DOCS,
+    ]);
+    expect(plan?.isComplete).toBe(true);
+  });
+
+  it('keeps the other agents, and the failing one itself, when one listing fails', async () => {
+    const { collector } = makeReal({
+      [AGENT_A]: { error: {}, response: { status: 500 } },
+      [AGENT_B]: listingOf(AGENT_B, DOCS),
+    });
+
+    const plan = await share(collector);
+
+    expect(plan?.resources.map(({ url }) => url)).toEqual([
+      AGENT_A,
+      AGENT_B,
+      DOCS,
+    ]);
+    expect(plan?.isComplete).toBe(false);
+    expect(plan?.notShared).toEqual([]);
+  });
+
+  it('has a sub-agent Core left out of the listing in neither list', async () => {
+    const { collector } = makeReal({
+      [AGENT_A]: listingOf(AGENT_A, SEARCH),
+      [AGENT_B]: listingOf(AGENT_B),
+    });
+
+    const plan = await share(collector);
+
+    expect(plan?.shared.map(({ id }) => id)).not.toContain(NESTED);
+    expect(plan?.notShared).toEqual([]);
+    expect(plan?.isComplete).toBe(true);
+  });
+
+  it('reports a sub-agent that was deleted after the listing as unavailable', async () => {
+    const { collector } = makeReal(
+      {
+        [AGENT_A]: listingOf(AGENT_A, NESTED, SEARCH),
+        [AGENT_B]: listingOf(AGENT_B),
+      },
+      { [NESTED]: false },
+    );
+
+    const plan = await share(collector);
+
+    expect(plan?.resources.map(({ url }) => url)).toEqual([
+      AGENT_A,
+      AGENT_B,
+      SEARCH,
+    ]);
+    expect(plan?.notShared).toEqual([
+      {
+        dependency: toResourceDependency(NESTED),
+        reason: ShareNotSharedReason.Unavailable,
+      },
+    ]);
+  });
+
+  it('answers 422 shareDependencyNotFound for an application share whose dependency application vanished after the listing', async () => {
+    const { collector } = makeReal(
+      { [APP_URL]: listingOf(APP_URL, NESTED) },
+      { [NESTED]: false },
+    );
+
+    const error = await collector
+      .collect(CONTEXT, APP_URL, ['READ'])
+      .catch((err: unknown) => err);
+
+    expect(error).toBeInstanceOf(UnprocessableEntityException);
+    expect((error as UnprocessableEntityException).getResponse()).toMatchObject(
+      { code: 'shareDependencyNotFound', resourceUrl: NESTED },
+    );
+  });
+
+  it('grants what the listing of an application names, after one listing request', async () => {
+    const { collector, listDependencies } = makeReal({
+      [APP_URL]: listingOf(APP_URL, SEARCH),
+    });
+
+    const plan = await collectPlan(collector, CONTEXT, APP_URL, ['READ']);
+
+    expect(listDependencies).toHaveBeenCalledOnce();
+    expect(plan?.resources.map(({ url }) => url)).toEqual([SEARCH]);
   });
 });
