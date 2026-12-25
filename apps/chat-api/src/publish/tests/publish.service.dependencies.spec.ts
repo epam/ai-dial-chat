@@ -4,17 +4,20 @@ import {
   ConflictException,
   ForbiddenException,
   Logger,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdminRoleService } from '../../auth/admin-role.service';
 import type { DialClientService } from '../../dial/dial-client.service';
 import { ApplicationPublishCopyService } from '../application-publish-copy.service';
 import { ApplicationPublishPreparationService } from '../application-publish-preparation.service';
-import { ApplicationDependencyResolver } from '../dependencies/application-dependency.resolver';
+import { ApplicationValuesDependencyResolver } from '../dependencies/application-values-dependency.resolver';
+import { CoreDependencyGraphResolver } from '../dependencies/core-dependency-graph.resolver';
 import { PublishDependenciesService } from '../dependencies/publish-dependencies.service';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
 import { PublicationReaderService } from '../publication-reader.service';
 import { PublishService } from '../publish.service';
+import { fakeListDependencies } from './dependency-graph.fixtures';
 import {
   TEST_BUCKET,
   buildPublishRequest,
@@ -96,6 +99,16 @@ describe('PublishService, publishing an application with its dependencies', () =
           data: stored.get(path) ?? {},
           response: { status: 200, headers: new Headers({ etag: 'e1' }) },
         })),
+      listDependencies: vi.fn().mockImplementation(
+        fakeListDependencies(
+          (rootUrl) =>
+            (
+              stored.get(rootUrl.replace('applications/bucket-123/', '')) as {
+                application_properties?: unknown;
+              }
+            )?.application_properties,
+        ),
+      ),
       saveCustomApplication: vi.fn(),
       copyResource: vi.fn().mockImplementation(async (init) => {
         const target = String(init.body.destinationUrl).replace(
@@ -151,11 +164,11 @@ describe('PublishService, publishing an application with its dependencies', () =
     const preparation = new ApplicationPublishPreparationService(
       dialClient,
       new PublishDependenciesService(
-        new ApplicationDependencyResolver(dialClient, schemas as never),
+        new ApplicationValuesDependencyResolver(schemas as never),
+        new CoreDependencyGraphResolver(dialClient),
       ),
       copyService,
       applications as never,
-      schemas as never,
     );
     const cacheManager = makeCacheManager();
     const service = new PublishService(
@@ -195,6 +208,7 @@ describe('PublishService, publishing an application with its dependencies', () =
       applications,
       service,
       metadata,
+      schemas,
     };
   };
 
@@ -210,7 +224,7 @@ describe('PublishService, publishing an application with its dependencies', () =
   });
 
   it('publishes the application and its two skills in one request, the application from the rewritten copy', async () => {
-    const { client, stored, written, publish } = makeHarness({
+    const { client, stored, written, publish, schemas } = makeHarness({
       skills: [
         { type: 'dial-skill', url: 'skills/bucket-123/Docs%20helper' },
         { type: 'dial-skill', url: 'skills/bucket-123/Writer' },
@@ -260,6 +274,7 @@ describe('PublishService, publishing an application with its dependencies', () =
     expect(client.saveCustomApplication).not.toHaveBeenCalled();
     expect(stored.has('.publish-staging/Helper__1.0.0')).toBe(false);
     expect(result.entityId).toBe(APP_ID);
+    expect(schemas.getApplicationSchema).not.toHaveBeenCalled();
   });
 
   it('publishes the application and its dependencies into a folder whose name has an ampersand and a space', async () => {
@@ -430,17 +445,116 @@ describe('PublishService, publishing an application with its dependencies', () =
     },
   ];
 
-  it('publishes the application the way it was before when its dependencies cannot be read', async () => {
-    const { client, publish } = makeHarness({});
-    client.getCustomApplication.mockResolvedValue({
-      error: {},
-      response: { status: 500 },
+  describe('a dependency listing that fails', () => {
+    const failures: [string, unknown][] = [
+      [
+        '500, the application body Core cannot read',
+        { error: {}, response: { status: 500 } },
+      ],
+      ['404', { error: {}, response: { status: 404 } }],
+      ['400, a limit Core refuses', { error: {}, response: { status: 400 } }],
+      ['403', { error: {}, response: { status: 403 } }],
+      [
+        'a body that is not a graph',
+        { data: { roots: [0] }, response: { status: 200 } },
+      ],
+      [
+        'a body with an edge to no node',
+        {
+          data: {
+            roots: [0],
+            nodes: [
+              { id: 0, type: 'application', url: APP_ID, origin: 'private' },
+            ],
+            edges: [
+              { from: 0, to: 4, pointers: ['/application_properties/x'] },
+            ],
+          },
+          response: { status: 200 },
+        },
+      ],
+    ];
+
+    it.each(failures)(
+      'answers 503 with no copy and no publication for %s',
+      async (_name, answer) => {
+        const { client, stored, publish } = makeHarness({
+          skills: [{ type: 'dial-skill', url: 'skills/bucket-123/Writer' }],
+        });
+        client.listDependencies.mockResolvedValue(answer);
+
+        await expect(publish()).rejects.toBeInstanceOf(
+          ServiceUnavailableException,
+        );
+
+        expect(client.copyResource).not.toHaveBeenCalled();
+        expect(client.createPublication).not.toHaveBeenCalled();
+        expect(stored.has('.publish-staging/Helper__1.0.0')).toBe(false);
+      },
+    );
+
+    it('answers 503 when the listing request throws', async () => {
+      const { client, publish } = makeHarness({});
+      client.listDependencies.mockRejectedValue(new Error('network'));
+
+      await expect(publish()).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+      expect(client.createPublication).not.toHaveBeenCalled();
+    });
+
+    it('logs the reason without the token, a url or a body', async () => {
+      const { client, publish } = makeHarness({});
+      client.listDependencies.mockResolvedValue({
+        error: { message: 'secret body' },
+        response: { status: 500 },
+      });
+      const warn = vi.spyOn(Logger.prototype, 'warn');
+
+      await expect(publish()).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+
+      const logged = JSON.stringify(warn.mock.calls);
+      expect(logged).toContain('500');
+      expect(logged).not.toContain('token-abc');
+      expect(logged).not.toContain('secret body');
+      expect(logged).not.toContain('skills/bucket-123');
+    });
+  });
+
+  it('publishes the application the way it was before when a listed pointer no longer names its dependency', async () => {
+    const { client, stored, publish } = makeHarness({
+      skills: [{ type: 'dial-skill', url: 'skills/bucket-123/Writer' }],
+    });
+    client.listDependencies.mockResolvedValue({
+      data: {
+        roots: [0],
+        nodes: [
+          { id: 0, type: 'application', url: APP_ID, origin: 'private' },
+          {
+            id: 1,
+            type: 'skill',
+            url: 'skills/bucket-123/Writer',
+            origin: 'private',
+          },
+        ],
+        edges: [
+          {
+            from: 0,
+            to: 1,
+            pointers: ['/application_properties/skills/5/url'],
+          },
+        ],
+      },
+      response: { status: 200 },
     });
 
     await publish();
 
-    expect(client.copyResource).not.toHaveBeenCalled();
     expect(requestResources(client)).toEqual(OLD_PATH_RESOURCES);
+    expect(stored.has('.publish-staging/Helper__1.0.0')).toBe(false);
+    expect(client.deleteCustomApplication).toHaveBeenCalledTimes(1);
   });
 
   it('publishes the application the way it was before, with no copy left, when writing the copy is refused', async () => {
@@ -521,6 +635,7 @@ describe('PublishService, publishing an application with its dependencies', () =
       }),
     );
 
+    expect(client.listDependencies).not.toHaveBeenCalled();
     expect(client.copyResource).not.toHaveBeenCalled();
     expect(requestResources(client)).toEqual([
       {

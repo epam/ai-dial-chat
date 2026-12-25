@@ -4,7 +4,7 @@ import type { ResourceDependencyDto } from '../dto/resource-dependency.dto';
 export interface DependencyResolverContext {
   /** Caller's bearer token. */
   accessToken: string;
-  /** Caller's session subject, used to scope cached schemas. */
+  /** Caller's session subject; the unsaved-values resolver uses it to scope cached schemas. */
   userSub: string;
 }
 

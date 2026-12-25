@@ -2,7 +2,9 @@
 
 ## Purpose
 Lets a user with write access to a target folder publish a catalog entity (toolset, application, prompt, or skill — `model` is accepted as an `entityType` value) to the shared public catalog, and retrieve that entity's publish history, via BFF endpoints that proxy DIAL Core's Publication API. `chat-api` holds no durable publish state of its own — DIAL Core's Publication API is the sole source of truth.
+
 ## Requirements
+
 ### Requirement: Publish endpoint proxies DIAL Core's Publication API
 
 The backend SHALL expose authenticated `POST /api/v1/catalog/{entityType}/{entityId}/publish` through the existing `apps/chat-api/src/publish/` domain. The controller remains thin and delegates to `PublishService`, which calls `DialClientService.client.createPublication` and stores no publish records locally. DIAL Core remains the authorization and persistence authority.
@@ -496,9 +498,16 @@ Example `201` response:
 
 ### Requirement: Publishing an application may submit its dependencies in the same Core request
 
-The publish endpoint of an application (`POST /api/v1/catalog/applications/:entityId/publish`, `operationId` unchanged) SHALL submit the application's first-level private dependencies as additional `ADD` resources in the same DIAL Core `createPublication` request, as defined by the `application-publish-dependencies` capability. The endpoint's request DTO, success response (`PublishResultDto`) and existing error responses are unchanged.
+The publish endpoint of an application (`POST /api/v1/catalog/applications/:entityId/publish`, `operationId` unchanged) SHALL submit the application's first-level private dependencies as additional `ADD` resources in the same DIAL Core `createPublication` request, as defined by the `application-publish-dependencies` capability. The endpoint's request DTO and success response (`PublishResultDto`) are unchanged.
 
-One response is added for an application with private dependencies: `409` when the same application is already being published, with the domain code `publish-in-progress` (`PublishConflictCode.PublishInProgress`) in the body, beside `target-exists` on the same `PublishConflictDto`, so a client can tell the two apart and show its own translated text. It SHALL be listed in the endpoint's `@ApiResponse` metadata; `libs/chat-api-client/openapi.json` SHALL be regenerated with `npm run openapi` and checked with `npm run openapi:check`. A failure or refusal while the dependencies and the copy are prepared does not fail the publish: the application is published as before (see the fallback requirement of `application-publish-dependencies`); a refusal of `createPublication` itself is returned as the mapped Core error the endpoint already returns. Frontend callers keep using the normal generated method through `apps/chat/src/server-api/publish.api.ts`.
+Two responses are added for an application of the caller's own bucket:
+
+- `409` when the same application is already being published. The body carries the domain code `publish-in-progress` (`PublishConflictCode.PublishInProgress`), beside `target-exists` on the same `PublishConflictDto`, so a client can tell the two apart and show its own translated text.
+- `503` when DIAL Core's dependency listing for the application fails, so the dependencies to publish cannot be known (see `application-publish-dependencies`). No publication is created.
+
+Both SHALL be described in the endpoint's `@ApiResponse` metadata: the `503` description names the listing beside the existing cause (the session user bucket could not be resolved). `libs/chat-api-client/openapi.json` SHALL be regenerated with `npm run openapi` and checked with `npm run openapi:check`.
+
+Any other failure or refusal while the dependencies and the copy are prepared does not fail the publish: the application is published without its dependencies (see the fallback requirement of `application-publish-dependencies`). A refusal of `createPublication` itself is returned as the mapped Core error the endpoint already returns. Frontend callers keep using the normal generated method through `apps/chat/src/server-api/publish.api.ts`.
 
 Example (shape), request:
 ```
@@ -522,8 +531,13 @@ Core request sent (shape):
 - **THEN** the single Core request lists the application and the skill, and the response is the usual `PublishResultDto`
 
 #### Scenario: Unreadable dependencies do not fail the publish
-- **WHEN** the application's dependencies cannot be read
-- **THEN** the application is published as before, with the unchanged Core request and response
+- **GIVEN** DIAL Core's dependency listing succeeds, and preparing the temporary copy then fails (for example Core refuses the copy)
+- **WHEN** the application is published
+- **THEN** the application is published without its dependencies, with the Core request and response it would have had without them
+
+#### Scenario: The dependency listing fails
+- **WHEN** DIAL Core's dependency listing for the application fails
+- **THEN** the response is `503` and no publication is created
 
 #### Scenario: Unchanged for an application without dependencies
 - **WHEN** an application with no private references is published

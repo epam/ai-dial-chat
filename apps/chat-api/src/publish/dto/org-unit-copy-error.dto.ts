@@ -3,7 +3,7 @@ import { ApiProperty } from '@nestjs/swagger';
 
 /** Domain code on a `422` that refuses a direct write into an org-unit folder. */
 export enum OrgUnitCopyErrorCode {
-  /** The application refers to a folder of files, which DIAL Core copies only for a DIAL admin; a publication request carries it instead. */
+  /** The application, or an application dependency to be copied, refers to a folder (of any type, in a private bucket), which DIAL Core copies only for a DIAL admin; a publication request carries it instead. */
   FolderReferenceNeedsRequest = 'folderReferenceNeedsRequest',
 }
 

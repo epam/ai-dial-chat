@@ -874,7 +874,7 @@ describe('POST /api/v1/share with the real share services', () => {
         return okResponse(body);
       },
     ) as never;
-    vi.mocked(harness.dependencyResolver.resolveFromValues).mockResolvedValue(
+    vi.mocked(harness.dependencyResolver.resolve).mockResolvedValue(
       dependencyUrls.flatMap((url) => toResourceDependency(url) ?? []),
     );
     vi.mocked(harness.dialClient.client.shareResource).mockResolvedValue(

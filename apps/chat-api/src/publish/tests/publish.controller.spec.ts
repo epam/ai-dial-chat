@@ -18,7 +18,8 @@ import { FeatureGuard } from '../../app-config/feature-flags/feature.guard';
 import { UserRolesService } from '../../auth/user-roles.service';
 import { ApplicationPublishCopyService } from '../application-publish-copy.service';
 import { ApplicationPublishPreparationService } from '../application-publish-preparation.service';
-import { ApplicationDependencyResolver } from '../dependencies/application-dependency.resolver';
+import { ApplicationValuesDependencyResolver } from '../dependencies/application-values-dependency.resolver';
+import { CoreDependencyGraphResolver } from '../dependencies/core-dependency-graph.resolver';
 import { PublishDependenciesService } from '../dependencies/publish-dependencies.service';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
 import { PublishResultDto } from '../dto/publish-result.dto';
@@ -30,6 +31,7 @@ import { PublishController } from '../publish.controller';
 import { PublishService } from '../publish.service';
 import { resolveVersionStatus } from '../version-status.util';
 import { VersionStatusesService } from '../version-statuses.service';
+import { fakeListDependencies } from './dependency-graph.fixtures';
 
 const TEST_USER = {
   sub: 'user-123',
@@ -714,6 +716,16 @@ describe('PublishController with application dependencies (integration)', () => 
           stored.delete(path);
           return { response: { status: 200 } };
         }),
+      listDependencies: vi.fn().mockImplementation(
+        fakeListDependencies(
+          (rootUrl) =>
+            (
+              stored.get(rootUrl.replace('applications/bucket-123/', '')) as {
+                application_properties?: unknown;
+              }
+            )?.application_properties,
+        ),
+      ),
       getApplicationMetadata: notFound,
       getPromptMetadata: notFound,
       listSkillMetadata: notFound,
@@ -746,11 +758,11 @@ describe('PublishController with application dependencies (integration)', () => 
     const preparation = new ApplicationPublishPreparationService(
       dialClient,
       new PublishDependenciesService(
-        new ApplicationDependencyResolver(dialClient, schemas as never),
+        new ApplicationValuesDependencyResolver(schemas as never),
+        new CoreDependencyGraphResolver(dialClient),
       ),
       new ApplicationPublishCopyService(dialClient, applications as never),
       applications as never,
-      schemas as never,
     );
     const cacheManager = { get: vi.fn(), set: vi.fn(), del: vi.fn() };
     const publishService = new PublishService(
@@ -857,15 +869,16 @@ describe('PublishController with application dependencies (integration)', () => 
     expect(status.status).toBe(VersionPublicationStatus.InReview);
   });
 
-  it('publishes the application the way it was before when its dependencies cannot be read', async () => {
-    client.getCustomApplication.mockResolvedValue({
+  it('answers 503 and publishes nothing when the dependencies cannot be listed', async () => {
+    client.listDependencies.mockResolvedValue({
       error: {},
       response: { status: 500 },
     });
 
-    await publishApplication().expect(201);
+    await publishApplication().expect(503);
 
     expect(client.copyResource).not.toHaveBeenCalled();
-    expect(client.createPublication).toHaveBeenCalledOnce();
+    expect(client.createPublication).not.toHaveBeenCalled();
+    expect(stored.has('.publish-staging/Helper__1.0.0')).toBe(false);
   });
 });
