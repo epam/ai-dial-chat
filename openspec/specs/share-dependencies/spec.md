@@ -9,13 +9,23 @@ Defines what a share link grants besides the shared application or conversation,
 
 When a share link is created for an application (`applications/...`) or a conversation (`conversations/...`), the backend SHALL grant, in the same DIAL Core invitation as the item, every first-level dependency of the item that lives in the bucket that owns the item (for a normal share, the sharer's own bucket; for an application, the bucket of its id, for a conversation its resolved bucket). Only first-level dependencies are considered, with one exception: for a **conversation**, the first-level dependencies of every dependency application in that bucket SHALL be granted too, because a conversation that runs on an agent cannot be continued without the agent's own skills, toolsets and files. This is exactly one extra level: an application found at that level SHALL be listed and granted but SHALL NOT be read further. For an application share nothing changes: a dependency application's own references SHALL NOT be resolved or granted by the backend.
 
-For an application the dependencies are the resources its type schema marks `dial:resource` (applications, toolsets, skills, prompts and files) or with its deprecated synonym `dial:file` (the knowledge-base files and folders of a Quick App 2.0, `contexts[].url`), together with the prompts attached as `dial-prompt` skills. Publishing keeps ignoring `dial:file`, because DIAL Core copies those files itself on publish; only sharing reads them, because DIAL Core treats `dial:file` as `dial:resource` and adds those files to an invitation. For a conversation they are the applications and toolsets it runs on (its model, its assistant model and its enabled add-ons), the skills its messages use, and its attachment files. Resources in the public bucket SHALL be neither listed nor sent to DIAL Core. The existing related resources of an application (its uploaded icon) and of a conversation (its attachment files in the conversation's own bucket) SHALL still be granted.
+For an application, the dependencies are of two kinds:
 
-The uploaded icon of every application the backend reads (the shared application, or the dependency applications of a conversation) SHALL be granted and not listed, with `READ` only like the other dependencies. An icon SHALL NOT be sent when it is also one of the files a read application's schema names (because DIAL Core adds those files itself and refuses a request that names one of them twice), when it is already in the set, or when it is not in the bucket that owns the item.
+- The first-level dependencies DIAL Core's dependency listing gives for it, as defined in `publish-dependencies-api` ("An application's dependencies are read from DIAL Core's dependency listing"), with one listing request per application read. An application without `application_properties` has nothing a listing could name as a first-level dependency, so no listing is requested for it. These are the applications, toolsets, skills, prompts, files and folders its properties name under `dial:resource` or its synonym `dial:file`, such as the knowledge-base files and folders of a Quick App 2.0 in `contexts[].url`.
+- The prompts attached as `dial-prompt` skills, read from the application body.
 
-A reference whose url has a `.` or `..` path segment, written literally or percent-encoded (the decoded segments are compared, after any query or fragment is dropped), SHALL NOT be treated as a dependency: it SHALL be neither listed, nor read, nor sent to DIAL Core, because such a url could walk out of its bucket when it is fetched with the sharer's token. This holds for schema references, prompts, attachment files, icons and the dependency applications that are read. The rule SHALL be enforced once, by the two readers (`ApplicationShareDependenciesReader` and `ConversationShareDependenciesReader`), where untrusted stored references enter; the collector, the existence check and the plan builder SHALL trust what the readers return and SHALL NOT repeat it, and a new source of urls SHALL filter them before handing them to the plan. The shared item's own id is validated by the request DTO.
+Publishing and sharing see the same files. DIAL Core treats `dial:file` as `dial:resource` both when it copies an application and when it adds the application's files to an invitation. A resource DIAL Core leaves out of the listing, because the sharer may not read it or it does not exist, SHALL be neither listed nor sent.
 
-A dependency SHALL be granted once even when it is named several times, in the schema walk and in the prompt skills, or in different percent-encodings: every url sent to DIAL Core SHALL be written in the form DIAL Core writes it, because Core compares the urls of the request with its own as plain strings (so `Q&A.pdf` is sent as `Q&A.pdf` and a name with a comma or a plus keeps them raw, a space is `%20`), and duplicates SHALL be removed from the final set of urls, because DIAL Core refuses a request that names one resource twice.
+For a conversation, the dependencies are the applications and toolsets it runs on (its model, its assistant model and its enabled add-ons), the skills its messages use, and its attachment files. Resources in the public bucket SHALL be neither listed nor sent to DIAL Core. The existing related resources of an application (its uploaded icon) and of a conversation (its attachment files in the conversation's own bucket) SHALL still be granted.
+
+The uploaded icon of every application the backend reads (the shared application, or the dependency applications of a conversation) SHALL be granted and not listed, with `READ` only like the other dependencies. An icon SHALL NOT be sent in these cases:
+- it is also one of the files the listing names for that application, because DIAL Core adds those files itself and refuses a request that names one of them twice;
+- it is already in the set;
+- it is not in the bucket that owns the item.
+
+A reference whose url has a `.` or `..` path segment, written literally or percent-encoded (the decoded segments are compared, after any query or fragment is dropped), SHALL NOT be treated as a dependency: it SHALL be neither listed, nor read, nor sent to DIAL Core, because such a url could walk out of its bucket when it is fetched with the sharer's token. This holds for listed references, prompts, attachment files, icons and the dependency applications that are read. The rule SHALL be enforced once, by the two readers (`ApplicationShareDependenciesReader` and `ConversationShareDependenciesReader`), where untrusted urls enter. The collector, the existence check and the plan builder SHALL trust what the readers return and SHALL NOT repeat it. A new source of urls SHALL filter them before handing them to the plan. The shared item's own id is validated by the request DTO.
+
+A dependency SHALL be granted once even when it is named several times: in the listing and in the prompt skills, or in different percent-encodings. Every url sent to DIAL Core SHALL be written in the form DIAL Core writes it, because Core compares the urls of the request with its own as plain strings (so `Q&A.pdf` is sent as `Q&A.pdf`, a name with a comma or a plus keeps them raw, and a space is `%20`). Duplicates SHALL be removed from the final set of urls, because DIAL Core refuses a request that names one resource twice.
 
 The item SHALL stay the first resource of the request. Items of any other kind (toolset, skill, prompt, project, model) have no dependencies in this model and SHALL be shared as before, with no extra read.
 
@@ -33,19 +43,19 @@ The item SHALL stay the first resource of the request. Items of any other kind (
 
 #### Scenario: A dependency named twice is granted once
 
-- **GIVEN** an own prompt is attached as a `dial-prompt` skill and also marked `dial:resource` in the schema, the first time with a raw space in its name and the second percent-encoded
+- **GIVEN** an own prompt is attached as a `dial-prompt` skill with a raw space in its name, and the listing also names it, percent-encoded
 - **WHEN** a share link is created
 - **THEN** the prompt appears once in the DIAL Core request, encoded
 
 #### Scenario: A conversation attachment that is also a schema file is sent once in Core's form
 
-- **GIVEN** an own file `Q&A.pdf` is attached to a conversation and the schema of an agent of the conversation names it as `files/<bucket>/Q%26A.pdf`
+- **GIVEN** an own file `Q&A.pdf` is attached to a conversation and the listing of an agent of the conversation names it as `files/<bucket>/Q%26A.pdf`
 - **WHEN** the link is created
 - **THEN** the file appears once in the DIAL Core request, as `files/<bucket>/Q&A.pdf`, and the request names no resource twice
 
 #### Scenario: An icon that is also a schema file is not sent
 
-- **GIVEN** an application whose icon is also one of the files its schema names
+- **GIVEN** an application whose icon is also one of the files the listing names for it under `/application_properties/`
 - **WHEN** a share link is created
 - **THEN** the DIAL Core request does not contain the icon, and the file is still granted by DIAL Core
 
@@ -59,13 +69,19 @@ The item SHALL stay the first resource of the request. Items of any other kind (
 
 - **GIVEN** an own application whose `contexts` hold a file `files/bucket-1/uploads/docs/a%20b.pdf` (`type: file`) and a folder `files/bucket-1/uploads/docs/` (`type: folder`), both marked `dial:file` by its schema
 - **WHEN** a share link is created
-- **THEN** both are in `shared` as files (the folder with a trailing `/`), neither is in the DIAL Core request, and the same schema read for publishing lists neither
+- **THEN** both are in `shared` as files (the folder with a trailing `/`), neither is in the DIAL Core request, and the publish dependency list of the same application lists both too
 
 #### Scenario: A knowledge-base file of another user is not shared
 
-- **GIVEN** an application whose `contexts` hold a file in another user's bucket and a file in the public bucket
+- **GIVEN** an application whose `contexts` hold a file in another user's bucket that is shared with the sharer, and a file in the public bucket
 - **WHEN** a share link is created
 - **THEN** the foreign file is in `notShared` with reason `notOwned`, the public file is in neither list, and DIAL Core's answer decides whether the link is created (see the refusal requirement)
+
+#### Scenario: A file the sharer may not read is not reported
+
+- **GIVEN** an application refers to a file in another user's bucket that the sharer may not read, so DIAL Core's listing has no node for it
+- **WHEN** a share link is created
+- **THEN** the file is in neither list and not in the DIAL Core request
 
 #### Scenario: Second-level dependency of an application share is not granted by the backend
 
@@ -75,7 +91,7 @@ The item SHALL stay the first resource of the request. Items of any other kind (
 
 #### Scenario: A conversation whose model is an agent gets the agent's own dependencies
 
-- **GIVEN** a conversation owned by the sharer runs on an own agent application whose schema refers to an own toolset, an own skill and an own file, and which has an uploaded icon
+- **GIVEN** a conversation owned by the sharer runs on an own agent application whose listing names an own toolset, an own skill and an own file, and which has an uploaded icon
 - **WHEN** a share link is created for the conversation
 - **THEN** the DIAL Core request holds the conversation, the agent, the toolset, the skill and the agent's icon (the file is added by DIAL Core), every one added with `READ`, `shared` lists the agent, the toolset, the skill and the file, and the icon is not listed
 - **AND** when `edit` is named for the conversation through the API, they still have `READ` only
@@ -84,11 +100,11 @@ The item SHALL stay the first resource of the request. Items of any other kind (
 
 - **GIVEN** a conversation runs on one own agent and enables another, and both refer to the same own toolset
 - **WHEN** a share link is created
-- **THEN** the toolset is in the DIAL Core request once and in `shared` once, and no url appears twice in the request, including an icon that is also a schema file
+- **THEN** the toolset is in the DIAL Core request once and in `shared` once, one listing request is made per agent, and no url appears twice in the request, including an icon that is also a schema file
 
 #### Scenario: A skill of the agent that is not the sharer's
 
-- **GIVEN** the agent refers to a skill in another user's bucket and to one in the public bucket
+- **GIVEN** the agent refers to a skill in another user's bucket that is shared with the sharer, and to one in the public bucket
 - **WHEN** a share link is created for the conversation
 - **THEN** the foreign skill is in `notShared` with reason `notOwned`, the public one is in neither list, and the DIAL Core request holds neither
 
@@ -102,18 +118,18 @@ The item SHALL stay the first resource of the request. Items of any other kind (
 
 - **GIVEN** the conversation runs on an application in another user's bucket
 - **WHEN** a share link is created
-- **THEN** that application is in `notShared` and the backend does not read it
+- **THEN** that application is in `notShared` and the backend neither reads it nor lists its dependencies
 
 #### Scenario: A reference with a dot segment is dropped
 
-- **GIVEN** references with a dot segment: in an application's schema `applications/<sharer-bucket>/../../x` and `skills/<sharer-bucket>/%2e%2e/secret`, and in a conversation an attachment `files/<sharer-bucket>/../other/report.pdf`
+- **GIVEN** references with a dot segment: an application's listing names `applications/<sharer-bucket>/../../x` and `skills/<sharer-bucket>/%2e%2e/secret`, and a conversation has an attachment `files/<sharer-bucket>/../other/report.pdf`
 - **WHEN** a share link is created
 - **THEN** none of them is in `shared` or `notShared`, none is read with the sharer's token and none is in the DIAL Core request
 
 #### Scenario: Items without dependencies are unchanged
 
 - **WHEN** a share link is created for a toolset, a skill, a prompt or a project
-- **THEN** the backend reads neither an application nor a conversation and the DIAL Core request is the one it was before
+- **THEN** the backend reads neither an application nor a conversation, requests no dependency listing, and the DIAL Core request is the one it was before
 
 ### Requirement: Dependencies the sharer cannot grant are reported as not shared and never block the link
 
@@ -263,12 +279,23 @@ The `url` of the answer for an **application** SHALL carry the item's id in an `
 
 ### Requirement: A failure reading an application's dependencies does not block the link; a failure reading a conversation still does
 
-Reading the application and its schema before sharing SHALL stay best-effort: if the application cannot be read, the link SHALL be created with the application alone; if only its schema cannot be fetched, the link SHALL still carry the prompts attached as `dial-prompt` skills and the icon, which come from the application body, and no schema-driven dependencies. In both cases the failure SHALL be logged as a warning without any token and the answer SHALL carry `isComplete: false` (with empty lists when the application could not be read). The same best-effort rule applies to each dependency application of a conversation that is read one level further: a failed read keeps that application in the request and in `shared` and sets `isComplete: false`. Reading the conversation SHALL stay fail-closed as it is today: a failed or empty read fails link creation through the existing DIAL error mapping and DIAL Core is not called with an incomplete set.
+Reading the application and its dependency listing before sharing SHALL stay best-effort:
+
+- If the application cannot be read, the link SHALL be created with the application alone.
+- If only the dependency listing fails (as `publish-dependencies-api` defines a failure), the link SHALL still carry the prompts attached as `dial-prompt` skills and the icon, which come from the application body, and no listed dependencies.
+
+In both cases the failure SHALL be logged as a warning without any token and the answer SHALL carry `isComplete: false` (with empty lists when the application could not be read). The same best-effort rule applies to each dependency application of a conversation that is read one level further: a failed read or listing keeps that application in the request and in `shared` and sets `isComplete: false`. Reading the conversation SHALL stay fail-closed as it is today: a failed or empty read fails link creation through the existing DIAL error mapping and DIAL Core is not called with an incomplete set.
 
 #### Scenario: Application schema cannot be fetched
 
+- **GIVEN** an application with an own prompt attached as a `dial-prompt` skill, and DIAL Core cannot load its type schema, so its listing answers `200` with no edge under `/application_properties/`
+- **WHEN** a share link is created
+- **THEN** the link is created with the application, the prompt and the icon, no listed dependency, and `isComplete: true`, because the listing does not say that it is incomplete
+
+#### Scenario: The dependency listing fails
+
 - **GIVEN** an application with an own prompt attached as a `dial-prompt` skill
-- **WHEN** its type schema cannot be fetched while a link is created
+- **WHEN** DIAL Core fails its dependency listing while a link is created
 - **THEN** the link is created with the application and the prompt, a warning is logged and the answer has `isComplete: false`
 
 #### Scenario: Application cannot be read
@@ -278,20 +305,32 @@ Reading the application and its schema before sharing SHALL stay best-effort: if
 
 #### Scenario: A dependency application of a conversation cannot be read
 
-- **GIVEN** a conversation runs on an own agent and DIAL Core fails the read of the agent
+- **GIVEN** a conversation runs on an own agent and DIAL Core fails the read or the dependency listing of the agent
 - **WHEN** a share link is created
 - **THEN** the link is created with the agent but without its dependencies, the warning holds no token, and the answer has `isComplete: false`
 
+#### Scenario: One broken agent does not affect another
+
+- **GIVEN** a conversation runs on two own agents and DIAL Core fails the dependency listing of the first only
+- **WHEN** a share link is created
+- **THEN** the second agent's dependencies are granted and the answer has `isComplete: false`
+
+#### Scenario: A second-level application that no longer exists is not listed
+
+- **GIVEN** an own agent of a conversation refers to an own application that no longer exists, so the agent's listing has no node for it
+- **WHEN** a share link is created
+- **THEN** the application is in neither list nor in the DIAL Core request, the agent and its other dependencies stay, and the answer has `isComplete: true`
+
 #### Scenario: A second-level application is checked for existence
 
-- **GIVEN** an own agent of a conversation refers to an own application that no longer exists
-- **WHEN** a share link is created
-- **THEN** the existence check gets `404` for it, the application is left out and reported in `notShared` with reason `unavailable`, the agent and its other dependencies stay, and the answer has `isComplete: true`
+- **GIVEN** an own agent's listing names an own application that is deleted before the link is created
+- **WHEN** the existence check gets `404` for it
+- **THEN** the application is left out and reported in `notShared` with reason `unavailable`, and the answer has `isComplete: true`
 
 #### Scenario: A second-level application of an application share is checked for existence
 
-- **GIVEN** an application share refers to an own dependency application that no longer exists
-- **WHEN** a share link is created
+- **GIVEN** an application share whose listing names an own dependency application that is deleted before the link is created
+- **WHEN** the existence check gets `404` for it
 - **THEN** the answer is `422` with `code: shareDependencyNotFound` and that application as `resourceUrl`, and DIAL Core is not asked to share
 
 #### Scenario: Conversation read fails
@@ -303,7 +342,7 @@ Reading the application and its schema before sharing SHALL stay best-effort: if
 
 DIAL Core reads every application of an invitation request, including a dependency application. It answers a missing application or a missing schema file with `500` (not `404`), and refuses an application whose schema names a file that is public or in another bucket with `400` and the text `All files in the application <url> should belong to a requester`. For an **application share** the backend SHALL handle dependency applications in two steps, the shared application itself in one, and SHALL NOT retry without any of them:
 
-- **Before calling DIAL Core**, it SHALL check that each dependency application in the bucket that owns the item exists, by reading it with the sharer's token, and SHALL read no application twice. A `404` SHALL answer `422` with `{ "code": "shareDependencyNotFound", "resourceUrl": "<the application>" }`, create no link and not ask DIAL Core to share. Any other failure of that read SHALL be logged as a warning without a token and SHALL NOT block the link; DIAL Core's answer decides.
+- **Before calling DIAL Core**, it SHALL check that each dependency application in the bucket that owns the item exists, by reading it with the sharer's token, and SHALL read no application twice. A dependency application that no longer exists when the listing is made is not a node of it and so never reaches this check; the check covers one deleted between the listing and the share. A `404` SHALL answer `422` with `{ "code": "shareDependencyNotFound", "resourceUrl": "<the application>" }`, create no link and not ask DIAL Core to share. Any other failure of that read SHALL be logged as a warning without a token and SHALL NOT block the link; DIAL Core's answer decides.
 - **After DIAL Core answers `400`** with the text above, and the url in it (compared after percent-decoding) is one of the dependency applications of the request, it SHALL answer `422` with `{ "code": "shareDependencyRejected", "resourceUrl": "<that application>" }` and create no link.
 - **After DIAL Core answers `400`** with the text above, and the url in it (compared after percent-decoding) is the url of the **shared application itself**, it SHALL answer `422` with `{ "code": "shareApplicationFileRejected", "resourceUrl": "<the shared application>" }` and create no link. The body does not name the file, because DIAL Core's text does not.
 
@@ -311,7 +350,13 @@ A **conversation share** SHALL NOT answer `shareDependencyNotFound` or `shareDep
 
 #### Scenario: Dependency application of an application share was deleted
 
-- **GIVEN** an application that refers to an own application that no longer exists
+- **GIVEN** an application that refers to an own application that no longer exists, so its listing has no node for it
+- **WHEN** a link is created
+- **THEN** the link is created without that application, which is in neither list, and DIAL Core is asked once
+
+#### Scenario: Dependency application of an application share was deleted after the listing
+
+- **GIVEN** the listing names an own dependency application that is deleted before the existence check
 - **WHEN** a link is created
 - **THEN** the existence check gets `404`, the answer is `422` with `code: shareDependencyNotFound` and the application as `resourceUrl`, no link exists and DIAL Core was not asked to share
 
@@ -336,7 +381,7 @@ A **conversation share** SHALL NOT answer `shareDependencyNotFound` or `shareDep
 
 - **GIVEN** a conversation whose model and add-on are own applications, one of which refers to a further own application
 - **WHEN** the link is created
-- **THEN** each of the three applications is read once before DIAL Core is asked to share
+- **THEN** each of the three applications is read once before DIAL Core is asked to share, and a dependency listing is requested once for each of the two that are expanded
 
 #### Scenario: The shared application itself is gone
 
@@ -358,10 +403,10 @@ A **conversation share** SHALL NOT answer `shareDependencyNotFound` or `shareDep
 
 A conversation that could be read before this feature SHALL still get a share link when a dependency application of it (an agent it ran on, or a sub-agent found through an agent) no longer exists or DIAL Core refuses to share it. Only dependency applications of a conversation are left out; the keeping of a hard `422` for an application share is defined by the previous requirement. The backend SHALL, for an item whose id starts with `conversations/`:
 
-- **Missing application.** Leave out a dependency application whose read answers `404`, and a nested dependency application that the existence check finds missing. It SHALL be in neither the DIAL Core request nor `shared`, and SHALL be listed in `notShared` with the reason `unavailable` (`ShareNotSharedReason.Unavailable`, which the API documents and the generated client carries).
+- **Missing application.** Leave out a dependency application whose read answers `404`, and a nested dependency application that the existence check finds missing. It SHALL be in neither the DIAL Core request nor `shared`, and SHALL be listed in `notShared` with the reason `unavailable` (`ShareNotSharedReason.Unavailable`, which the API documents and the generated client carries). A nested application that no longer exists when the agent's dependency listing is made is not a node of that listing; it is never found, and so is in neither list.
 - **Refused application.** When DIAL Core answers `400` with the text above and the url in it (compared after percent-decoding) is a dependency application of the request, leave that application out and ask again. It SHALL repeat while DIAL Core names another dependency application; each retry removes one application that was in the previous request, so there are at most as many retries as dependency applications. A `400` that names no dependency application of the request, and any other status, keep the existing mapping, and a failure that cannot be attributed to an application (`500`, `502`, a missing schema file) SHALL stay an error and SHALL NOT be answered with a link without dependencies.
 - **What leaves with it.** The dependencies and the uploaded icon that entered the plan only through the left-out application SHALL leave with it and SHALL NOT be listed. A dependency that is also a first-level dependency of the conversation, or is reachable through an application that stays, SHALL stay.
-- **No new reads.** The plan after a refusal SHALL be rebuilt from what was already read: DIAL Core is not asked to read any application again.
+- **No new reads.** The plan after a refusal SHALL be rebuilt from what was already read: DIAL Core is not asked to read or list any application again.
 - **Not incomplete.** A left-out application SHALL NOT set `isComplete` to `false`. Each one SHALL be logged at `warn` with its resource url only, without a token or DIAL Core's text.
 
 #### Scenario: A deleted agent still gets a link
@@ -370,11 +415,17 @@ A conversation that could be read before this feature SHALL still get a share li
 - **WHEN** a share link is created
 - **THEN** the link is created, the agent is in `notShared` with reason `unavailable`, the toolset is in `shared`, the DIAL Core request holds no agent, and `isComplete` is `true`
 
+#### Scenario: A sub-agent missing before the listing is not found
+
+- **GIVEN** a conversation runs on an own agent that refers to an own application that no longer exists, so the agent's listing has no node for it
+- **WHEN** a share link is created
+- **THEN** the agent stays, the sub-agent is in neither list and is not sent, and the "its own dependencies are not included" note is not raised for it
+
 #### Scenario: A missing sub-agent is left out
 
-- **GIVEN** a conversation runs on an own agent whose schema refers to an own application that no longer exists
+- **GIVEN** the agent's listing names an own application that is deleted before the existence check
 - **WHEN** a share link is created
-- **THEN** the agent stays, the sub-agent is in `notShared` with reason `unavailable` and is not sent, and the "its own dependencies are not included" note is not raised for it
+- **THEN** the agent stays, and the sub-agent is in `notShared` with reason `unavailable` and is not sent
 
 #### Scenario: DIAL Core refuses an agent over a public file
 
@@ -406,7 +457,7 @@ A conversation that could be read before this feature SHALL still get a share li
 
 #### Scenario: An application share keeps the hard errors
 
-- **GIVEN** an application share whose dependency application is missing or refused by DIAL Core
+- **GIVEN** an application share whose dependency application is deleted after the listing, or refused by DIAL Core
 - **WHEN** a link is created
 - **THEN** the answer is the `422` of the previous requirement
 

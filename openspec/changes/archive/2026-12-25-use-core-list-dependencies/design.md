@@ -202,5 +202,6 @@ What changes for the sharer, because Core leaves a resource the caller may not r
 1. Bump the SDK (task group 1).
 2. Ship the resolver and the readers (task groups 2 to 6), behind no flag.
 3. Merge only once a DIAL Core release with epam/ai-dial-core#2538 exists, and deployments upgrade Core first.
+4. Follow-up after that release: take its version from the GitHub Releases of `epam/ai-dial-core` (the first release whose notes or tag comparison contain #2538) and replace "not in a release yet" in `docs/architecture.md` ("Publish dependencies" and "Publishing an application with its dependencies") with "needs DIAL Core X or later".
 
 Rollback is a revert. No data, configuration or API migration.

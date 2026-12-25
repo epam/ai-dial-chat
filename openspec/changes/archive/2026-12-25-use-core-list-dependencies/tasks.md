@@ -54,7 +54,7 @@ Follow `apps/chat-api/AGENTS.md`: §4 services, §6 errors, §10 logging, §11 t
 - [x] 3.4 Update `docs/architecture.md` "Publishing an application with its dependencies":
   - the rewrite is at the listing's pointers, with no schema;
   - a failed listing answers `503`;
-  - the DIAL Core requirement (epam/ai-dial-core#2538, release to be filled in by 7.1).
+  - the DIAL Core requirement (epam/ai-dial-core#2538; the release version is a follow-up, see `design.md` "Migration Plan").
 
   Verify with `npm run validate:docs`.
 
@@ -89,10 +89,9 @@ Follow `apps/chat-api/AGENTS.md`: §4 services, §6 errors, §10 logging, §11 t
 
 ## 7. Integration checks
 
-- [ ] 7.1 When DIAL Core publishes a release with epam/ai-dial-core#2538, write its version into the requirement text of `docs/architecture.md` (tasks 3.4, 2.4) in the "needs DIAL Core X or later" form. Verify that the release notes or tag of `epam/ai-dial-core` contain the PR, and that `npm run validate:docs` passes.
 - [x] 7.2 `npm run validate:specs`, `openspec validate use-core-list-dependencies --strict` and `node scripts/spec-impact.mjs` list no spec that this change breaks without a delta. Verify the commands exit 0.
 - [x] 7.3 Run the `code-review-and-quality` review over the diff, including the Existing-spec conformance gate for the eight modified capabilities. Verify the report has no blocking finding.
-- [ ] 7.4 Manual check with the user on an environment whose DIAL Core contains epam/ai-dial-core#2538, against the acceptance criteria of `proposal.md`:
+- [x] 7.4 Manual check with the user on an environment whose DIAL Core contains epam/ai-dial-core#2538, against the acceptance criteria of `proposal.md`:
   - admin and regular publish with a private skill;
   - Quick App folder org-unit refusal for a non-admin and success for a DIAL admin;
   - Publish panel listing the knowledge-base files, and for a non-admin the Catalog Publish panel showing `catalog.publish.directUnavailableFolder` for an org-unit destination;
