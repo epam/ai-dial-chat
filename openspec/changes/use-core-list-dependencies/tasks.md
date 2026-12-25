@@ -16,10 +16,10 @@ Follow `apps/chat-api/AGENTS.md`: §4 services, §6 errors, §10 logging, §11 t
 
 ## 1. SDK with the graph types
 
-- [ ] 1.1 Set `@epam/ai-dial-typescript-sdk` to `0.3.10` in `apps/chat-api/package.json` and refresh `package-lock.json`. Verify:
+- [x] 1.1 Set `@epam/ai-dial-typescript-sdk` to `0.3.10` in `apps/chat-api/package.json` and refresh `package-lock.json`. Verify:
   - the `listDependencies(init)` response in the installed SDK typings is `components['schemas']['DependencyGraphResponse']` (not a named export; fields optional);
   - `npm exec nx build chat-api` and `npm exec nx test chat-api` are green.
-- [ ] 1.2 If the bump changes the types of an SDK call the chat already makes, fix only those call sites. Verify with `npm exec nx lint chat-api` and the same build.
+- [x] 1.2 If the bump changes the types of an SDK call the chat already makes, fix only those call sites. Verify with `npm exec nx lint chat-api` and the same build.
 
 ## 2. Graph reading behind the read-only list
 
