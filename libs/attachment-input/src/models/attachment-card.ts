@@ -1,4 +1,7 @@
-import type { DisplayAttachment } from '@epam/ai-dial-chat-shared';
+import type {
+  AttachmentErrorReason,
+  DisplayAttachment,
+} from '@epam/ai-dial-chat-shared';
 import type { Icon } from '@tabler/icons-react';
 
 /** Localised labels for the non-extension attachment type names derived by `getAttachmentCardState`. */
@@ -87,6 +90,10 @@ export interface AttachmentCardLabels extends AttachmentTypeLabels {
   removeLabel?: string;
   /** Accessible label for the retry button (error state only). Defaults to `'Retry upload'`. */
   retryLabel?: string;
+  /** Error title of a file card in the error state when `attachment.errorReason` is absent; describes its remove and retry buttons and is announced. Defaults to `'Upload failed'`. */
+  genericErrorLabel?: string;
+  /** Per-`AttachmentErrorReason` error title of a file card in the error state, announced like `genericErrorLabel`. Defaults to built-in English reason text (`'Upload failed · network error'`, …). */
+  errorReasonLabels?: Partial<Record<AttachmentErrorReason, string>>;
   /** Accessible name of the card root when it is interactive via `onClick`. Defaults to `'Open attachment'` on an image tile and `'Download attachment'` on a file, link or pasted-text tile. Unused when the card has no `onClick`. */
   clickLabel?: string;
   /** Accessible name of the card root when it is interactive via `onExpand` (pasted-text cards; takes precedence over `clickLabel`). Defaults to `'Expand pasted text'`. */

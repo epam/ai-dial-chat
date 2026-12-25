@@ -1,5 +1,5 @@
 import type { UserBudgetDto } from '@epam/ai-dial-chat-api-client';
-import { PackageStatus } from '@epam/ai-dial-settings-panel';
+import { BudgetStatus } from '@epam/ai-dial-settings-panel';
 import { describe, expect, it } from 'vitest';
 import {
   mapUserBudgetToPackageCard,
@@ -22,8 +22,10 @@ const month = (used: number, total: number, resetsAt?: string) => ({
   month: { used, total, resetsAt },
 });
 
-/* The viewer's time zone decides the reset date; the project's Vitest
- * globalSetup pins it to UTC. */
+/*
+ * The viewer's time zone decides the reset date; the project's Vitest
+ * globalSetup pins it to UTC.
+ */
 describe('mapUserBudgetToPackageCard', () => {
   it('maps a finite month window', () => {
     const card = map({
@@ -40,7 +42,7 @@ describe('mapUserBudgetToPackageCard', () => {
       totalLabel: '$500',
       percent: 84,
       fillPercent: 84,
-      status: PackageStatus.RunningLow,
+      status: BudgetStatus.RunningLow,
       resetDateLabel: 'Dec 1',
       isPerModel: false,
       slices: [],
@@ -76,11 +78,11 @@ describe('mapUserBudgetToPackageCard', () => {
   });
 
   it.each([
-    [0, 0, PackageStatus.WithinLimits],
-    [74, 74, PackageStatus.WithinLimits],
-    [75, 75, PackageStatus.RunningLow],
-    [99, 99, PackageStatus.RunningLow],
-    [100, 100, PackageStatus.LimitReached],
+    [0, 0, BudgetStatus.WithinLimits],
+    [74, 74, BudgetStatus.WithinLimits],
+    [75, 75, BudgetStatus.RunningLow],
+    [99, 99, BudgetStatus.RunningLow],
+    [100, 100, BudgetStatus.LimitReached],
   ])('reads %s of 100 as %s%% and %s', (used, percent, status) => {
     const card = map({ windows: month(used, 100) });
 
@@ -93,7 +95,7 @@ describe('mapUserBudgetToPackageCard', () => {
 
     expect(card.percent).toBe(130);
     expect(card.fillPercent).toBe(100);
-    expect(card.status).toBe(PackageStatus.LimitReached);
+    expect(card.status).toBe(BudgetStatus.LimitReached);
   });
 
   it('shows an unlimited month as spend only', () => {
@@ -125,7 +127,7 @@ describe('mapUserBudgetToPackageCard', () => {
       usedLabel: '$290',
       totalLabel: '$300',
       percent: 97,
-      status: PackageStatus.RunningLow,
+      status: BudgetStatus.RunningLow,
       resetDateLabel: 'Dec 1',
     });
     expect(card.slices).toEqual([

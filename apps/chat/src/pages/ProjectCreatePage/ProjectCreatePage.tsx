@@ -32,12 +32,13 @@ import { useAttachmentCanvasResolvers } from '../../hooks/attachment/useAttachme
 import { projectsClient } from '../../hooks/projects/projects-client';
 import { useProjectCreateFormLabels } from '../../hooks/projects/useProjectCreateFormLabels';
 import { useProjectFileManagerPicker } from '../../hooks/projects/useProjectFileManagerPicker';
+import { useProjectFileRejectionNotifications } from '../../hooks/projects/useProjectFileRejectionNotifications';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
 import { ROUTES } from '../../types/routes';
 import { UserConfigStatus } from '../../types/user-config-status';
 import { toEditorTheme } from '../../utils/color-scheme';
-import { mapProjectCreateError } from '../../utils/project-create-errors';
+import { getProjectCreateFormErrors } from '../../utils/project-create-errors';
 import { toProjectContextFileAttachment } from '../../utils/project-file-preview';
 import NotFoundPage from '../NotFound/NotFound';
 
@@ -74,9 +75,11 @@ const ProjectCreatePage: FC = () => {
     newFiles,
   } = useProjectDraft({ mode: ProjectDraftMode.Create });
 
-  /* The page owns the unsaved-changes guard, as `ScheduledTaskCreatePage`
+  /*
+   * The page owns the unsaved-changes guard, as `ScheduledTaskCreatePage`
    * does: in-app navigation asks for confirmation and `beforeunload` is armed
-   * while anything was entered. */
+   * while anything was entered.
+   */
   const { allowNextNavigation } = useBuilderLeaveGuard({ isDirty });
 
   /* Opens a context file in the canvas the way the conversation opens an attachment. */
@@ -106,6 +109,7 @@ const ProjectCreatePage: FC = () => {
   });
 
   const { create, isSubmitting } = useCreateProject(projectsClient);
+  const handleContextFilesRejected = useProjectFileRejectionNotifications();
   const picker = useProjectFileManagerPicker(user?.bucket, contextFiles, {
     maxFileBytes,
     maxTotalBytes,
@@ -147,9 +151,14 @@ const ProjectCreatePage: FC = () => {
     }
     if (outcome.isAborted) return;
 
-    const fieldError = mapProjectCreateError(outcome.code);
-    if (fieldError) {
-      setErrors((prev) => ({ ...prev, [fieldError.field]: t(fieldError.key) }));
+    const formErrors = getProjectCreateFormErrors(
+      outcome.code,
+      { field: outcome.field, allowedExtensions },
+      labels.fileRejections,
+      (key) => t(key),
+    );
+    if (formErrors) {
+      setErrors((prev) => ({ ...prev, ...formErrors }));
       return;
     }
     showErrorNotification({ message: t(ProjectsI18nKeys.CreateToastError) });
@@ -157,6 +166,8 @@ const ProjectCreatePage: FC = () => {
     values,
     newFiles,
     create,
+    allowedExtensions,
+    labels.fileRejections,
     setErrors,
     showSuccessNotification,
     showErrorNotification,
@@ -185,11 +196,13 @@ const ProjectCreatePage: FC = () => {
         onFieldChange={handleFieldChange}
         contextFiles={contextFiles}
         onContextFilesChange={handleContextFilesChange}
+        onContextFilesRejected={handleContextFilesRejected}
         onContextFileClick={handleContextFileClick}
         onContextFileDownload={handleContextFileDownload}
         selectedContextFileId={selectedContextFileId}
         allowedExtensions={allowedExtensions}
         maxFiles={maxFiles}
+        instructionsMaxLength={config.projectInstructionsMaxLength}
         maxFileBytes={maxFileBytes}
         maxTotalBytes={maxTotalBytes}
         onPickFromFileManager={

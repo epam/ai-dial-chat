@@ -355,14 +355,19 @@ its parent gives it, with the list scrolling inside.
 
 ### Pinned projects
 
-`pinnedProjects` (on `ConversationList`, `ConversationListSection` and
-`ConversationPanel`) renders host-supplied project trees at the top of the Pinned group, before the pinned
-conversations. The list does not trim, sort or fetch: each project renders as a
-project row (briefcase icon, name, ⋮ actions), one nested row per
-conversation in the given order (`Indicator` by default; `conversationRowVariant: ConversationRowVariant.Avatar` gives them the deployment avatar or `leadingIcon` and a trailing unread dot, like the panel's own rows, at the 36px row height), and a See all row when `hasMore` is set. The
-rows are never draggable nor drop targets. A project collapses through its own
-chevron when the host passes `onToggleProject` (see below); collapsing the Pinned
-group hides every project with the rest of it.
+`pinnedProjects` on `ConversationList`, `ConversationListSection` and
+`ConversationPanel` renders host-supplied projects before pinned conversations.
+The host supplies each project's full conversation list. The list never sorts
+or fetches; an optional `PinnedProjectGroup.groupLimit` applies the same
+preview behavior as regular chats.
+
+`groupLimit` is a `ConversationGroupLimit` with `limit`, `isLimited` and
+`onToggle`. Show more reveals the full list and Show less restores the preview,
+keeping the active chat visible beyond the cap. Both use the shared
+`GroupFooter` button, chevrons and gradient fade. The fade is absent while
+expanded or when the last shown chat is active. Search ignores the cap and
+hides the footer. Keyboard activation retains focus when the footer moves.
+Without `groupLimit`, every chat is shown and there is no footer.
 
 ```tsx
 import {
@@ -378,28 +383,22 @@ const pinnedProjects: PinnedProjects = {
       name: 'Support',
       href: '/projects/view/bucket/support',
       source: FilterTab.MyChats,
-      conversations: [
-        {
-          id: 'projects/bucket/support/conversations/c1',
-          title: 'Billing reply',
-          href: '/projects/chat/bucket/support/conversations/c1',
-          isUnread: true,
-        },
-      ],
-      hasMore: true,
+      conversations: projectConversations,
       isExpanded: !collapsedProjectIds.has('projects/bucket/support'),
+      groupLimit: {
+        limit: 10,
+        isLimited,
+        onToggle: () => setIsLimited((value) => !value),
+      },
     },
   ],
   onSelectProject: openProject,
-  onSelectConversation: (conversationId, projectId) =>
-    openProjectChat(conversationId, projectId),
-  onSeeAll: openProject,
+  onSelectConversation: openProjectChat,
   onToggleProject: toggleProject,
   getActions: (project) => [
     { key: 'unpin', label: 'Unpin', onClick: () => unpin(project.id) },
   ],
   activeProjectId,
-  /* The trees' first load: the Pinned section holds placeholder rows meanwhile. */
   isLoading: isFirstTreesLoad,
   loadingCount: pinnedProjectIds.length,
 };
@@ -410,90 +409,41 @@ const pinnedProjects: PinnedProjects = {
   pinnedProjects={pinnedProjects}
   labels={{
     ...sectionLabels,
-    seeAllLabel: 'See all',
-    seeAllAriaLabel: (name) => `See all chats in ${name}`,
+    showMoreLabel: 'Show more',
+    showLessLabel: 'Show less',
   }}
 />;
 ```
 
-- **Callbacks.** A project row calls `onSelectProject(id)`, a nested row
-  `onSelectConversation(conversationId, projectId)` — never the list's own
-  `onSelectConversation` — and a See all row `onSeeAll(id)`. `getActions`
-  builds the ⋮ items of the project, shown on its project row and on its See all
-  row; no trigger renders when it returns none. `onActionMenuOpen(project, trigger)`
-  reports the trigger of either row, for focus to return to after an overlay.
-- **Collapsing.** The lib stores no collapse state: the host owns it and passes
-  `isExpanded` per project (absent means expanded) and
-  `onToggleProject(id, isExpanded)`, where `isExpanded` is the state the chevron
-  asks for.
-  With `onToggleProject` set, the project row's 24px leading slot shows the
-  briefcase at rest and, while the row is hovered, focused within or its menu is
-  open, a chevron button instead; on `mobile` (below 1280px, where there is no
-  hover) the slot always shows it in place of the briefcase, so the state is
-  always readable. The chevron is down when expanded, inline-end when collapsed,
-  mirrored in RTL), with a round background under the pointer while the row
-  keeps its own highlight. A pointer press does not move focus to it, so it hides
-  again when the pointer leaves. The button sits
-  outside the row's link, so it only calls `onToggleProject(id, isExpanded)`: it neither
-  calls `onSelectProject` nor navigates. It has `aria-expanded`, `aria-controls`
-  pointing at the list container, and the name `labels.expandProjectLabel`
-  (default `'Expand project'`) or `labels.collapseProjectLabel` (default
-  `'Collapse project'`). A collapsed project renders only its row, so the
-  sections after it move up; its ⋮ menu still works. A collapsed project with an
-  unread chat shows the unread dot in the row's trailing slot (the link's `iconAfter`, so a
-  long name truncates before it and its label is part of the link's name), hidden while the
-  ⋮ trigger shows. While `searchQuery` matches one of a collapsed project's
-  chats the project renders expanded without calling `onToggleProject`; a match
-  on its name alone does not expand it. Without `onToggleProject` no chevron
-  renders and every project shows its chats.
-- **Current location.** The row of `activeProjectId` and the nested row of
-  `activeConversationId` get `aria-current="page"`.
-- **Search and filters.** While `searchQuery` is non-empty, a project whose
-  name matches keeps all its rows; otherwise it keeps only the matching
-  conversations and drops its See all row, and a project with no match is
-  hidden. Names and titles are highlighted with `Highlight`. The Origin filter
-  keeps a project under `FilterTab.All` and the tab equal to its `source`
-  (default `FilterTab.MyChats`), `hiddenSources` removes it, and
-  `ConversationTypeFilter.Task` hides every project. A list whose only rows are
-  projects is not empty.
-- **Layout.** Every row is 32px with a 2px gap (36px for nested chats in the `Avatar` variant). Nested and See all rows are
-  indented 28px (`ps-7`); a 1px guide line at `inset-inline-start: 20px` (the
-  centre of the project icon) runs from 5px below the first nested row's top
-  to 5px above the last one's bottom. Its color is
-  `colors.projectGuideLine` (`--cp-project-guide-line`, default
-  `var(--stroke-tertiary, #e0e6f0)`). The See all text and the briefcase icon use
-  `colors.textSecondary` (`--cp-text-secondary`, default `--text-secondary`), and project names and See all
-  text use `typography.itemTitleClassName`. Indent and line use logical
-  properties, so they mirror in RTL; the briefcase is not mirrored.
-- **Accessibility.** Project rows carry `aria-level="1"`; nested and See all
-  rows `aria-level="2"`, `aria-posinset` and `aria-setsize` (conversations plus
-  See all). The See all row's accessible name is
-  `labels.seeAllAriaLabel(name)` (default `` `See all chats in ${name}` ``),
-  its visible text `labels.seeAllLabel` (default `'See all'`). A row focused
-  with the keyboard is tinted like a hovered one.
+- **Callbacks.** Project links call `onSelectProject(id)`; nested chat links
+  call `onSelectConversation(conversationId, projectId)`, never the list's
+  regular-chat callback. The footer calls only the limit's `onToggle`; it
+  does not navigate or offer actions. `getActions` and `onActionMenuOpen`
+  belong only to the project row.
+- **Collapsing.** The host owns `isExpanded` (absent means expanded) and
+  `onToggleProject(id, isExpanded)`. The chevron is separate from the link:
+  it collapses or expands the tree without navigating. It appears on hover,
+  focus or an open menu, and stays visible on mobile. Labels come through
+  `expandProjectLabel` and `collapseProjectLabel`. A collapsed project with
+  unread chats shows a trailing unread dot. A matching chat search expands
+  the tree without reporting or persisting that override.
+- **Rows.** Project, nested chat and footer rows retain their 32px content and
+  2px gaps. Nested chats may instead use `ConversationRowVariant.Avatar`
+  (36px rows), with deployment avatars and unread dots. Rows are not draggable
+  or drop targets. Nested rows and footers are indented 28px with the logical
+  guide line at 20px, colored through `colors.projectGuideLine`.
+- **Accessibility.** Project rows have `aria-level="1"`; nested rows and
+  footers have level 2, `aria-posinset` and `aria-setsize`. The footer button
+  exposes `aria-expanded` and `aria-controls`. Project and chat links expose
+  `aria-current="page"` for the active location. Focus-visible matches hover.
+  Logical layout follows RTL and the briefcase icon is not mirrored.
+- **Filters.** A matching project name keeps all chats; otherwise only matching
+  chats remain. The Origin filter, `hiddenSources` and task-only filtering
+  apply to projects as before. A list containing only projects is not empty.
 
-In `ConversationPanel` the prop works the same way: the panel forwards it, and
-`labels.seeAllLabel` and `labels.seeAllAriaLabel`, to its list, and its own
-search field and filter chips drive the list's `searchQuery` and
-`activeFilter`, so they filter the project trees as above. The panel is
-memoized: pass a referentially stable `pinnedProjects` object and
-`seeAllAriaLabel` (for example from `useMemo` and `useCallback`), or it
-re-renders on every host render.
-
-```tsx
-<ConversationPanel
-  conversations={conversations}
-  isOpen={isPanelOpen}
-  onSelectConversation={openConversation}
-  onNewChat={handleNewChat}
-  pinnedProjects={pinnedProjects}
-  labels={{
-    ...panelLabels,
-    seeAllLabel: 'See all',
-    seeAllAriaLabel: (name) => `See all chats in ${name}`,
-  }}
-/>
-```
+The panel forwards `pinnedProjects` and the shared Show more / Show less labels
+to its list. Its own search and filter controls drive the same behavior.
+Pass a referentially stable `pinnedProjects` object to the memoized panel.
 
 ### Group limits
 
@@ -757,8 +707,8 @@ import type {
 ```
 
 `PinnedProjectGroup` (`id`, `name`, `href?`, `source?`, `conversations`,
-`hasMore`, `isExpanded?`) and `PinnedProjects` (`projects`, `onSelectProject`,
-`onSelectConversation`, `onSeeAll`, `onToggleProject?`, `getActions?`, `onActionMenuOpen?`,
+`isExpanded?`, `groupLimit?`) and `PinnedProjects` (`projects`, `onSelectProject`,
+`onSelectConversation`, `onToggleProject?`, `getActions?`, `onActionMenuOpen?`,
 `activeProjectId?`, `conversationRowVariant?`, `isLoading?`, `loadingCount?`) are described under [Pinned projects](#pinned-projects) and the list's loading section.
 `ConversationGroupLimit` (`limit`, `isLimited`, `onToggle`) is described under
 [Group limits](#group-limits).
@@ -830,7 +780,7 @@ Payload for a completed drag-and-drop move: the dragged `draggedId`, the
 
 The floating queue that shows export/import job progress is no longer part of
 this package: it is the UI kit's generic `TransferQueue`
-(`@epam/ai-dial-ui-kit` `^0.17.7`). A host maps its
+(`@epam/ai-dial-ui-kit` `^0.17.10`). A host maps its
 `ConversationTransferJob`s (from `@epam/ai-dial-chat-shared`) onto
 `TransferQueueItem`s — `id`, `fileName` as `name`, the status, `progress.percent`
 as `percent`, and the translated failure or warning reason as `message` — and

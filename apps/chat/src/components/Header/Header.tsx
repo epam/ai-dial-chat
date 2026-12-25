@@ -35,12 +35,18 @@ interface Props {
 }
 
 /**
- * The mobile header: the sidebar toggle and New chat on the start side, the
+ * The mobile header: the sidebar toggle and optional New chat on the start side, the
  * logo in the middle and the sources toggle on the end side, over a 1px divider.
  */
 const Header: FC<Props> = ({ onMenuToggle, isMenuOpen = false, onNewChat }) => {
   const { t } = useTranslation();
   const isRootRoute = !!useMatch(ROUTES.Root);
+  const isConversationRoute = !!useMatch(
+    `${ROUTES.Conversations}/:conversationId/*`,
+  );
+  const isConversationInvitation = !!useMatch(
+    ROUTES.ConversationSharedInvitation,
+  );
   const isHeaderEnabled = useUiFeature(OverlayFeature.Header);
   const isHeaderLogoShown = useUiFeature(OverlayFeature.ShowHeaderLogo);
   const isNewConversationHidden = useUiFeature(
@@ -48,16 +54,26 @@ const Header: FC<Props> = ({ onMenuToggle, isMenuOpen = false, onNewChat }) => {
   );
   const { hasNavigation, isReachable: isSidebarReachable } =
     useMobileSidebarContent();
+  const isNewChatButtonShown =
+    isHeaderEnabled &&
+    onNewChat != null &&
+    !isNewConversationHidden &&
+    isConversationRoute &&
+    !isConversationInvitation;
 
-  /* `show-header-logo` keeps the brand visible on mobile even when the host
-     turns the header off: the row then carries only the logo. */
+  /*
+   * `show-header-logo` keeps the brand visible on mobile even when the host
+   * turns the header off: the row then carries only the logo.
+   */
   if (!isHeaderEnabled && !isHeaderLogoShown) {
     return null;
   }
 
-  /* Opaque on the page background: on the root route the header overlays the
-     welcome screen, which scrolls beneath it when its content is tall
-     ([#9036](https://github.com/epam/ai-dial-chat/issues/9036)). */
+  /*
+   * Opaque on the page background: on the root route the header overlays the
+   * welcome screen, which scrolls beneath it when its content is tall
+   * ([#9036](https://github.com/epam/ai-dial-chat/issues/9036)).
+   */
   return (
     <header
       className={mergeClasses(
@@ -86,7 +102,7 @@ const Header: FC<Props> = ({ onMenuToggle, isMenuOpen = false, onNewChat }) => {
             onClick={onMenuToggle}
           />
         )}
-        {isHeaderEnabled && onNewChat != null && !isNewConversationHidden && (
+        {isNewChatButtonShown && (
           <GhostIconButton
             icon={
               <IconPlus

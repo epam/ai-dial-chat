@@ -54,7 +54,6 @@ import {
   NotifiableEntity,
 } from '../../types/entity-notification';
 import { PublishHistoryStatus } from '../../types/publish-history';
-import { conversationIdsMatch } from '../../utils/conversation-id-match';
 import type { useConversationEditDialogs } from './useConversationEditDialogs';
 import type { useConversationSharingDialogs } from './useConversationSharingDialogs';
 import type { useConversationTransfer } from './useConversationTransfer';
@@ -128,8 +127,10 @@ export const useConversationRowActions = ({
   const { notifyOperationSuccess } = useOperationNotification();
   const { pinConversation, duplicateConversation } = useConversations();
 
-  /* Read by row actions at click time, so `getActions` keeps its identity
-   across navigation and the panel does not rebuild every row's menu. */
+  /*
+   * Read by row actions at click time, so `getActions` keeps its identity
+   * across navigation and the panel does not rebuild every row's menu.
+   */
   const panelActiveConversationIdRef = useRef(panelActiveConversationId);
   useEffect(() => {
     panelActiveConversationIdRef.current = panelActiveConversationId;
@@ -173,8 +174,10 @@ export const useConversationRowActions = ({
       const contextId = toContextId(item.id);
       if (!contextId) return;
 
-      /* Only an owned, writable row can offer revoking or unpublishing, so
-       * only those need either lookup. */
+      /*
+       * Only an owned, writable row can offer revoking or unpublishing, so
+       * only those need either lookup.
+       */
       const rawItem = getRawItem(item.id);
       if (
         rawItem?.isReadonly ||
@@ -230,8 +233,7 @@ export const useConversationRowActions = ({
        */
       const activeIdAtRender = panelActiveConversationIdRef.current;
       const isActiveRow =
-        activeIdAtRender != null &&
-        conversationIdsMatch(panelItem.id, activeIdAtRender);
+        activeIdAtRender != null && panelItem.id === activeIdAtRender;
       let rowDeployment: DeploymentItemDto | undefined;
       if (isActiveRow && selectedItemId) {
         rowDeployment = findDeployment(selectedItemId);
@@ -298,7 +300,7 @@ export const useConversationRowActions = ({
             if (
               isReadonlyItem &&
               activeIdAtClick &&
-              conversationIdsMatch(panelItem.id, activeIdAtClick)
+              panelItem.id === activeIdAtClick
             ) {
               onDuplicateReadonly?.();
             }
@@ -310,9 +312,11 @@ export const useConversationRowActions = ({
             navigate(getConversationRoute(newPath));
           } catch (error) {
             const { traceId, code } = await getApiErrorDetails(error);
-            /* The row only knows the model from the path, which keeps the
-             model the chat was created with; the server checks the model
-             it uses now and refuses a hidden one (#9183). */
+            /*
+             * The row only knows the model from the path, which keeps the
+             * model the chat was created with; the server checks the model
+             * it uses now and refuses a hidden one (#9183).
+             */
             showErrorNotification({
               message: t(
                 code === ConversationErrorCode.ConversationDuplicateModelHidden

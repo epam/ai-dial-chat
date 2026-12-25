@@ -15,7 +15,6 @@ import {
   describeUpstreamFailureForLog,
   redactStackForLog,
 } from '../../common/utils/log-safe';
-import { safeDecodeURIComponent } from '../../common/utils/uri';
 import { DeploymentsService } from '../../deployments/deployments.service';
 import { DialClientService } from '../../dial/dial-client.service';
 import { ConversationResponseDto } from '../../openapi/openapi-response.dto';
@@ -51,6 +50,7 @@ import {
   getDeploymentKey,
   isApplicationDeploymentPath,
   prepareEntityName,
+  toConversationRequestPath,
 } from '../utils/conversation.utils';
 import { parseScheduledTaskConversationPath } from '../utils/parse-scheduled-task-conversation-path';
 
@@ -154,7 +154,7 @@ export class ConversationLifecycleService {
       const { error, response } =
         await this.dialClient.client.deleteConversation(
           bucket,
-          encodeDialResourcePath(conversationPath),
+          toConversationRequestPath(conversationPath),
           { headers: getBearerAuthHeaders(token) },
         );
       if (error != null) {
@@ -182,12 +182,12 @@ export class ConversationLifecycleService {
 
     this.titleCache.invalidate(
       token,
-      `conversations/${bucket}/${encodeDialResourcePath(conversationPath)}`,
+      `conversations/${bucket}/${toConversationRequestPath(conversationPath)}`,
     );
 
     // Remove from pins if present — fire-and-forget, non-fatal
     void this.pinConversation(
-      buildConversationUrl(bucket, conversationPath),
+      buildConversationUrl(bucket, toConversationRequestPath(conversationPath)),
       false,
       token,
       bucket,
@@ -212,9 +212,11 @@ export class ConversationLifecycleService {
       bucket,
     );
 
-    /* Conditional, so a rename never restores a pending background message over a final
-       answer saved between its read and its write. Without a pending message, persistent
-       conflicts end in the previous last-writer-wins save. */
+    /*
+     * Conditional, so a rename never restores a pending background message over a final
+     * answer saved between its read and its write. Without a pending message, persistent
+     * conflicts end in the previous last-writer-wins save.
+     */
     let isRead = false;
     let result: ConditionalUpdateResult;
     try {
@@ -271,7 +273,10 @@ export class ConversationLifecycleService {
   ): Promise<boolean> {
     if (
       parseScheduledTaskConversationPath(
-        buildConversationUrl(bucket, conversationPath),
+        buildConversationUrl(
+          bucket,
+          toConversationRequestPath(conversationPath),
+        ),
       )
     ) {
       return false;
@@ -284,7 +289,7 @@ export class ConversationLifecycleService {
       if (readBefore === null) return false;
       const { data } = await this.dialClient.client.getConversationMetadata(
         bucket,
-        encodeDialResourcePath(conversationPath),
+        toConversationRequestPath(conversationPath),
         { headers: getBearerAuthHeaders(token) },
       );
       const updatedAt = (data as { updatedAt?: unknown } | null)?.updatedAt;
@@ -312,7 +317,10 @@ export class ConversationLifecycleService {
   ): Promise<void> {
     try {
       await this.conversationReadStateService.addViewed(
-        buildConversationUrl(bucket, conversationPath),
+        buildConversationUrl(
+          bucket,
+          toConversationRequestPath(conversationPath),
+        ),
         token,
         bucket,
       );
@@ -381,16 +389,13 @@ export class ConversationLifecycleService {
       slashIndex === -1 ? sourcePath : sourcePath.slice(slashIndex + 1);
 
     /*
-     * `subPath` arrives percent-encoded (it comes from a resource URL). Each
-     * `/`-separated segment is one path component; a literal slash inside a
-     * component (e.g. a deployment name "Team/App One") is encoded as %2F.
+     * `subPath` is the plain path the front-end sent (decoded once from the
+     * listed id), so its segments are used as they are; decoding them again
+     * would rewrite a file name that literally contains `%2F` or `%25`.
      */
     const segments = subPath.split('/');
-    const encodedFilename = segments.at(-1) ?? subPath;
-    const decodedFilename = safeDecodeURIComponent(encodedFilename);
-    const decodedFolderSegments = segments
-      .slice(0, -1)
-      .map(safeDecodeURIComponent);
+    const decodedFilename = segments.at(-1) ?? subPath;
+    const decodedFolderSegments = segments.slice(0, -1);
 
     /*
      * Read source first so we can use its `name` field (which may have been
@@ -402,7 +407,7 @@ export class ConversationLifecycleService {
       response: readResponse,
     } = (await this.dialClient.client.getConversation(
       sourceBucket,
-      encodeDialResourcePath(subPath),
+      toConversationRequestPath(subPath),
       { headers: getBearerAuthHeaders(token) },
     )) as {
       data?: ConversationResponseDto;
@@ -703,7 +708,7 @@ export class ConversationLifecycleService {
       const { data, error, response } =
         (await this.dialClient.client.getConversationMetadata(
           bucket,
-          encodeDialResourcePath(relativePath),
+          toConversationRequestPath(relativePath),
           { headers: getBearerAuthHeaders(token) },
         )) as {
           data?: unknown;

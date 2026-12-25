@@ -45,6 +45,7 @@ import { useAttachmentCanvasResolvers } from '../../hooks/attachment/useAttachme
 import { projectsClient } from '../../hooks/projects/projects-client';
 import { useProjectCreateFormLabels } from '../../hooks/projects/useProjectCreateFormLabels';
 import { useProjectFileManagerPicker } from '../../hooks/projects/useProjectFileManagerPicker';
+import { useProjectFileRejectionNotifications } from '../../hooks/projects/useProjectFileRejectionNotifications';
 import { useProjectViewLabels } from '../../hooks/projects/useProjectViewLabels';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
@@ -52,7 +53,7 @@ import { ROUTES } from '../../types/routes';
 import { UserConfigStatus } from '../../types/user-config-status';
 import { toEditorTheme } from '../../utils/color-scheme';
 import { resolveProjectFileDownloadUrl } from '../../utils/dial-file';
-import { mapProjectCreateError } from '../../utils/project-create-errors';
+import { getProjectCreateFormErrors } from '../../utils/project-create-errors';
 import { toProjectContextFileAttachment } from '../../utils/project-file-preview';
 import NotFoundPage from '../NotFound/NotFound';
 
@@ -128,6 +129,7 @@ const ProjectEditPage: FC = () => {
   });
 
   const { save, isSubmitting } = useSaveProject(projectsClient);
+  const handleContextFilesRejected = useProjectFileRejectionNotifications();
   const picker = useProjectFileManagerPicker(user?.bucket, contextFiles, {
     maxFileBytes,
     maxTotalBytes,
@@ -234,9 +236,14 @@ const ProjectEditPage: FC = () => {
       });
       return;
     }
-    const fieldError = mapProjectCreateError(outcome.code);
-    if (fieldError) {
-      setErrors((prev) => ({ ...prev, [fieldError.field]: t(fieldError.key) }));
+    const formErrors = getProjectCreateFormErrors(
+      outcome.code,
+      { field: outcome.field, allowedExtensions },
+      labels.fileRejections,
+      (key) => t(key),
+    );
+    if (formErrors) {
+      setErrors((prev) => ({ ...prev, ...formErrors }));
       return;
     }
     showErrorNotification({
@@ -248,6 +255,8 @@ const ProjectEditPage: FC = () => {
     values,
     newFiles,
     removedFileNames,
+    allowedExtensions,
+    labels.fileRejections,
     setErrors,
     save,
     showSuccessNotification,
@@ -312,11 +321,13 @@ const ProjectEditPage: FC = () => {
         onFieldChange={handleFieldChange}
         contextFiles={contextFiles}
         onContextFilesChange={handleContextFilesChange}
+        onContextFilesRejected={handleContextFilesRejected}
         onContextFileClick={handleContextFileClick}
         onContextFileDownload={handleContextFileDownload}
         selectedContextFileId={selectedContextFileId}
         allowedExtensions={allowedExtensions}
         maxFiles={maxFiles}
+        instructionsMaxLength={config.projectInstructionsMaxLength}
         maxFileBytes={maxFileBytes}
         maxTotalBytes={maxTotalBytes}
         onPickFromFileManager={

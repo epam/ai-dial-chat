@@ -68,8 +68,10 @@ const HalloweenCatScene: FC = () => {
     events.forEach((event) => window.addEventListener(event, interrupt, true));
     document.addEventListener('visibilitychange', handleVisibility);
     const prepare = async () => {
-      /* Measure after this commit: a disposed StrictMode rehearsal or an
-         early interaction must never read layout. */
+      /*
+       * Measure after this commit: a disposed StrictMode rehearsal or an
+       * early interaction must never read layout.
+       */
       await Promise.resolve();
       if (disposed || stopped.current) return;
       setPlan(buildCatPlan(getCatTargets(anchors), isMobile));

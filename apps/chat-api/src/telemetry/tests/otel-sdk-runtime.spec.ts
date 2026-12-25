@@ -1,19 +1,33 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { initializeOpenTelemetry, shutdownOpenTelemetry } from '../otel-sdk';
+import {
+  buildMetricViews,
+  initializeOpenTelemetry,
+  shutdownOpenTelemetry,
+} from '../otel-sdk';
 
-const { start, shutdown, stopRuntimeMetrics, initializeRuntimeMetrics } =
-  vi.hoisted(() => {
-    const stopRuntimeMetrics = vi.fn();
-    return {
-      start: vi.fn(),
-      shutdown: vi.fn().mockResolvedValue(undefined),
-      stopRuntimeMetrics,
-      initializeRuntimeMetrics: vi.fn().mockReturnValue(stopRuntimeMetrics),
-    };
-  });
+const {
+  construct,
+  start,
+  shutdown,
+  stopRuntimeMetrics,
+  initializeRuntimeMetrics,
+} = vi.hoisted(() => {
+  const stopRuntimeMetrics = vi.fn();
+  return {
+    construct: vi.fn(),
+    start: vi.fn(),
+    shutdown: vi.fn().mockResolvedValue(undefined),
+    stopRuntimeMetrics,
+    initializeRuntimeMetrics: vi.fn().mockReturnValue(stopRuntimeMetrics),
+  };
+});
 
 vi.mock('@opentelemetry/sdk-node', () => ({
   NodeSDK: class {
+    constructor(options: unknown) {
+      construct(options);
+    }
+
     start = start;
     shutdown = shutdown;
   },
@@ -61,6 +75,14 @@ describe('runtime metric SDK lifecycle', () => {
 
     expect(start).not.toHaveBeenCalled();
     expect(initializeRuntimeMetrics).not.toHaveBeenCalled();
+  });
+
+  it('passes the metric views that drop the instrumentation server histogram to the SDK', () => {
+    initializeOpenTelemetry(metricsOnlyEnv);
+
+    expect(construct).toHaveBeenCalledWith(
+      expect.objectContaining({ views: buildMetricViews() }),
+    );
   });
 
   it('removes runtime callbacks once before shutting down exporters', async () => {

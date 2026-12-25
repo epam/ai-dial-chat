@@ -21,7 +21,6 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import { FeatureKey } from '../../app-config/feature-flags/feature-key.enum';
 import { FeatureGuard } from '../../app-config/feature-flags/feature.guard';
 import { RequireFeature } from '../../app-config/feature-flags/require-feature.decorator';
@@ -46,6 +45,7 @@ import { StopCompletionDto } from '../../conversations/dto/stop-completion.dto';
 import { ConversationCompletionsResponder } from '../../conversations/streaming/conversation-completions.responder';
 import { LANG_HEADER } from '../../conversations/utils/lang-header';
 import { TIMEZONE_HEADER } from '../../conversations/utils/timezone-header';
+import type { HttpRequest, HttpResponse } from '../../http';
 import { ConversationResponseDto } from '../../openapi/openapi-response.dto';
 import { ProjectAccessService } from '../access/project-access.service';
 import { ProjectCreateErrorDto } from '../dto/project-create-error.dto';
@@ -66,7 +66,7 @@ import { ProjectConversationsService } from './project-conversations.service';
 const CONVERSATION_NAME_PARAM = {
   name: 'conversationName',
   description:
-    'File name of the conversation under the project `conversations/` folder, URL-encoded.',
+    'File name of the conversation under the project `.conversations/` folder, URL-encoded.',
   example: 'gpt-4o__Weekly%20support%20health%20summary__7c1d',
 };
 
@@ -103,7 +103,7 @@ export class ProjectConversationsController {
     operationId: 'listProjectConversations',
     summary: "List a project's conversations",
     description:
-      "Lists every conversation stored in the project's `conversations/` folder, newest first, with their authors. DIAL Core cannot page the folder in this order, so the list is not paged; the client pages it locally. Bodies are read for the 20 newest conversations only: the others have a cached title or carry `isTitlePending`, which `POST /api/v1/projects/:id/conversations/titles` resolves. A published project is the exception: its files all carry the time of the copy, so every body is read, no item is pending, and the conversations are ordered by the last change each body records.",
+      "Lists every conversation stored in the project's `.conversations/` folder, newest first, with their authors. DIAL Core cannot page the folder in this order, so the list is not paged; the client pages it locally. Bodies are read for the 20 newest conversations only: the others have a cached title or carry `isTitlePending`, which `POST /api/v1/projects/:id/conversations/titles` resolves. A published project is the exception: its files all carry the time of the copy, so every body is read, no item is pending, and the conversations are ordered by the last change each body records.",
   })
   @ApiParam(PROJECT_ID_PARAM)
   @ApiDialCoreErrors()
@@ -119,7 +119,7 @@ export class ProjectConversationsController {
   @ApiResponse({ status: 404, description: 'The project does not exist' })
   listProjectConversations(
     @Param() { id }: ProjectIdParamDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<ProjectConversationListResponseDto> {
     const { at, bucket } = req.user as SessionUser;
     return this.conversationsService.listConversations(
@@ -152,7 +152,7 @@ export class ProjectConversationsController {
   getProjectConversationTitles(
     @Param() { id }: ProjectIdParamDto,
     @Body() { names }: ProjectConversationTitlesBodyDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<ProjectConversationTitlesResponseDto> {
     const { at, bucket } = req.user as SessionUser;
     return this.conversationsService.resolveConversations(
@@ -191,7 +191,7 @@ export class ProjectConversationsController {
   createProjectConversation(
     @Param() { id }: ProjectIdParamDto,
     @Body() dto: CreateConversationDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<ConversationResponseDto> {
     const { at, bucket } = req.user as SessionUser;
     return this.conversationsService.createConversation(
@@ -234,8 +234,8 @@ export class ProjectConversationsController {
   })
   async streamProjectCompletion(
     @Param() { id }: ProjectIdParamDto,
-    @Req() req: Request,
-    @Res() res: Response,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
     @Body() dto: SendCompletionDto,
     @Headers(TIMEZONE_HEADER) timezoneHeader: string | string[] | undefined,
     @Headers(LANG_HEADER) langHeader: string | string[] | undefined,
@@ -275,8 +275,8 @@ export class ProjectConversationsController {
   })
   async stopProjectCompletion(
     @Param() { id }: ProjectIdParamDto,
-    @Req() req: Request,
-    @Res() res: Response,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
     @Body() dto: StopCompletionDto,
   ): Promise<void> {
     const locator = await this.resolveWritableLocator(id, dto.path, req);
@@ -308,8 +308,8 @@ export class ProjectConversationsController {
   })
   async attachToProjectGeneration(
     @Param() { id }: ProjectIdParamDto,
-    @Req() req: Request,
-    @Res() res: Response,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
     @Body() dto: AttachGenerationDto,
   ): Promise<void> {
     const locator = await this.resolveWritableLocator(id, dto.path, req);
@@ -339,7 +339,7 @@ export class ProjectConversationsController {
   })
   getProjectConversation(
     @Param() { id, conversationName }: ProjectConversationParamDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<ConversationResponseDto> {
     const { at, bucket } = req.user as SessionUser;
     return this.conversationsService.getConversation(
@@ -388,7 +388,7 @@ export class ProjectConversationsController {
   saveProjectConversation(
     @Param() { id, conversationName }: ProjectConversationParamDto,
     @Body() body: SaveConversationBodyDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<ConversationResponseDto> {
     const { at, bucket } = req.user as SessionUser;
     return this.conversationsService.saveConversation(
@@ -433,7 +433,7 @@ export class ProjectConversationsController {
   renameProjectConversation(
     @Param() { id, conversationName }: ProjectConversationParamDto,
     @Body() body: RenameConversationBodyDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<RenameConversationResponseDto> {
     const { at, bucket } = req.user as SessionUser;
     return this.conversationsService.renameConversation(
@@ -480,7 +480,7 @@ export class ProjectConversationsController {
   })
   async generateProjectConversationTitle(
     @Param() { id, conversationName }: ProjectConversationParamDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<GenerateTitleResponseDto> {
     const { at, bucket } = req.user as SessionUser;
@@ -514,7 +514,7 @@ export class ProjectConversationsController {
   })
   deleteProjectConversation(
     @Param() { id, conversationName }: ProjectConversationParamDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<void> {
     const { at, bucket } = req.user as SessionUser;
     return this.conversationsService.deleteConversation(
@@ -546,7 +546,7 @@ export class ProjectConversationsController {
   })
   markProjectConversationViewed(
     @Param() { id, conversationName }: ProjectConversationParamDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<void> {
     const { at, bucket } = req.user as SessionUser;
     return this.conversationsService.markViewed(
@@ -561,7 +561,7 @@ export class ProjectConversationsController {
   private async resolveWritableLocator(
     id: string,
     path: string,
-    req: Request,
+    req: HttpRequest,
   ): Promise<string> {
     const project = requireProjectId(id);
     const { at, bucket } = req.user as SessionUser;

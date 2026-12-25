@@ -36,8 +36,10 @@ vi.mock('../../../server-api/skills.api', () => ({
   getSkillMetadata: vi.fn(),
 }));
 
-/* A sparse context entry, mirroring a shared skill whose catalog listing
- * carries no provenance (the regression this change fixes). */
+/*
+ * A sparse context entry, mirroring a shared skill whose catalog listing
+ * carries no provenance (the regression this change fixes).
+ */
 const SPARSE_SHARED_SKILL: SkillMetadataItemDto = {
   name: 'docs-helper',
   path: 'team-a/docs-helper',
@@ -149,12 +151,32 @@ describe('SkillDetailsPanelContainer', () => {
       ),
     );
 
-    await userEvent.click(await screen.findByRole('tab', { name: 'Overview' }));
+    await userEvent.click(
+      await screen.findByRole('tab', {
+        name: CatalogI18nKeys.DetailsTabOverview,
+      }),
+    );
 
     expect(
       await screen.findByText(CatalogI18nKeys.DetailsSkillAuthor),
     ).toBeTruthy();
     expect(screen.getByText('jane.doe@example.com')).toBeTruthy();
+  });
+
+  it('names the details dialog with its translated label', async () => {
+    render(
+      <SkillDetailsPanelContainer
+        skillId={SPARSE_SHARED_SKILL.url}
+        onClose={vi.fn()}
+      />,
+      { wrapper: AttachmentCanvasProvider },
+    );
+
+    expect(
+      await screen.findByRole('dialog', {
+        name: CatalogI18nKeys.DetailsAriaLabel,
+      }),
+    ).toBeTruthy();
   });
 
   it('announces the details loading with its translated label once the skeleton is drawn', () => {
@@ -195,7 +217,11 @@ describe('SkillDetailsPanelContainer', () => {
 
       await user.click(screen.getByRole('button', { name: 'View Details' }));
 
-      expect(await screen.findByRole('tab', { name: 'Overview' })).toBeTruthy();
+      expect(
+        await screen.findByRole('tab', {
+          name: CatalogI18nKeys.DetailsTabOverview,
+        }),
+      ).toBeTruthy();
       expect(
         screen.queryByRole('region', {
           name: 'Attachment preview',

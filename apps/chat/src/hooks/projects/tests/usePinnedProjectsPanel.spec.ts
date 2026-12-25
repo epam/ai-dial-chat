@@ -32,8 +32,8 @@ vi.mock('../../../server-api/share.api', () => ({
 }));
 
 const P = 'projects/bucket/support';
-const C1 = `${P}/conversations/c1`;
-const C2 = `${P}/conversations/c2`;
+const C1 = `${P}/.conversations/c1`;
+const C2 = `${P}/.conversations/c2`;
 
 const mocks = vi.hoisted(() => ({
   isEnabled: true,
@@ -101,7 +101,7 @@ const details = (
 
 const listing = (count = 2) => ({
   items: Array.from({ length: count }, (_, index) => ({
-    id: `${P}/conversations/c${index + 1}`,
+    id: `${P}/.conversations/c${index + 1}`,
     name: `c${index + 1}`,
     title: `Chat ${index + 1}`,
     updatedAt: 100,
@@ -177,19 +177,23 @@ describe('usePinnedProjectsPanel', () => {
         name: 'Support',
         href: '/projects/view/bucket/support',
         source: FilterTab.Shared,
-        hasMore: false,
         isExpanded: true,
+        groupLimit: {
+          limit: 10,
+          isLimited: true,
+          onToggle: expect.any(Function),
+        },
         conversations: [
           {
             id: C1,
             title: 'Chat 1',
-            href: '/projects/chat/bucket/support/conversations/c1',
+            href: '/projects/chat/bucket/support/.conversations/c1',
             isUnread: true,
           },
           {
             id: C2,
             title: 'Chat 2',
-            href: '/projects/chat/bucket/support/conversations/c2',
+            href: '/projects/chat/bucket/support/.conversations/c2',
             isUnread: true,
           },
         ],
@@ -238,33 +242,41 @@ describe('usePinnedProjectsPanel', () => {
       act(() => pinned.onSelectConversation(C1, P));
 
       expect(onOpenRoute).toHaveBeenCalledWith(
-        '/projects/chat/bucket/support/conversations/c1',
+        '/projects/chat/bucket/support/.conversations/c1',
       );
       expect(
         result.current.pinnedProjects?.projects[0].conversations[0].isUnread,
       ).toBeUndefined();
     });
 
-    it('opens the project view from the project row and from See all', async () => {
+    it('provides the full list and toggles its ten-chat preview without opening a route', async () => {
+      mocks.client.getProject.mockResolvedValue(
+        details({ conversationCount: 20 }),
+      );
+      mocks.client.listProjectConversations.mockResolvedValue(listing(20));
       const { result, onOpenRoute } = renderPanel();
       const pinned = await loadedProjects(result);
 
-      pinned.onSelectProject(P);
-      pinned.onSeeAll(P);
-
-      expect(onOpenRoute).toHaveBeenNthCalledWith(
-        1,
-        '/projects/view/bucket/support',
-      );
-      expect(onOpenRoute).toHaveBeenNthCalledWith(
-        2,
-        '/projects/view/bucket/support',
-      );
+      expect(pinned.projects[0].conversations).toHaveLength(20);
+      const limit = pinned.projects[0].groupLimit;
+      if (!limit) throw new Error('No project limit');
+      expect(limit.limit).toBe(10);
+      expect(limit.isLimited).toBe(true);
+      act(() => limit.onToggle());
+      expect(
+        result.current.pinnedProjects?.projects[0].groupLimit?.isLimited,
+      ).toBe(false);
+      act(() => limit.onToggle());
+      expect(
+        result.current.pinnedProjects?.projects[0].groupLimit?.isLimited,
+      ).toBe(true);
+      expect(onOpenRoute).not.toHaveBeenCalled();
+      expect(mocks.client.listProjectConversations).toHaveBeenCalledOnce();
     });
 
     it('reports the open project chat as active and shows it read', async () => {
       const { result } = renderPanel(
-        '/projects/chat/bucket/support/conversations/c1',
+        '/projects/chat/bucket/support/.conversations/c1',
       );
       const [group] = (await loadedProjects(result)).projects;
 
@@ -635,9 +647,28 @@ describe('usePinnedProjectsPanel', () => {
         isOpen: false,
       });
     });
+
+    it('re-reads the project when Delete opens, so its confirmation counts a chat created since load', async () => {
+      mocks.client.getProject.mockResolvedValueOnce(
+        details({ conversationCount: 0 }),
+      );
+      const { result } = renderPanel();
+      const items = await actionsOf(result);
+      expect(mocks.client.getProject).toHaveBeenCalledTimes(1);
+      mocks.client.getProject.mockResolvedValue(
+        details({ conversationCount: 1 }),
+      );
+
+      clickItem(items, 'delete');
+
+      await waitFor(() =>
+        expect(result.current.actionOverlay.project?.conversationCount).toBe(1),
+      );
+      expect(mocks.client.getProject).toHaveBeenCalledTimes(2);
+    });
   });
   describe('collapsed projects', () => {
-    const CHAT_ROUTE = '/projects/chat/bucket/support/conversations/c1';
+    const CHAT_ROUTE = '/projects/chat/bucket/support/.conversations/c1';
     const stored = () =>
       localStorage.getItem(StorageKey.CollapsedPinnedProjects);
     const expanded = async (result: {

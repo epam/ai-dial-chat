@@ -3,15 +3,26 @@ import {
   UnpublishOutcome,
   PublishHistoryEntryDtoEntityTypeEnum,
   ResponseError,
+  OnboardingHintPage,
+  OnboardingHintTarget,
   type ProjectDetailsDto,
   type PublishHistoryEntryDto,
 } from '@epam/ai-dial-chat-api-client';
 import { triggerBrowserDownload } from '@epam/ai-dial-chat-hooks/utils';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { ONBOARDING_START_DELAY_MS } from '@epam/ai-dial-onboarding-tour';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import OnboardingHints from '../../../components/OnboardingHints/OnboardingHints';
 import {
   BasicI18nKeys,
   ButtonsI18nKeys,
@@ -47,6 +58,7 @@ import {
   getShareRecipientsCount,
   revokeSharedAccess,
 } from '../../../server-api/share.api';
+import { StorageKey } from '../../../types/storage-key';
 import ProjectViewPage from '../ProjectViewPage';
 
 vi.mock(
@@ -149,7 +161,6 @@ vi.mock(
       onChatCreateStart,
       onChatCreateFailed,
       outputs,
-      hasOutputs,
     }: {
       projectId: string;
       canEdit: boolean;
@@ -158,11 +169,9 @@ vi.mock(
       onChatCreateStart?: () => void;
       onChatCreateFailed?: () => void;
       outputs?: ReactNode;
-      hasOutputs?: boolean;
     }) => (
       <>
         <p>{`chats of ${projectId}, editable: ${String(canEdit)}`}</p>
-        <p>{`has outputs: ${String(hasOutputs)}`}</p>
         {outputs}
         <ul aria-label="chat rows">
           {conversations.items.map((item) => (
@@ -216,13 +225,26 @@ const details = (
 
 const READY_CONFIG = {
   status: 'ready',
-  config: { projectContextTotalMaxBytes: 10_485_760 },
+  config: { projectContextTotalMaxBytes: 10_485_760, onboardingHints: [] },
 };
 
-const renderAt = (path = '/projects/view/a1b2c3/marketing/q4') => {
+const renderAt = (
+  path = '/projects/view/a1b2c3/marketing/q4',
+  withOnboarding = false,
+) => {
+  const page = withOnboarding ? (
+    <>
+      <main id="main-content">
+        <ProjectViewPage />
+      </main>
+      <OnboardingHints />
+    </>
+  ) : (
+    <ProjectViewPage />
+  );
   const router = createMemoryRouter(
     [
-      { path: '/projects/view/:bucket/*', element: <ProjectViewPage /> },
+      { path: '/projects/view/:bucket/*', element: page },
       { path: '/projects/edit/:bucket/*', element: <p>edit page</p> },
       { path: '/projects', element: <p>projects list</p> },
     ],
@@ -247,6 +269,10 @@ const openUnpublishMenuItem = async () =>
   within(await openMenu()).findByRole('menuitem', {
     name: ButtonsI18nKeys.Unpublish,
   });
+
+if (!document.elementFromPoint) {
+  document.elementFromPoint = () => null;
+}
 
 describe('ProjectViewPage', () => {
   beforeEach(() => {
@@ -286,6 +312,22 @@ describe('ProjectViewPage', () => {
     expect(getProject).toHaveBeenCalledWith(PROJECT_ID, {
       signal: expect.any(AbortSignal),
     });
+  });
+
+  it('shows all twenty project chats rather than the pinned sidebar preview', async () => {
+    const items = Array.from({ length: 20 }, (_, index) => ({
+      id: `${PROJECT_ID}/.conversations/c${index + 1}`,
+      name: `c${index + 1}`,
+      title: `Chat ${index + 1}`,
+      isUnread: false,
+    }));
+    vi.mocked(listProjectConversations).mockResolvedValue({ items });
+
+    renderAt();
+
+    await screen.findByText('Chat 20');
+    const list = screen.getByRole('list', { name: 'chat rows' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(20);
   });
 
   it('shows the not-found state for an unsafe route without a request', () => {
@@ -877,7 +919,7 @@ describe('ProjectViewPage', () => {
     expect(deleteProject).toHaveBeenCalledWith(PROJECT_ID, '"cv1"');
   });
 
-  it('confirms the delete in a side panel with the catalog copy', async () => {
+  it('confirms the delete of a project without chats in a side panel with the catalog copy', async () => {
     renderAt();
     await screen.findByRole('heading', { level: 1, name: 'q4' });
 
@@ -900,6 +942,67 @@ describe('ProjectViewPage', () => {
     ]);
   });
 
+  it('says first that the project chats are deleted with it', async () => {
+    vi.mocked(getProject).mockResolvedValue(details({ conversationCount: 2 }));
+    renderAt();
+    await screen.findByRole('heading', { level: 1, name: 'q4' });
+
+    const menu = await openMenu();
+    await userEvent.click(
+      within(menu).getByRole('menuitem', { name: ButtonsI18nKeys.Delete }),
+    );
+    const drawer = await screen.findByRole('dialog', {
+      name: ButtonsI18nKeys.Delete,
+    });
+
+    expect(
+      within(drawer)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      ProjectsI18nKeys.ActionsDeleteChatsConsequence,
+      CatalogI18nKeys.DetailsDeleteConsequenceSharedConfigurations,
+      CatalogI18nKeys.DetailsDeleteConsequenceUsersLoseAccess,
+      BasicI18nKeys.ConsequenceCannotBeUndone,
+    ]);
+  });
+
+  /* The watch is unavailable in this suite, so only the re-read on open can see chats changed since load. */
+  it.each([
+    ['names the chats created since the page loaded', 0, 1, true],
+    ['leaves out the chats line once the only chat was deleted', 1, 0, false],
+  ])(
+    '%s in the delete confirmation without a watch',
+    async (_name, loadedCount, currentCount, hasChatsLine) => {
+      vi.mocked(getProject)
+        .mockResolvedValueOnce(details({ conversationCount: loadedCount }))
+        .mockResolvedValue(details({ conversationCount: currentCount }));
+      renderAt();
+      await screen.findByRole('heading', { level: 1, name: 'q4' });
+
+      const menu = await openMenu();
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: ButtonsI18nKeys.Delete }),
+      );
+      const drawer = await screen.findByRole('dialog', {
+        name: ButtonsI18nKeys.Delete,
+      });
+
+      expect(getProject).toHaveBeenCalledTimes(2);
+      await waitFor(() =>
+        expect(
+          within(drawer)
+            .getAllByRole('listitem')
+            .some(
+              (item) =>
+                item.textContent ===
+                ProjectsI18nKeys.ActionsDeleteChatsConsequence,
+            ),
+        ).toBe(hasChatsLine),
+      );
+    },
+  );
+
   it('fills the main column with the project chats', async () => {
     renderAt();
 
@@ -913,13 +1016,14 @@ describe('ProjectViewPage', () => {
 
   describe('context file preview', () => {
     const getCanvas = () => screen.getByLabelText('canvas');
-    const findCard = () =>
-      screen.findByRole('button', { name: ProjectsI18nKeys.ViewOpenFile });
+    const findFileRow = () =>
+      screen.findByRole('treeitem', { name: 'tickets.csv' });
 
     it('opens a context file in the canvas through the project file locator, not as a download', async () => {
       renderAt();
 
-      await userEvent.click(await findCard());
+      const row = await findFileRow();
+      await userEvent.click(within(row).getByText('tickets.csv'));
 
       await waitFor(() =>
         expect(getCanvas().textContent).toBe(`${PROJECT_ID}::tickets.csv`),
@@ -939,25 +1043,44 @@ describe('ProjectViewPage', () => {
 
     it('marks the open file selected', async () => {
       renderAt();
-      const card = await findCard();
-      expect(card.getAttribute('aria-pressed')).toBe('false');
+      const row = await findFileRow();
+      expect(row.getAttribute('aria-selected')).toBe('false');
 
-      await userEvent.click(card);
+      await userEvent.click(within(row).getByText('tickets.csv'));
 
       await waitFor(() =>
-        expect(card.getAttribute('aria-pressed')).toBe('true'),
+        expect(row.getAttribute('aria-selected')).toBe('true'),
       );
     });
 
+    it.each(['Enter', ' '])(
+      'toggles a context-file preview from its tree row with %s',
+      async (key) => {
+        renderAt();
+        const row = await findFileRow();
+
+        fireEvent.keyDown(row, { key });
+        await waitFor(() =>
+          expect(getCanvas().textContent).toBe(`${PROJECT_ID}::tickets.csv`),
+        );
+        expect(row.getAttribute('aria-selected')).toBe('true');
+
+        fireEvent.keyDown(row, { key });
+
+        expect(getCanvas().textContent).toBe('closed');
+        expect(row.getAttribute('aria-selected')).toBe('false');
+      },
+    );
+
     it('stacks the Details panel under the chats while a file is open and restores it when the canvas closes', async () => {
       renderAt();
-      const card = await findCard();
+      const row = await findFileRow();
       const details = screen.getByRole('complementary', {
         name: ProjectsI18nKeys.ViewDetails,
       });
       expect(details.className).toContain('desktop:w-[488px]');
 
-      await userEvent.click(card);
+      await userEvent.click(within(row).getByText('tickets.csv'));
       await waitFor(() =>
         expect(details.className).not.toContain('desktop:w-[488px]'),
       );
@@ -970,18 +1093,18 @@ describe('ProjectViewPage', () => {
       );
     });
 
-    it('closes the canvas when the card of the open file is activated again', async () => {
+    it('closes the canvas when the row of the open file is activated again', async () => {
       renderAt();
-      const card = await findCard();
+      const row = await findFileRow();
 
-      await userEvent.click(card);
+      await userEvent.click(within(row).getByText('tickets.csv'));
       await waitFor(() =>
         expect(getCanvas().textContent).toBe(`${PROJECT_ID}::tickets.csv`),
       );
-      await userEvent.click(card);
+      await userEvent.click(within(row).getByText('tickets.csv'));
 
       expect(getCanvas().textContent).toBe('closed');
-      expect(card.getAttribute('aria-pressed')).toBe('false');
+      expect(row.getAttribute('aria-selected')).toBe('false');
     });
 
     it('previews a file of a shared read-only project', async () => {
@@ -990,7 +1113,8 @@ describe('ProjectViewPage', () => {
       );
       renderAt();
 
-      await userEvent.click(await findCard());
+      const row = await findFileRow();
+      await userEvent.click(within(row).getByText('tickets.csv'));
 
       await waitFor(() =>
         expect(getCanvas().textContent).toBe(`${PROJECT_ID}::tickets.csv`),
@@ -998,12 +1122,161 @@ describe('ProjectViewPage', () => {
     });
   });
 
+  it('searches both branches and opens a nested output from the Details tree', async () => {
+    vi.mocked(listProjectArtifacts).mockResolvedValue({
+      items: [
+        { name: 'tickets.xlsx', path: 'analysis/tickets.xlsx', updatedAt: 1 },
+        { name: 'notes.pdf', path: 'analysis/notes.pdf', updatedAt: 0 },
+      ],
+    });
+    renderAt();
+
+    const tree = await screen.findByRole('tree', {
+      name: ProjectsI18nKeys.ViewProjectFiles,
+    });
+    const search = screen.getByRole('textbox', {
+      name: ProjectsI18nKeys.ViewProjectFilesSearch,
+    });
+    await userEvent.type(search, 'tickets');
+
+    expect(
+      within(tree).getByRole('treeitem', { name: 'tickets.csv' }),
+    ).toBeTruthy();
+    expect(
+      within(tree).queryByRole('treeitem', { name: 'notes.pdf' }),
+    ).toBeNull();
+    const output = await within(tree).findByRole('treeitem', {
+      name: 'tickets.xlsx',
+    });
+    expect(output.getAttribute('aria-level')).toBe('4');
+    fireEvent.keyDown(output, { key: 'Enter' });
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('canvas').textContent).toBe(
+        `${PROJECT_ID}::artifacts/analysis/tickets.xlsx`,
+      ),
+    );
+    expect(output.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('resolves the context-search onboarding hint against the real Details tree search', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    localStorage.removeItem(StorageKey.SeenOnboardingHints);
+    const rectangles = vi
+      .spyOn(Element.prototype, 'getClientRects')
+      .mockReturnValue([
+        { top: 0, left: 0, width: 10, height: 10 },
+      ] as unknown as DOMRectList);
+    useAppConfigMock.mockReturnValue({
+      ...READY_CONFIG,
+      config: {
+        ...READY_CONFIG.config,
+        onboardingHints: [
+          {
+            id: 'project-file-search',
+            target: OnboardingHintTarget.ProjectContextSearch,
+            title: 'Find project files',
+            description: 'Search the project files tree',
+            pages: [OnboardingHintPage.Projects],
+          },
+        ],
+      },
+    });
+
+    try {
+      renderAt(undefined, true);
+      expect(
+        await screen.findByRole('textbox', {
+          name: ProjectsI18nKeys.ViewProjectFilesSearch,
+        }),
+      ).toBeTruthy();
+      await act(async () => {
+        vi.advanceTimersByTime(ONBOARDING_START_DELAY_MS);
+      });
+
+      expect(
+        screen.getByRole('dialog', { name: 'Find project files' }),
+      ).toBeTruthy();
+    } finally {
+      rectangles.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    { outcome: 'failure', hasError: true, changeFocus: false },
+    { outcome: 'success', hasError: false, changeFocus: false },
+    {
+      outcome: 'failure after moving to search',
+      hasError: true,
+      changeFocus: true,
+    },
+  ])(
+    'keeps Details retry focus through loading and $outcome',
+    async ({ hasError, changeFocus }) => {
+      let settleRetry!: () => void;
+      const pendingRetry = new Promise<
+        Awaited<ReturnType<typeof listProjectArtifacts>>
+      >((resolve, reject) => {
+        settleRetry = () => {
+          if (hasError) reject(new Error('still unavailable'));
+          else resolve({ items: [] });
+        };
+      });
+      vi.mocked(listProjectArtifacts)
+        .mockRejectedValueOnce(new Error('unavailable'))
+        .mockReturnValueOnce(pendingRetry);
+      renderAt();
+      const detailsPanel = await screen.findByRole('complementary', {
+        name: ProjectsI18nKeys.ViewDetails,
+      });
+      const heading = within(detailsPanel).getByRole('heading', {
+        name: ProjectsI18nKeys.ViewProjectFiles,
+      });
+      await userEvent.click(
+        await within(detailsPanel).findByRole('button', {
+          name: ButtonsI18nKeys.Retry,
+        }),
+      );
+      await waitFor(() =>
+        expect(listProjectArtifacts).toHaveBeenCalledTimes(2),
+      );
+      expect(
+        within(detailsPanel).queryByRole('button', {
+          name: ButtonsI18nKeys.Retry,
+        }),
+      ).toBeNull();
+      // eslint-disable-next-line testing-library/no-node-access -- The Details heading must hold keyboard focus while Retry is absent.
+      expect(document.activeElement).toBe(heading);
+
+      const search = within(detailsPanel).getByRole('textbox', {
+        name: ProjectsI18nKeys.ViewProjectFilesSearch,
+      });
+      if (changeFocus) await userEvent.click(search);
+
+      await act(async () => {
+        settleRetry();
+      });
+      const retryTarget = hasError
+        ? await within(detailsPanel).findByRole('button', {
+            name: ButtonsI18nKeys.Retry,
+          })
+        : heading;
+      const expectedFocus = changeFocus ? search : retryTarget;
+      await waitFor(() => {
+        // eslint-disable-next-line testing-library/no-node-access -- The retry result must preserve focus in the initiating Details section.
+        expect(document.activeElement).toBe(expectedFocus);
+      });
+    },
+  );
+
   describe('outputs', () => {
     const findOutputs = () =>
       screen.findByRole('region', { name: ProjectsI18nKeys.OutputsTitle });
     const outputs = (...names: string[]) => ({
       items: names.map((name, index) => ({
-        name,
+        name: name.slice(name.lastIndexOf('/') + 1),
+        path: name,
         updatedAt: names.length - index,
       })),
     });
@@ -1020,7 +1293,7 @@ describe('ProjectViewPage', () => {
         PROJECT_ID,
         expect.any(AbortSignal),
       );
-      const cards = within(region).getAllByRole('button', {
+      const cards = await within(region).findAllByRole('button', {
         name: ProjectsI18nKeys.ViewOpenFile,
       });
       expect(cards).toHaveLength(2);
@@ -1029,22 +1302,17 @@ describe('ProjectViewPage', () => {
       ).toBeNull();
     });
 
-    it('renders no Outputs section when the project has none', async () => {
+    it('shows the Outputs empty state after the project has loaded with no outputs', async () => {
       renderAt();
-      await screen.findByText(`chats of ${PROJECT_ID}, editable: true`);
-      await waitFor(() => expect(listProjectArtifacts).toHaveBeenCalled());
 
+      const region = await findOutputs();
       expect(
-        screen.queryByRole('region', { name: ProjectsI18nKeys.OutputsTitle }),
-      ).toBeNull();
-      expect(screen.getByText('has outputs: false')).toBeTruthy();
-    });
-
-    it('tells the Chats list that outputs are shown, so it drops the empty state', async () => {
-      vi.mocked(listProjectArtifacts).mockResolvedValue(outputs('report.pdf'));
-      renderAt();
-
-      expect(await screen.findByText('has outputs: true')).toBeTruthy();
+        await within(region).findByText(ProjectsI18nKeys.OutputsEmpty),
+      ).toBeTruthy();
+      expect(
+        within(region).getByText(ProjectsI18nKeys.OutputsEmptyDescription),
+      ).toBeTruthy();
+      expect(within(region).queryByRole('list')).toBeNull();
     });
 
     it('announces a failed read and keeps the section and focus through Retry', async () => {
@@ -1056,13 +1324,19 @@ describe('ProjectViewPage', () => {
       const region = await findOutputs();
       /* The live region, not the visible aria-hidden copy, carries the announcement. */
       expect(
-        screen.getByText(ProjectsI18nKeys.OutputsError, {
+        await within(
+          screen.getByRole('region', {
+            name: ProjectsI18nKeys.ViewMainContent,
+          }),
+        ).findByText(ProjectsI18nKeys.OutputsError, {
           selector: '[role="status"]',
         }),
       ).toBeTruthy();
 
       await userEvent.click(
-        within(region).getByRole('button', { name: ButtonsI18nKeys.Retry }),
+        await within(region).findByRole('button', {
+          name: ButtonsI18nKeys.Retry,
+        }),
       );
 
       expect(
@@ -1089,48 +1363,140 @@ describe('ProjectViewPage', () => {
       vi.mocked(listProjectArtifacts).mockResolvedValue(outputs('report.pdf'));
       renderAt();
 
-      expect(await findOutputs()).toBeTruthy();
+      expect(
+        await within(await findOutputs()).findByRole('button', {
+          name: ProjectsI18nKeys.ViewOpenFile,
+        }),
+      ).toBeTruthy();
     });
 
-    it('opens an output in the canvas through the artifact locator and selects only its card', async () => {
-      vi.mocked(getProject).mockResolvedValue(
-        details({ contextFiles: [{ name: 'report.pdf', size: 10 }] }),
+    it.each(['report.pdf', 'run-1/report.pdf'])(
+      'opens output %s through its full artifact locator and selects only its card',
+      async (name) => {
+        vi.mocked(getProject).mockResolvedValue(
+          details({ contextFiles: [{ name: 'report.pdf', size: 10 }] }),
+        );
+        vi.mocked(listProjectArtifacts).mockResolvedValue(outputs(name));
+        renderAt();
+        const region = await findOutputs();
+        const outputCard = await within(region).findByRole('button', {
+          name: ProjectsI18nKeys.ViewOpenFile,
+        });
+        const detailsPanel = screen.getByRole('complementary', {
+          name: ProjectsI18nKeys.ViewDetails,
+        });
+        const [contextRow] = within(detailsPanel).getAllByRole('treeitem', {
+          name: 'report.pdf',
+        });
+
+        await userEvent.click(outputCard);
+
+        await waitFor(() =>
+          expect(screen.getByLabelText('canvas').textContent).toBe(
+            `${PROJECT_ID}::artifacts/${name}`,
+          ),
+        );
+        await waitFor(() =>
+          expect(previewResolvers.resolvePdfContent).toHaveBeenCalledOnce(),
+        );
+        expect(
+          previewResolvers.resolvePdfContent.mock.calls[0][0],
+        ).toMatchObject({
+          name: name.slice(name.lastIndexOf('/') + 1),
+          url: `${PROJECT_ID}/files/artifacts/${name}`,
+        });
+        await waitFor(() =>
+          expect(outputCard.getAttribute('aria-pressed')).toBe('true'),
+        );
+        expect(contextRow.getAttribute('aria-selected')).toBe('false');
+        expect(detailsPanel.className).not.toContain('desktop:w-[488px]');
+        expect(triggerBrowserDownload).not.toHaveBeenCalled();
+      },
+    );
+
+    it('keeps previews of equal basenames in different folders distinct', async () => {
+      vi.mocked(listProjectArtifacts).mockResolvedValue(
+        outputs('run-1/report.pdf', 'run-2/report.pdf'),
       );
-      vi.mocked(listProjectArtifacts).mockResolvedValue(outputs('report.pdf'));
       renderAt();
       const region = await findOutputs();
-      const outputCard = within(region).getByRole('button', {
+      const cards = await within(region).findAllByRole('button', {
         name: ProjectsI18nKeys.ViewOpenFile,
       });
-      const detailsPanel = screen.getByRole('complementary', {
-        name: ProjectsI18nKeys.ViewDetails,
-      });
-      const contextCard = within(detailsPanel).getByRole('button', {
-        name: ProjectsI18nKeys.ViewOpenFile,
-      });
+      expect(cards).toHaveLength(2);
+      const [firstCard, secondCard] = cards;
 
-      await userEvent.click(outputCard);
-
+      await userEvent.click(firstCard);
       await waitFor(() =>
         expect(screen.getByLabelText('canvas').textContent).toBe(
-          `${PROJECT_ID}::artifacts/report.pdf`,
+          `${PROJECT_ID}::artifacts/run-1/report.pdf`,
+        ),
+      );
+      await userEvent.click(secondCard);
+      await waitFor(() =>
+        expect(screen.getByLabelText('canvas').textContent).toBe(
+          `${PROJECT_ID}::artifacts/run-2/report.pdf`,
         ),
       );
       await waitFor(() =>
-        expect(previewResolvers.resolvePdfContent).toHaveBeenCalledOnce(),
+        expect(previewResolvers.resolvePdfContent).toHaveBeenCalledTimes(2),
       );
-      expect(previewResolvers.resolvePdfContent.mock.calls[0][0]).toMatchObject(
+      expect(previewResolvers.resolvePdfContent.mock.calls[1][0]).toMatchObject(
         {
           name: 'report.pdf',
-          url: `${PROJECT_ID}/files/artifacts/report.pdf`,
+          url: `${PROJECT_ID}/files/artifacts/run-2/report.pdf`,
         },
       );
       await waitFor(() =>
-        expect(outputCard.getAttribute('aria-pressed')).toBe('true'),
+        expect(secondCard.getAttribute('aria-pressed')).toBe('true'),
       );
-      expect(contextCard.getAttribute('aria-pressed')).toBe('false');
-      expect(detailsPanel.className).not.toContain('desktop:w-[488px]');
-      expect(triggerBrowserDownload).not.toHaveBeenCalled();
+      expect(firstCard.getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('displays only real filenames for long task output paths and legacy responses', async () => {
+      const prefix =
+        '3f9c2a7e5b1d4e8f9a6c0d2b7e4f1a85/task/8d2e6b1f4a9c47e3b5d0f8a2c6e91b47';
+      vi.mocked(listProjectArtifacts).mockResolvedValue({
+        items: [
+          { name: `${prefix}/work/test_presentation.json` },
+          {
+            name: 'test_presentation.pptx',
+            path: `${prefix}/outputs/r1/test_presentation.pptx`,
+          },
+        ],
+      });
+      renderAt();
+      const region = await findOutputs();
+      expect(
+        await within(region).findAllByText('test_presentation'),
+      ).toHaveLength(2);
+      expect(
+        within(region).queryByText(`${prefix}/work/test_presentation`),
+      ).toBeNull();
+    });
+
+    it('downloads an output from its card through the artifact route without opening it', async () => {
+      vi.mocked(listProjectArtifacts).mockResolvedValue(outputs('report.pdf'));
+      const anchorClick = vi
+        .spyOn(HTMLAnchorElement.prototype, 'click')
+        .mockImplementation(() => undefined);
+      renderAt();
+      const region = await findOutputs();
+
+      await userEvent.click(
+        await within(region).findByRole('button', {
+          name: ProjectsI18nKeys.CreateContextDownload,
+        }),
+      );
+
+      expect(anchorClick).toHaveBeenCalledOnce();
+      const anchor = anchorClick.mock.contexts[0] as HTMLAnchorElement;
+      expect(anchor.getAttribute('href')).toBe(
+        `/api/v1/projects/${encodeURIComponent(PROJECT_ID)}/artifacts/report.pdf`,
+      );
+      expect(anchor.download).toBe('report.pdf');
+      expect(screen.getByLabelText('canvas').textContent).toBe('closed');
+      anchorClick.mockRestore();
     });
   });
 
@@ -1157,7 +1523,8 @@ describe('ProjectViewPage', () => {
       within(dialog).getByRole('button', { name: ButtonsI18nKeys.Delete }),
     );
 
-    await waitFor(() => expect(getProject).toHaveBeenCalledTimes(2));
+    /* The load, the re-read when the confirmation opens, and the reload after the conflict. */
+    await waitFor(() => expect(getProject).toHaveBeenCalledTimes(3));
     expect(showNotificationMock).toHaveBeenCalled();
   });
 
@@ -1184,8 +1551,10 @@ describe('ProjectViewPage', () => {
       vi.mocked(watchProjects).mockResolvedValue(watch.stream);
       const view = renderAt();
       await screen.findByRole('heading', { level: 1, name: 'q4' });
-      /* The chats' silent refresh skips while their first load is pending,
-       * so an event sent before it settles would be dropped. */
+      /*
+       * The chats' silent refresh skips while their first load is pending,
+       * so an event sent before it settles would be dropped.
+       */
       await screen.findByText('c1');
       await waitFor(() =>
         expect(watchProjects).toHaveBeenCalledWith(
@@ -1284,7 +1653,7 @@ describe('ProjectViewPage', () => {
     it('keeps the context search query through a refresh', async () => {
       const { watch } = await renderWatched();
       const search = screen.getByRole('textbox', {
-        name: ProjectsI18nKeys.ViewContextSearchAriaLabel,
+        name: ProjectsI18nKeys.ViewProjectFilesSearch,
       });
       await userEvent.type(search, 'tick');
       vi.mocked(getProject).mockResolvedValue(details({ etag: '"e2"' }));
@@ -1300,7 +1669,7 @@ describe('ProjectViewPage', () => {
       expect(
         (
           screen.getByRole('textbox', {
-            name: ProjectsI18nKeys.ViewContextSearchAriaLabel,
+            name: ProjectsI18nKeys.ViewProjectFilesSearch,
           }) as HTMLInputElement
         ).value,
       ).toBe('tick');

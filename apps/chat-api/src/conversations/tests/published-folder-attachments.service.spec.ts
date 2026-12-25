@@ -62,7 +62,7 @@ describe('PublishedFolderAttachmentsService', () => {
 
     const result = await service.resolve(
       conversationWithFolder('files/author/docs/'),
-      'public/Org/Data%20Science/my-chat',
+      'public/Org/Data Science/my-chat',
       'token',
       'test-bucket',
     );

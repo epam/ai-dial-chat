@@ -12,8 +12,10 @@ import { DeploymentCustomRouteMethod } from '../entity-details';
 
 const baseUrl = 'https://dial.example.com';
 
-/* Runs the snippet in a POSIX shell with `curl` stubbed to print its arguments NUL-separated,
- * so the shell itself, not a test-side inverse of the quoting, decides what each argument is. */
+/*
+ * Runs the snippet in a POSIX shell with `curl` stubbed to print its arguments NUL-separated,
+ * so the shell itself, not a test-side inverse of the quoting, decides what each argument is.
+ */
 const readCurlArguments = (code: string): string[] => {
   const stub = 'curl() { printf "%s\\0" "$@"; }';
   const { status, stdout } = spawnSync('/bin/sh', ['-c', `${stub}\n${code}`], {

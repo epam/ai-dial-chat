@@ -18,7 +18,6 @@
       "Bash(npm run validate:docs *)",
       "Bash(npm run validate:agent-docs *)",
       "Bash(npm run validate:lib-duplicates *)",
-      "Bash(npm run spec:impact *)",
       "Bash(npm run format:check *)",
       "Bash(npm run lint:check *)",
       "Bash(npm run typecheck:affected *)",
@@ -26,6 +25,15 @@
       "Bash(npm exec nx -- test *)",
       "Bash(npm view *)",
       "Bash(npm ls *)",
+      "Bash(node scripts/session-context.mjs)",
+      "Bash(node scripts/spec-impact.mjs *)",
+      "Bash(node --test scripts/validate-spec-references.spec.mjs *)",
+      "Bash(npm run validate:agent-docs:test *)",
+      "Bash(npm run test:file *)",
+      "Bash(npm run knip)",
+      "Bash(npm exec nx show *)",
+      "Bash(npm exec nx typecheck *)",
+      "Bash(git branch --show-current)",
       "PowerShell(Select-String *)",
       "PowerShell(Select-Object *)",
       "PowerShell(Test-Path *)",
@@ -59,6 +67,16 @@
           {
             "type": "command",
             "command": "i=$(cat); case \"$i\" in *'.ts\"'*|*'.tsx\"'*) printf '%s' \"$i\" | node scripts/lint-tailwind-classes.mjs ;; esac"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/session-context.mjs\""
           }
         ]
       }

@@ -1,55 +1,59 @@
 #!/usr/bin/env node
-//
-// Validates the hand-written documentation that nothing else checks:
-// the root README, the app READMEs, every lib README, and docs/**.
-//
-// These files go stale silently — no build breaks when a README documents a
-// component that was renamed two releases ago, or links to a doc that was
-// deleted. Every check here corresponds to a drift class that actually reached
-// the main line:
-//
-//   1. README coverage/identity — a lib without a README, or whose H1 names a
-//      package it no longer is (`@epam/chat-api-client` after the rename).
-//   2. Package metadata — the `description` / `license` fields `.claude/rules/libs.md`
-//      requires but nothing enforced.
-//   3. Unresolvable stylesheet exports — nine libs shipped
-//      `"./styles.css": "./dist/style.css"` while Vite emits `index.css`, and
-//      no in-repo consumer noticed because they all alias to `src/index.ts`.
-//   4. A package declared a dependency by one lib and a required peer by
-//      another — `@epam/ai-dial-ui-kit` was, and hosts needed a `resolutions`
-//      pin to collapse the two copies npm installed.
-//   5. A shipped version spec with no upper bound — it accepts the next
-//      breaking major, so `@epam/ai-dial-ui-kit: "*"` in 11 libs and
-//      `@epam/pdf-highlighter-kit: ">=0.0.14"` constrained nothing at all.
-//   6. One external package declared at two different ranges — the host
-//      installs one copy either way, so `@epam/ai-dial-ui-kit` sat at
-//      `^0.14.0-dev.15`, `-dev.30` and `-dev.37` at once, each lib pinning
-//      whatever the kit was when it was scaffolded.
-//   7. Test tooling on a host's install list — `chat-shared` published
-//      `vitest: "~4.1.0"` as a required peer, so embedding a chat column
-//      asked the host to install a test runner.
-//   8. A `peerDependenciesMeta` key with no matching peer — npm ignores it, so
-//      `@mcp-ui/client` read as a deliberate optional peer of `chat-hooks`
-//      while being declared nowhere and imported regardless.
-//   9. A README citing a range its manifest no longer declares — that number is
-//      what a host copies, and `chat-hooks` advertised
-//      `@epam/pdf-highlighter-kit ^0.0.18` and `react-file-manager ^0.2.0-dev.10`
-//      after both manifests had moved on.
-//  10. Broken relative links — every link to a file that no longer exists
-//      (`docs/environment-variables-migration-guide.md` after its removal).
-//  11. Phantom exports — a name a lib README imports from its own package that
-//      the package does not export (`EntityBadge`, `StageType`, `QrPlaceholder`,
-//      `ConversationGroupProps`).
-//  12. A document copied into itself — an unescaped "$`" in a replacement
-//      string repeated the start of `apps/chat-api/README.md` three times
-//      (#9548), and the copies then diverged under later edits.
-//
-// Usage:
-//   node scripts/validate-docs.mjs          # validate everything
-//   node scripts/validate-docs.mjs <file>…  # validate specific markdown files
-//
-// Exit 0 = clean. Exit 1 = problems listed on stderr.
+/*
+ * Validates the hand-written documentation that nothing else checks:
+ * the root README, the app READMEs, every lib README, and docs/**.
+ *
+ * These files go stale silently — no build breaks when a README documents a
+ * component that was renamed two releases ago, or links to a doc that was
+ * deleted. Every check here corresponds to a drift class that actually reached
+ * the main line:
+ *
+ *   1. README coverage/identity — a lib without a README, or whose H1 names a
+ *      package it no longer is (`@epam/chat-api-client` after the rename).
+ *   2. Package metadata — the `description` / `license` fields `.claude/rules/libs-manifest.md`
+ *      requires but nothing enforced.
+ *   3. Unresolvable stylesheet exports — nine libs shipped
+ *      `"./styles.css": "./dist/style.css"` while Vite emits `index.css`, and
+ *      no in-repo consumer noticed because they all alias to `src/index.ts`.
+ *   4. A package declared a dependency by one lib and a required peer by
+ *      another — `@epam/ai-dial-ui-kit` was, and hosts needed a `resolutions`
+ *      pin to collapse the two copies npm installed.
+ *   5. A shipped version spec with no upper bound — it accepts the next
+ *      breaking major, so `@epam/ai-dial-ui-kit: "*"` in 11 libs and
+ *      `@epam/pdf-highlighter-kit: ">=0.0.14"` constrained nothing at all.
+ *   6. One external package declared at two different ranges — the host
+ *      installs one copy either way, so `@epam/ai-dial-ui-kit` sat at
+ *      `^0.14.0-dev.15`, `-dev.30` and `-dev.37` at once, each lib pinning
+ *      whatever the kit was when it was scaffolded.
+ *   7. Test tooling on a host's install list — `chat-shared` published
+ *      `vitest: "~4.1.0"` as a required peer, so embedding a chat column
+ *      asked the host to install a test runner.
+ *   8. A `peerDependenciesMeta` key with no matching peer — npm ignores it, so
+ *      `@mcp-ui/client` read as a deliberate optional peer of `chat-hooks`
+ *      while being declared nowhere and imported regardless.
+ *   9. A README citing a range its manifest no longer declares — that number is
+ *      what a host copies, and `chat-hooks` advertised
+ *      `@epam/pdf-highlighter-kit ^0.0.18` and `react-file-manager ^0.2.0-dev.10`
+ *      after both manifests had moved on.
+ *  10. Broken relative links — every link to a file that no longer exists
+ *      (`docs/environment-variables-migration-guide.md` after its removal).
+ *  11. Phantom exports — a name a lib README imports from its own package that
+ *      the package does not export (`EntityBadge`, `StageType`, `QrPlaceholder`,
+ *      `ConversationGroupProps`).
+ *  12. A document copied into itself — an unescaped "$`" in a replacement
+ *      string repeated the start of `apps/chat-api/README.md` three times
+ *      (#9548), and the copies then diverged under later edits.
+ *  13. A doc missing from the `docs/README.md` index — an unindexed doc is
+ *      one nobody finds, and the index (then a skill) fell behind unnoticed.
+ *
+ * Usage:
+ *   node scripts/validate-docs.mjs          # validate everything
+ *   node scripts/validate-docs.mjs <file>…  # validate specific markdown files
+ *
+ * Exit 0 = clean. Exit 1 = problems listed on stderr.
+ */
 
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 
@@ -144,7 +148,7 @@ const checkLibPackageMetadata = () => {
     if (!pkg?.name) continue;
 
     if (!pkg.description?.trim()) {
-      fail(path, 'missing "description" (see .claude/rules/libs.md)');
+      fail(path, 'missing "description" (see .claude/rules/libs-manifest.md)');
     } else if (pkg.description.trim() === pkg.name) {
       fail(
         path,
@@ -244,7 +248,7 @@ const checkLibStylesExport = () => {
     if (cssKeys.length === 0) {
       fail(
         path,
-        `emits a stylesheet but declares no "${STYLES_EXPORT_KEY}" export — hosts cannot import its CSS (see .claude/rules/libs.md)`,
+        `emits a stylesheet but declares no "${STYLES_EXPORT_KEY}" export — hosts cannot import its CSS (see .claude/rules/libs-manifest.md)`,
       );
       continue;
     }
@@ -312,7 +316,7 @@ const checkDependencyRoleConsistency = () => {
       `libs/*/package.json`,
       `"${name}" is a dependency of ${dependents.join(', ')} but a required peer of ${peers.join(', ')} — ` +
         'npm may then install two divergent copies and hosts need a "resolutions" pin. ' +
-        'Pick one role for the package (see .claude/rules/libs.md)',
+        'Pick one role for the package (see .claude/rules/libs-manifest.md)',
     );
   }
 };
@@ -352,7 +356,7 @@ const checkNoUnboundedVersions = () => {
         fail(
           path,
           `"${field}.${name}" is "${range}", which has no upper bound and so accepts the next breaking major — ` +
-            'declare the range this lib is actually built against (see .claude/rules/libs.md)',
+            'declare the range this lib is actually built against (see .claude/rules/libs-manifest.md)',
         );
       }
     }
@@ -410,7 +414,7 @@ const checkConsistentExternalRanges = () => {
       'libs/*/package.json',
       `"${name}" is declared at ${byRange.size} different ranges — ${spread}. ` +
         'A host installs one copy whatever the libs ask for, so pick the single ' +
-        'range every lib is built against (see .claude/rules/libs.md)',
+        'range every lib is built against (see .claude/rules/libs-manifest.md)',
     );
   }
 };
@@ -455,7 +459,7 @@ const checkNoTestToolingInManifest = () => {
           manifest,
           `"${field}" declares the test tool "${name}", which puts a runner on ` +
             'the install list of every consuming host — move it to "devDependencies" ' +
-            '(see .claude/rules/libs.md)',
+            '(see .claude/rules/libs-manifest.md)',
         );
       }
     }
@@ -489,7 +493,7 @@ const checkPeerMetaMatchesPeers = () => {
         manifest,
         `"peerDependenciesMeta.${name}" annotates a peer that "peerDependencies" ` +
           'does not declare, so npm ignores it and nothing installs the package. ' +
-          'Declare the peer or make it a dependency (see .claude/rules/libs.md)',
+          'Declare the peer or make it a dependency (see .claude/rules/libs-manifest.md)',
       );
     }
   }
@@ -532,7 +536,7 @@ const checkReadmeVersionCitations = (src, file, libDir) => {
         file,
         `line ${lineAt(src, match.index)}: cites "${name}" as ${match[1]}, but ` +
           `${libDir}/package.json declares ${range} — a README must quote the ` +
-          'manifest range verbatim (see .claude/rules/libs.md)',
+          'manifest range verbatim (see .claude/rules/libs-manifest.md)',
       );
     }
   }
@@ -779,6 +783,76 @@ const checkSingleCopy = (src, file) => {
   }
 };
 
+/* ── 13. docs/README.md links every doc under docs/ ── */
+
+const DOCS_INDEX = 'docs/README.md';
+
+/* Paths git ignores, so a contributor's local drafts under docs/ are not reported. */
+const gitIgnoredPaths = (paths) => {
+  if (paths.length === 0) return new Set();
+  const result = spawnSync('git', ['check-ignore', '--stdin'], {
+    input: paths.join('\n'),
+    encoding: 'utf8',
+  });
+  if (result.error || result.status > 1) return new Set();
+  return new Set(
+    result.stdout
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map((path) => path.replaceAll('\\', '/')),
+  );
+};
+
+/*
+ * Link targets in the first cell of the index's table rows, as repo-relative
+ * paths. Prose links and commented-out rows do not index a doc, and a link to
+ * docs/ itself is rejected, because it would cover every doc.
+ */
+const readIndexedTargets = () => {
+  const rows = readFileSync(DOCS_INDEX, 'utf8')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .split(/\r?\n/)
+    .filter((line) => /^\s*\|/.test(line) && !/^\s*\|[\s|:-]+\|\s*$/.test(line));
+  const targets = [];
+  for (const row of rows) {
+    const firstCell = row.trim().slice(1).split(/(?<!\\)\|/)[0] ?? '';
+    for (const [, target] of firstCell.matchAll(/\]\(([^)#\s]+)/g)) {
+      if (/^[a-z]+:/i.test(target)) continue;
+      const path = relative('.', resolve('docs', target)).split(/[\\/]/).join('/');
+      if (path === 'docs' || path === '') {
+        fail(DOCS_INDEX, `"${target}" links docs/ itself — link a doc or one of its folders`);
+        continue;
+      }
+      targets.push(path);
+    }
+  }
+  return targets;
+};
+
+/*
+ * A doc counts as indexed when the first cell of an index row links the file
+ * itself or a folder that holds it (`auth/auth-diagrams/` covers that
+ * folder's README). Git-ignored docs are local drafts and are skipped.
+ */
+const checkDocsIndex = () => {
+  if (!existsSync(DOCS_INDEX)) {
+    fail(DOCS_INDEX, 'missing — it is the index of every doc under docs/');
+    return;
+  }
+  const linked = readIndexedTargets();
+  const docs = listMarkdown('docs').filter((doc) => doc !== DOCS_INDEX);
+  const ignored = gitIgnoredPaths(docs);
+  for (const doc of docs) {
+    if (ignored.has(doc)) continue;
+    const isLinked = linked.some(
+      (target) => doc === target || doc.startsWith(`${target}/`),
+    );
+    if (!isLinked) {
+      fail(doc, `not linked from ${DOCS_INDEX} — add a row for it`);
+    }
+  }
+};
+
 /* ── Run ── */
 
 const explicitFiles = process.argv.length > 2;
@@ -793,6 +867,7 @@ if (!explicitFiles) {
   checkConsistentExternalRanges();
   checkNoTestToolingInManifest();
   checkPeerMetaMatchesPeers();
+  checkDocsIndex();
 }
 
 for (const file of files) {
@@ -831,5 +906,5 @@ console.log(
   `Documentation validation passed (${files.length} markdown files).`,
 );
 console.log(
-  'Checks: README coverage and H1/package identity, lib package metadata, lib stylesheet exports, dependency/peer role consistency, unbounded version specs, one range per external package, no test tooling in a published manifest, peer metadata matching declared peers, README version citations, relative links, README imports vs public exports, public dial-* class names vs their README, one copy of every heading.',
+  'Checks: README coverage and H1/package identity, lib package metadata, lib stylesheet exports, dependency/peer role consistency, unbounded version specs, one range per external package, no test tooling in a published manifest, peer metadata matching declared peers, README version citations, relative links, README imports vs public exports, public dial-* class names vs their README, one copy of every heading, every doc in the docs/README.md index.',
 );

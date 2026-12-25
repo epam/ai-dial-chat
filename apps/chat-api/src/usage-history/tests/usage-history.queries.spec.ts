@@ -20,7 +20,11 @@ import {
 } from '../queries/usage-history.queries';
 import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { UsageSessionsModelCall } from '../types/usage-sessions-model-call';
 import { resolveUsageComparison, resolveUsageWindow } from '../usage-period';
+
+/* The whole model-call rule, which a schema with every model-call column allows. */
+const FULL = UsageSessionsModelCall.Full;
 
 const NOW = new Date('2026-11-18T14:05:09.120Z');
 const MONTH = resolveUsageWindow(UsageHistoryPeriod.Month, NOW);
@@ -969,12 +973,20 @@ describe('buildTokenTotalsQuery', () => {
     ).toEqual(expect.arrayContaining([...TOKEN_FIELDS]));
   });
 
-  it('filters the rows the sessions totals count', () => {
-    for (const budget of [undefined, BUDGET]) {
-      expect(buildTokenTotalsQuery(MONTH, budget, LOG_SOURCE).filter).toEqual(
-        buildSessionTotalsQuery(MONTH, budget).filter,
-      );
-    }
+  it('filters the priced rows among those the sessions totals count', () => {
+    const tokens = buildTokenTotalsQuery(MONTH, BUDGET, LOG_SOURCE).filter.args;
+    const sessions = buildSessionTotalsQuery(MONTH, BUDGET, FULL).filter.args;
+    expect(tokens.slice(0, -1)).toEqual(sessions);
+    const priced = tokens.at(-1);
+    /* In user scope the price is the first way a session row counts. */
+    const [userTokens, userSessions] = [
+      buildTokenTotalsQuery(MONTH, undefined, LOG_SOURCE).filter.args,
+      buildSessionTotalsQuery(MONTH, undefined, FULL).filter.args,
+    ];
+    expect(userTokens.slice(0, 3)).toEqual(userSessions.slice(0, 3));
+    expect(userTokens[3]).toEqual(priced);
+    expect(userSessions[3]).toMatchObject({ op: 'or' });
+    expect((userSessions[3] as { args: unknown[] }).args[0]).toEqual(priced);
   });
 
   it('sends the same document in every breakdown mode', () => {

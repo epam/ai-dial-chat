@@ -317,9 +317,11 @@ export const PromptEditor: FC<PromptEditorProps> = ({
     onSubmit(values);
   }, [isSaving, isRefining, onSubmit, values]);
 
-  /* MetadataForm moves focus to an invalid Name or Description itself; this
+  /*
+   * MetadataForm moves focus to an invalid Name or Description itself; this
    * covers the case where only Instructions is invalid. Focus moves only when
-   * that error appears, so editing with the error shown never steals focus. */
+   * that error appears, so editing with the error shown never steals focus.
+   */
   const isOnlyContentInvalid =
     errors?.content != null && !errors?.name && !errors?.description;
   const wasOnlyContentInvalidRef = useRef(false);

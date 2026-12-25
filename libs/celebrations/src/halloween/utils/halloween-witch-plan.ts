@@ -118,8 +118,10 @@ const travel = (poses: Pose[]): Keyframe[] =>
     }),
   );
 
-/* Sample only finite flight arcs. Linear interpolation between samples avoids
-   restarting an easing curve at every point of a continuous flight. */
+/*
+ * Sample only finite flight arcs. Linear interpolation between samples avoids
+ * restarting an easing curve at every point of a continuous flight.
+ */
 const flight = (
   from: Pose,
   to: Pose,
@@ -142,8 +144,10 @@ const flight = (
 const PUPIL_CAST_ANGLE = -62;
 const BROOM_CAST_ANGLE = 32;
 const MENTOR_CAST_ANGLE = -55;
-/* Artwork coordinates: the arm pivots at (98,82), the hand is (140,94),
-   and the actor's world origin is SVG (90,120). Casting poses hold still. */
+/*
+ * Artwork coordinates: the arm pivots at (98,82), the hand is (140,94),
+ * and the actor's world origin is SVG (90,120). Casting poses hold still.
+ */
 const handPoint = (
   origin: Point,
   size: number,
@@ -241,8 +245,10 @@ const buttonPlan = (
       transform: `translate(${p.x - origin.x}px, ${p.y - origin.y}px) scale(${sx}, ${sy})`,
       easing,
     });
-  /* Cover the source before its fade-out; return ownership only after fade-in.
-     A crossfade of two translucent copies otherwise dims the original label. */
+  /*
+   * Cover the source before its fade-out; return ownership only after fade-in.
+   * A crossfade of two translucent copies otherwise dims the original label.
+   */
   add(0, origin, 1, 1, 0, WitchEasing.Hold);
   add(entry - WITCH_SCENE_MS * 0.01, origin);
   add(entry, origin, 1, 1, 1, WitchEasing.Settle);

@@ -1,6 +1,13 @@
 import { BadRequestException } from '@nestjs/common';
-import { encodeDialResourcePath } from '../common/utils/encode-dial-path';
-import { buildBudgetHeaders } from '../common/utils/header-value';
+import { BUDGET_HEADER } from '../common/utils/budget-header';
+import {
+  encodeDialResourcePath,
+  encodePlainDialResourcePath,
+} from '../common/utils/encode-dial-path';
+import {
+  buildBudgetHeaders,
+  findBudgetHeader,
+} from '../common/utils/header-value';
 import type { CreateScheduledTaskBodyDto } from './dto/create-scheduled-task.dto';
 import type {
   ScheduleCronDto,
@@ -28,6 +35,13 @@ interface UpstreamScheduleTrigger {
   };
 }
 
+/** DIAL-specific run settings the Scheduler keeps under `properties.dial`. */
+interface UpstreamDialProperties {
+  budget: string | null;
+  create_conversation: true;
+  [key: string]: unknown;
+}
+
 interface UpstreamSchedulePayload {
   display_name: string;
   service_id: string;
@@ -36,14 +50,16 @@ interface UpstreamSchedulePayload {
   /*
    * Not confirmed against a live DIAL Scheduler response or its
    * openapi.json — assumed to mirror display_name/service_id as a
-   * top-level field per `openspec/changes/archive/2026-07-23-add-scheduled-tasks-api/design.md`. Verify before relying on this in
+   * top-level field. Verify before relying on this in
    * production and update this comment once confirmed.
    */
   description?: string;
+  metadata?: Record<string, unknown>;
   properties: {
     target_type: 'chat_completion';
     api_version: string;
     create_conversation: true;
+    dial?: UpstreamDialProperties;
     extra_headers: Record<string, string>;
     retry: null;
     timeout: null;
@@ -84,8 +100,12 @@ export interface UpstreamScheduleResponse {
    */
   model?: string;
   is_deleted?: boolean;
+  /** Free-form schedule data; the Scheduler replaces it on every `PUT`. */
+  metadata?: Record<string, unknown> | null;
   properties?: {
-    /** Headers the Scheduler adds to each run; carries the `X-DIAL-BUDGET` snapshot. */
+    /** DIAL settings of a run; absent on schedules stored before it existed. */
+    dial?: { budget?: string | null; [key: string]: unknown } | null;
+    /** Headers the Scheduler adds to each run; carries `X-DIAL-BUDGET` for an explicit budget. */
     extra_headers?: Record<string, string>;
     payload?: {
       model?: string;
@@ -156,22 +176,134 @@ const toUpstreamTrigger = (
   };
 };
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Reads a task's budget from its stored schedule. An object `properties.dial`
+ * decides: its string `budget` is explicit, anything else is Default. Without
+ * it (a schedule stored by a Scheduler that drops `dial`, saved before it
+ * existed, or written by another client) an `X-DIAL-BUDGET` entry of
+ * `extra_headers`, in any letter case, is the explicit budget and no entry is
+ * Default.
+ * @param upstream - schedule as the Scheduler returned it (GET, create or update)
+ * @returns the explicit budget id, or `null` when the task follows Default
+ */
+export const readTaskBudget = (
+  upstream: Pick<UpstreamScheduleResponse, 'properties'>,
+): string | null => {
+  const dial = upstream.properties?.dial;
+  if (isRecord(dial)) {
+    return typeof dial.budget === 'string' && dial.budget ? dial.budget : null;
+  }
+  return findBudgetHeader(upstream.properties?.extra_headers) || null;
+};
+
+/**
+ * Copies a header map without its `X-DIAL-BUDGET` entry, whatever its letter case.
+ * @param headers - stored `extra_headers`
+ */
+const withoutBudgetHeader = (
+  headers: Record<string, string> | undefined,
+): Record<string, string> => {
+  const budgetHeader = BUDGET_HEADER.toLowerCase();
+  return Object.fromEntries(
+    Object.entries(headers ?? {}).filter(
+      ([name]) => name.toLowerCase() !== budgetHeader,
+    ),
+  );
+};
+
+/**
+ * Builds the budget-related `properties` fields of a Scheduler write: `dial`
+ * with the budget, the deprecated top-level `create_conversation` and
+ * `extra_headers`. An explicit budget is also written as `X-DIAL-BUDGET`, which
+ * the current Scheduler forwards; Default carries no such header.
+ * @param budget - explicit budget id, or `null` to follow Default
+ * @param storedDial - stored `properties.dial`, whose other keys are kept
+ * @param otherHeaders - stored `extra_headers` to keep (the budget entry is replaced)
+ */
+export const buildBudgetProperties = (
+  budget: string | null,
+  storedDial?: unknown,
+  otherHeaders?: Record<string, string>,
+): Pick<
+  UpstreamSchedulePayload['properties'],
+  'create_conversation' | 'dial' | 'extra_headers'
+> => ({
+  create_conversation: true,
+  dial: {
+    ...(isRecord(storedDial) ? storedDial : {}),
+    budget,
+    create_conversation: true,
+  },
+  extra_headers: {
+    ...withoutBudgetHeader(otherHeaders),
+    ...(budget ? { [BUDGET_HEADER]: budget } : {}),
+  },
+});
+
+/** Where a Scheduler write stores a task's budget. */
+export enum TaskBudgetStorage {
+  /** `properties.dial.budget`, plus the header for an explicit budget. */
+  Dial = 'dial',
+  /** Only the `X-DIAL-BUDGET` entry of `extra_headers`, as before `properties.dial` was used. */
+  Header = 'header',
+}
+
+/**
+ * Builds the budget-related `properties` fields of a write that stores the budget only as the
+ * `X-DIAL-BUDGET` snapshot in `extra_headers`, with no `properties.dial`.
+ * @param budget - budget id to snapshot, or `null` for none
+ */
+const buildHeaderBudgetProperties = (
+  budget: string | null,
+): Pick<
+  UpstreamSchedulePayload['properties'],
+  'create_conversation' | 'extra_headers'
+> => ({
+  create_conversation: true,
+  extra_headers: buildBudgetHeaders(budget ?? undefined),
+});
+
+/**
+ * Builds the Scheduler write body for a create or an update.
+ * @param body - validated task body
+ * @param dialApiVersion - `api-version` the run sends to DIAL Core
+ * @param serviceId - configured Scheduler service id
+ * @param budget - explicit budget id, or `null` when the task follows Default
+ * @param storedMetadata - `metadata` of the schedule loaded before an update, carried over unchanged
+ * @param storage - where the budget is written; `Header` writes no `properties.dial`
+ * @param storedProperties - `properties` of the schedule loaded before an update; with `Dial` storage its other `dial` keys and non-budget `extra_headers` survive
+ */
 export const toUpstreamSchedulePayload = (
   body: CreateScheduledTaskBodyDto,
   dialApiVersion: string,
   serviceId: string,
-  budget?: string,
+  budget: string | null = null,
+  storedMetadata?: Record<string, unknown> | null,
+  storage: TaskBudgetStorage = TaskBudgetStorage.Dial,
+  storedProperties?: Pick<
+    NonNullable<UpstreamScheduleResponse['properties']>,
+    'dial' | 'extra_headers'
+  >,
 ): UpstreamSchedulePayload => ({
   display_name: body.displayName,
   service_id: serviceId,
   trigger: toUpstreamTrigger(body.trigger),
   timezone: body.timezone ?? DEFAULT_SCHEDULE_TIMEZONE,
   ...(body.description ? { description: body.description } : {}),
+  ...(storedMetadata != null ? { metadata: storedMetadata } : {}),
   properties: {
     target_type: 'chat_completion',
     api_version: dialApiVersion,
-    create_conversation: true,
-    extra_headers: buildBudgetHeaders(budget),
+    ...(storage === TaskBudgetStorage.Dial
+      ? buildBudgetProperties(
+          budget,
+          storedProperties?.dial,
+          storedProperties?.extra_headers,
+        )
+      : buildHeaderBudgetProperties(budget)),
     retry: null,
     timeout: null,
     payload: {
@@ -198,8 +330,7 @@ export const toUpstreamSchedulePayload = (
 
 /*
  * No upstream field documenting an explicit active/paused state has been
- * confirmed against a live DIAL Scheduler response or its OpenAPI spec (see
- * `openspec/changes/archive/2026-08-11-add-scheduled-task-active-toggle/design.md` "Decision 1" / "Open Questions" for add-scheduled-task-active-toggle).
+ * confirmed against a live DIAL Scheduler response or its OpenAPI spec.
  * This derives isActive from the only currently observed signal —
  * next_run_time — as a documented assumption, not a confirmed contract.
  * Replace with an authoritative upstream field here (and only here) once
@@ -233,6 +364,17 @@ const deriveTriggerType = (
   return upstream.trigger_type as ScheduleTriggerType | undefined;
 };
 
+/*
+ * List items carry no `properties`, so the budget is left out for them rather
+ * than reported as a made-up Default.
+ */
+const mapStoredDial = (
+  upstream: UpstreamScheduleResponse,
+): Pick<ScheduledTaskDto, 'dial'> =>
+  upstream.properties == null
+    ? {}
+    : { dial: { budget: readTaskBudget(upstream) } };
+
 export const fromUpstreamSchedule = (
   upstream: UpstreamScheduleResponse,
 ): ScheduledTaskDto => ({
@@ -264,6 +406,7 @@ export const fromUpstreamSchedule = (
     upstream.properties?.payload?.messages?.[0]?.custom_content?.skills?.map(
       (skill) => skill.url,
     ) ?? (upstream.properties?.payload ? [] : undefined),
+  ...mapStoredDial(upstream),
 });
 
 export interface UpstreamScheduleRun {
@@ -298,6 +441,26 @@ const deriveDurationSeconds = (
   return Math.round(durationMs / 1000);
 };
 
+const CONVERSATION_RESOURCE_PREFIX = 'conversations/';
+
+/*
+ * DIAL Scheduler stores a run's `conversation_id` as the plain resource path,
+ * while the front-end matches and routes run ids as encoded list ids. Each
+ * segment after `conversations/` is encoded once, so a title that literally
+ * holds `%2F` or `%25` keeps it as text. A missing or empty id stays absent.
+ */
+const toRunConversationId = (
+  conversationId: string | null | undefined,
+): string | undefined => {
+  if (!conversationId) return undefined;
+  if (!conversationId.startsWith(CONVERSATION_RESOURCE_PREFIX)) {
+    return conversationId;
+  }
+  return `${CONVERSATION_RESOURCE_PREFIX}${encodePlainDialResourcePath(
+    conversationId.slice(CONVERSATION_RESOURCE_PREFIX.length),
+  )}`;
+};
+
 export const fromUpstreamRun = (
   upstream: UpstreamScheduleRun,
 ): ScheduledTaskRunDto => {
@@ -318,7 +481,7 @@ export const fromUpstreamRun = (
       upstream.start_time,
       upstream.end_time,
     ),
-    conversationId: upstream.conversation_id ?? undefined,
+    conversationId: toRunConversationId(upstream.conversation_id),
     ...(typeof resultStage === 'string' ? { resultStage } : {}),
     ...(errorText ? { errorText } : {}),
   };

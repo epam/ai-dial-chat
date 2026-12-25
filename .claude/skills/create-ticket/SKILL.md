@@ -32,7 +32,7 @@ Examples:
 - `/create-ticket task: refactor Sidebar for reuse in entity lists`
 - `/create-ticket infra: add LOG_LEVEL to prod`
 - `/create-ticket from spec` — from the openspec changes on the current branch
-- `/create-ticket openspec/changes/archive/2026-06-15-file-dnd-overlay` — from a specific change
+- `/create-ticket openspec/changes/archive/2026-09-30-mcp-apps-support` — from a specific change
 - `/create-ticket update #123` — add details to an existing issue
 
 ---
@@ -41,8 +41,8 @@ Examples:
 
 First decide which of three modes applies, then parse the remaining args.
 
-- **Mode C — Update existing** — the user references an existing issue: `update`, `#<number>`, or a GitHub issue URL. → go to **Update Existing Ticket** below.
-- **Mode B — From spec** — the user says "from spec", "from the branch", "issue from current change", or passes an `openspec/changes/...` folder path. → go to **From Spec** below, which drafts the Step 2 proposal, then continues at Step 1/3.
+- **Mode C — Update existing** — the user references an existing issue: `update`, `#<number>`, or a GitHub issue URL. → **read `modes/update.md` now** and follow it; it ends the flow.
+- **Mode B — From spec** — the user says "from spec", "from the branch", "issue from current change", or passes an `openspec/changes/...` folder path. → **read `modes/from-spec.md` now**; it drafts the Step 2 proposal, then continues at Step 1/3 below.
 - **Mode A — From discussion** (default) — anything else. Continue with arg parsing here.
 
 ### Mode A arg parsing
@@ -65,116 +65,6 @@ When args provide a description seed (or the description comes from the current 
 - Pre-fill relevant body fields where obvious
 - Auto-assign labels ONLY when the description makes them 100% clear
 - For ANY label where assignment is not certain from the description, ask the user directly
-
----
-
-## From Spec (Mode B)
-
-Build the ticket from the openspec change(s) rather than free description. This produces a **User Story + Acceptance Criteria + Definition of Done** body, then flows through the normal pipeline (type, labels, priority, assignee, preview, create) so the ticket still gets its type, the project and an assignee.
-
-### B1 — Locate the change
-
-- If the user passed a specific `openspec/changes/...` folder path → use it, skip discovery.
-- Otherwise discover changes introduced on the current branch against the repo's base branch (`origin/development` — NOT `main`):
-
-  ```bash
-  git diff --name-only $(git merge-base HEAD origin/development) -- openspec/
-  ```
-
-- If no openspec files are found on the branch → tell the user and offer to fall back to Mode A (from discussion). Do not stop silently.
-
-### B2 — Read the spec content
-
-For each changed change folder, read (in priority order, all that exist, in parallel):
-
-1. `proposal.md` — primary: Why, What Changes, Capabilities, Impact
-2. `design.md` — supplementary detail
-3. `tasks.md` — acceptance-criteria hints (checked `- [x]` = delivered scope)
-4. `.openspec.yaml` — metadata (title, status)
-
-Also read any `specs/*` files in the diff (`openspec/changes/<name>/specs/` or `openspec/specs/`).
-
-### B3 — Synthesise the draft (feeds Step 2)
-
-- **Title** — from `.openspec.yaml` title or the proposal heading, under 80 chars.
-- **Type** — derive from the change (default Feature; use Bug/Task if the spec is clearly a fix or engineering task). Confirm in Step 1.
-- **Summary body** — structured as:
-
-  ```markdown
-  #### User Story
-
-  **As a** <persona — end user; "developer" only for tooling/infra>
-  **I want to** <one action derived from "What Changes" / capability>
-  **So that** <business value from "Why">
-
-  #### Acceptance Criteria
-
-  - <concise, testable, present-tense: "User can …", "When …, then …"> (aim for 4–8)
-
-  #### Definition of Done
-
-  - <delivered scope from checked tasks.md items + repo defaults: tests, i18n, RTL, docs where relevant>
-  ```
-
-Use this as the Step 2 draft, then continue at **Step 1** (confirm type) → **Step 3** onward. Skip Step 2a code research (the spec already is the research) unless the user asks.
-
----
-
-## Update Existing Ticket (Mode C)
-
-Add details to an issue that already exists. Default action is to **edit the body in place**; appending a comment is offered as an option.
-
-### C1 — Resolve the target issue
-
-- If args include `#<number>` or an issue URL → use it.
-- Otherwise list candidates and let the user pick:
-
-  ```bash
-  gh issue list --search "<keywords from the request>" --limit 10 --json number,title,url
-  ```
-
-### C2 — Fetch current state
-
-```bash
-gh issue view <number> --json number,title,body,labels,assignees,url,state
-```
-
-Show the user the current title, labels, assignee, and body.
-
-### C3 — Gather the new details
-
-Collect what to add from the discussion, or reuse **From Spec (Mode B)** if the update should come from an openspec change. Determine which of these change: body content, labels, title, assignee, priority.
-
-### C4 — Preview the before → after
-
-Show the current vs. proposed body/labels/title so the user sees exactly what changes. Use **AskUserQuestion**:
-
-> "Apply this update?"
-
-Options:
-
-- **Edit body** (default) — merge the new details into the issue body and update labels/title as needed
-- **Add comment** — keep the body, append the new details as a comment
-- **Cancel** — make no change
-
-### C5 — Apply
-
-- Edit body / fields:
-
-  ```bash
-  gh issue edit <number> \
-    --body "<merged body>" \
-    --add-label "<label>" \
-    --title "<new title if changed>"
-  ```
-
-- Or add a comment:
-
-  ```bash
-  gh issue comment <number> --body "<new details>"
-  ```
-
-Use `--add-label` / `--remove-label` for label changes; only pass `--title`/`--body` when they change. After applying, display the issue URL. Then stop — the rest of the create pipeline (Steps 1–8) does not apply to updates.
 
 ---
 
@@ -373,6 +263,21 @@ If **Someone else**, ask:
 
 ---
 
+## Step 6a — Milestone
+
+Every new issue goes into the latest release milestone: the open milestone named `release-<major>.<minor>` with the highest version (compared as numbers, so `release-1.10` is later than `release-1.9`). Look it up on every run — never reuse a title from an earlier run or from this file:
+
+```bash
+gh api 'repos/epam/ai-dial-chat/milestones?state=open&per_page=100' \
+  --jq '[.[] | select(.title | test("^release-[0-9]+\\.[0-9]+$"))]
+        | sort_by(.title | ltrimstr("release-") | split(".") | map(tonumber))
+        | last | .title // empty'
+```
+
+Do not ask about it; show it in the preview, where the user can change it with **Edit**. If the command prints nothing (no open release milestone) or fails, show `Milestone: none` in the preview, say why, and create the issue without `--milestone`.
+
+---
+
 ## Step 7 — Preview
 
 Show the user a formatted preview of the entire issue:
@@ -386,6 +291,7 @@ Title:    <title>
 Type:     <Bug/Feature/Task>
 Labels:   <comma-separated list — only labels from `labels.md`>
 Assignee: <@me (creator) / username>
+Milestone: <release-X.Y from Step 6a / none>
 Project:  epam/91
 
 ──────────────────────────────────────────
@@ -422,7 +328,8 @@ gh issue create \
   --body "<body>" \
   --type "<Bug|Feature|Task>" \
   --label "<label1>,<label2>,..." \
-  --assignee "<@me|username>"
+  --assignee "<@me|username>" \
+  --milestone "<release-X.Y>"
 ```
 
 Then add the issue to project `epam/91`, the project both issue templates use. `gh project item-add` takes the project number; `gh issue create --project` would need its title:
@@ -437,6 +344,7 @@ Notes:
 - `gh project item-add` needs the `project` token scope. If it fails for that reason, show the error and suggest `gh auth refresh -s project`; the issue itself is already created.
 - There is no separate "Infra Task" type — infrastructure work is a Task with the infra-specific body structure (change type, target environment, task list).
 - `--assignee` is ALWAYS set (default `@me`). Never omit it — the skill guarantees every ticket has an owner.
+- `--milestone` takes the milestone title from Step 6a. Omit it only when Step 6a found no open release milestone.
 - The `<details-section>` placeholder in the body format is the code-research findings from Step 2a. If research was NOT performed, omit the entire `### Details` heading and its content — do not leave an empty section.
 - The body must match the GitHub issue template output format. Use the **"Body format"** section from the type file you read in Step 3 (`types/bug.md`, `types/feature.md`, or `types/task.md` — the general or infra variant as applicable).
 
@@ -454,7 +362,7 @@ The full label table lives in `labels.md`. Read it when assigning labels in Step
 - NEVER auto-assign a label unless you are 100% certain from the user's input
 - When uncertain about ANY label, ask directly — don't guess
 - Always use the exact label names as listed in `labels.md`
-- Always set `--type` and add the issue to project `epam/91`
+- Always set `--type`, set `--milestone` to the latest open release milestone (Step 6a), and add the issue to project `epam/91`
 - The confidential information checkbox is always pre-checked in the body
 - If `gh` CLI fails, show the error and suggest the user check their auth (`gh auth status`)
 - For tickets touching hand-authored `libs/*`, include library isolation in the description or

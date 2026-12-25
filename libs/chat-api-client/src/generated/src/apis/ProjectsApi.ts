@@ -1024,7 +1024,7 @@ export class ProjectsApi extends runtime.BaseAPI {
   }
 
   /**
-   * Lists the files directly under the project `artifacts/` folder, where the agents of the project\'s chats save their outputs, newest first. Nested paths are not listed. Any reader of the project may call it.
+   * Lists visible files at every depth under the project `artifacts/` folder, where the agents of the project\'s chats save their outputs, newest first. Files containing a dot-prefixed path segment are excluded. Each name is the file basename; path retains the full artifact-relative location, such as `run-1/report.pdf`, for identity and downloads. Any reader of the project may call it.
    * List a project\'s outputs
    */
   async listProjectArtifactsRaw(
@@ -1073,7 +1073,7 @@ export class ProjectsApi extends runtime.BaseAPI {
   }
 
   /**
-   * Lists the files directly under the project `artifacts/` folder, where the agents of the project\'s chats save their outputs, newest first. Nested paths are not listed. Any reader of the project may call it.
+   * Lists visible files at every depth under the project `artifacts/` folder, where the agents of the project\'s chats save their outputs, newest first. Files containing a dot-prefixed path segment are excluded. Each name is the file basename; path retains the full artifact-relative location, such as `run-1/report.pdf`, for identity and downloads. Any reader of the project may call it.
    * List a project\'s outputs
    */
   async listProjectArtifacts(
@@ -1088,7 +1088,7 @@ export class ProjectsApi extends runtime.BaseAPI {
   }
 
   /**
-   * Lists every conversation stored in the project\'s `conversations/` folder, newest first, with their authors. DIAL Core cannot page the folder in this order, so the list is not paged; the client pages it locally. Bodies are read for the 20 newest conversations only: the others have a cached title or carry `isTitlePending`, which `POST /api/v1/projects/:id/conversations/titles` resolves. A published project is the exception: its files all carry the time of the copy, so every body is read, no item is pending, and the conversations are ordered by the last change each body records.
+   * Lists every conversation stored in the project\'s `.conversations/` folder, newest first, with their authors. DIAL Core cannot page the folder in this order, so the list is not paged; the client pages it locally. Bodies are read for the 20 newest conversations only: the others have a cached title or carry `isTitlePending`, which `POST /api/v1/projects/:id/conversations/titles` resolves. A published project is the exception: its files all carry the time of the copy, so every body is read, no item is pending, and the conversations are ordered by the last change each body records.
    * List a project\'s conversations
    */
   async listProjectConversationsRaw(
@@ -1137,7 +1137,7 @@ export class ProjectsApi extends runtime.BaseAPI {
   }
 
   /**
-   * Lists every conversation stored in the project\'s `conversations/` folder, newest first, with their authors. DIAL Core cannot page the folder in this order, so the list is not paged; the client pages it locally. Bodies are read for the 20 newest conversations only: the others have a cached title or carry `isTitlePending`, which `POST /api/v1/projects/:id/conversations/titles` resolves. A published project is the exception: its files all carry the time of the copy, so every body is read, no item is pending, and the conversations are ordered by the last change each body records.
+   * Lists every conversation stored in the project\'s `.conversations/` folder, newest first, with their authors. DIAL Core cannot page the folder in this order, so the list is not paged; the client pages it locally. Bodies are read for the 20 newest conversations only: the others have a cached title or carry `isTitlePending`, which `POST /api/v1/projects/:id/conversations/titles` resolves. A published project is the exception: its files all carry the time of the copy, so every body is read, no item is pending, and the conversations are ordered by the last change each body records.
    * List a project\'s conversations
    */
   async listProjectConversations(

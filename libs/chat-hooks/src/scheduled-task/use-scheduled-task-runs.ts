@@ -28,15 +28,19 @@ export interface UseScheduledTaskRunsOptions {
  * the ~10-15s range considered acceptable for per-panel polling against an
  * uncached, unthrottled proxy endpoint; 48 consecutive no-change polls
  * (12 minutes — past the 10-minute backend run timeout) bounds how long a stuck upstream run keeps a background tab
- * polling. See `openspec/changes/archive/2026-09-28-refresh-scheduled-task-run-history/design.md` - Risks for the DIAL Scheduler capacity assumption.
+ * polling. DIAL Scheduler's capacity for one request per open panel every
+ * 15s is assumed, not verified; if it becomes a problem, de-duplicate polls
+ * per `scheduleId` across mounted consumers before lengthening the interval.
  */
 const RUNS_POLL_INTERVAL_MS = 15_000;
 const RUNS_POLL_STOP_AFTER_NO_CHANGE = 48;
 const NEXT_RUN_REFRESH_DELAY_MS = 5_000;
 
-/* setTimeout's delay is a 32-bit signed int — a longer value silently
-   overflows and fires immediately, which a monthly-or-less-frequent cron
-   schedule's nextRunTime can exceed (~24.8 days out). */
+/*
+ * setTimeout's delay is a 32-bit signed int — a longer value silently
+ * overflows and fires immediately, which a monthly-or-less-frequent cron
+ * schedule's nextRunTime can exceed (~24.8 days out).
+ */
 const MAX_SAFE_TIMEOUT_MS = 2_147_483_647;
 
 /**
@@ -283,19 +287,23 @@ export const useScheduledTaskRuns = (
         if (generation.current !== requestGeneration) {
           return BackgroundRefreshResult.Skipped;
         }
-        /* Re-checked after the await: a loadMore() invoked while this
-           request was in flight sets isLoadingMore synchronously, well
-           before its own response arrives — deferring here rather than
-           merging avoids clobbering whatever loadMore is about to append. */
+        /*
+         * Re-checked after the await: a loadMore() invoked while this
+         * request was in flight sets isLoadingMore synchronously, well
+         * before its own response arrives — deferring here rather than
+         * merging avoids clobbering whatever loadMore is about to append.
+         */
         if (isLoadingRef.current || isLoadingMoreRef.current) {
           return BackgroundRefreshResult.Skipped;
         }
         const previous = itemsRef.current;
         const merged = mergeRunsById(previous, page.items);
         const changed = didMergeChangeAnything(previous, merged);
-        /* Computed here rather than inside setItems' updater, so `changed`
-           is read synchronously right after — not tied to React's internal
-           eager-updater timing. */
+        /*
+         * Computed here rather than inside setItems' updater, so `changed`
+         * is read synchronously right after — not tied to React's internal
+         * eager-updater timing.
+         */
         if (changed) {
           itemsRef.current = merged;
           setItems(merged);
@@ -324,10 +332,12 @@ export const useScheduledTaskRuns = (
     void backgroundRefresh();
   }, [backgroundRefresh]);
 
-  /* Trigger 1: poll while a run is in progress. Kept in its own effect —
-     not merged with the one-shot trigger below — so a hasInProgressRun
-     toggle mid-window can never tear down and lose the one-shot's pending
-     timeout. */
+  /*
+   * Trigger 1: poll while a run is in progress. Kept in its own effect —
+   * not merged with the one-shot trigger below — so a hasInProgressRun
+   * toggle mid-window can never tear down and lose the one-shot's pending
+   * timeout.
+   */
   useEffect(() => {
     if (!enabled || !scheduleId || !hasInProgressRun) return undefined;
     noChangeCount.current = 0;
@@ -342,9 +352,11 @@ export const useScheduledTaskRuns = (
           noChangeCount.current = 0;
           return;
         }
-        /* An error counts the same as no change — a permanently-failing
-           upstream still hits the stop condition instead of polling
-           forever. */
+        /*
+         * An error counts the same as no change — a permanently-failing
+         * upstream still hits the stop condition instead of polling
+         * forever.
+         */
         if (
           result === BackgroundRefreshResult.Unchanged ||
           result === BackgroundRefreshResult.Error
@@ -373,17 +385,21 @@ export const useScheduledTaskRuns = (
     return scheduleAfter(
       target - Date.now() + NEXT_RUN_REFRESH_DELAY_MS,
       () => {
-        /* Claims this nextRunTime so Trigger 3 does not redundantly
-           re-fire for it once the instant has passed (e.g. after a later
-           loadMore). */
+        /*
+         * Claims this nextRunTime so Trigger 3 does not redundantly
+         * re-fire for it once the instant has passed (e.g. after a later
+         * loadMore).
+         */
         handledPastNextRunTime.current = nextRunTime;
         attemptBackgroundRefresh();
       },
     );
   }, [enabled, scheduleId, nextRunTime, attemptBackgroundRefresh]);
 
-  /* Shared visibility catch-up: at most one refresh, covering whichever
-     trigger above (or the past-due trigger below) missed one while hidden. */
+  /*
+   * Shared visibility catch-up: at most one refresh, covering whichever
+   * trigger above (or the past-due trigger below) missed one while hidden.
+   */
   useEffect(() => {
     if (!enabled || !scheduleId) return undefined;
     const handleVisibilityChange = () => {
@@ -395,8 +411,10 @@ export const useScheduledTaskRuns = (
       }
       void (async () => {
         const result = await backgroundRefresh();
-        /* A skipped attempt (foreground fetch still in flight) leaves the
-           miss recorded so the next visibility toggle can retry it. */
+        /*
+         * A skipped attempt (foreground fetch still in flight) leaves the
+         * miss recorded so the next visibility toggle can retry it.
+         */
         if (result !== BackgroundRefreshResult.Skipped) {
           missedWhileHidden.current = false;
         }
@@ -408,9 +426,11 @@ export const useScheduledTaskRuns = (
     };
   }, [enabled, scheduleId, backgroundRefresh]);
 
-  /* Trigger 3: an already-past nextRunTime refreshes once. Deferral until
-     isLoading/isLoadingMore settle happens implicitly — this effect just
-     re-runs once those deps change — rather than via an explicit retry. */
+  /*
+   * Trigger 3: an already-past nextRunTime refreshes once. Deferral until
+   * isLoading/isLoadingMore settle happens implicitly — this effect just
+   * re-runs once those deps change — rather than via an explicit retry.
+   */
   useEffect(() => {
     if (!enabled || !scheduleId || !nextRunTime) return;
     if (isLoading || isLoadingMore) return;

@@ -5,6 +5,8 @@ import { DEFAULT_CATALOG_FOLDER_ROOTS } from '../../constants/catalog-folders';
 import {
   CATALOG_ROOT_LAYOUT_CLASS,
   CATALOG_SCROLL_BODY_CLASS,
+  CONTENT_COLUMN_CLASS,
+  FULL_WIDTH_CONTENT_CAP_CLASS,
   FAVORITES_ROW_CLASS,
   TOOLBAR_ROW_CLASS,
 } from '../../constants/catalog-layout';
@@ -199,8 +201,10 @@ export const Catalog: FC<CatalogProps> = ({
     onActiveTabChange,
   });
 
-  /* The tab row scrolls sideways on narrow screens, so a selected tab past
-     its end (restored on load, or picked from the host) is brought into view. */
+  /*
+   * The tab row scrolls sideways on narrow screens, so a selected tab past
+   * its end (restored on load, or picked from the host) is brought into view.
+   */
   const tabsRowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (tabsRowRef.current != null) {
@@ -266,8 +270,10 @@ export const Catalog: FC<CatalogProps> = ({
   });
 
   const isCreateButtonVisible = !hideCreateButton && !isReadonly;
-  /* On phones the header's Create button becomes a round
-   * "+" pinned to the bottom of the catalog, as on other mobile screens. */
+  /*
+   * On phones the header's Create button becomes a round
+   * "+" pinned to the bottom of the catalog, as on other mobile screens.
+   */
   const isFloatingCreateVisible = isCreateButtonVisible && isPhone;
 
   /* State lets the scroll-to-top hook subscribe once the scroll body element exists. */
@@ -300,9 +306,11 @@ export const Catalog: FC<CatalogProps> = ({
     sectionHeaderClassName: typography?.createMenuSectionHeaderClassName,
   };
 
-  /* Nothing is settled until the results are shown: a partial first response
-     would show partial counts, and the tab row would be inserted on reveal.
-     The counts arrive with the results, not after the skeleton has faded. */
+  /*
+   * Nothing is settled until the results are shown: a partial first response
+   * would show partial counts, and the tab row would be inserted on reveal.
+   * The counts arrive with the results, not after the skeleton has faded.
+   */
   const isInitialBrowseLoad = !browseLoading.showContent;
 
   const toolbarProps: ToolbarProps = {
@@ -359,6 +367,7 @@ export const Catalog: FC<CatalogProps> = ({
           <div
             className={mergeClasses(
               'flex w-full items-center justify-between px-4 desktop:px-8',
+              isFullWidth && FULL_WIDTH_CONTENT_CAP_CLASS,
               !(hidePageTitle && isFloatingCreateVisible) &&
                 headingRowClassName,
             )}
@@ -394,8 +403,10 @@ export const Catalog: FC<CatalogProps> = ({
       )}
 
       {isScrollToTopVisible && (
-        /* Stacked above the floating Create button (16px inset + 48px FAB +
-           16px gap) so neither covers the other. */
+        /*
+         * Stacked above the floating Create button (16px inset + 48px FAB +
+         * 16px gap) so neither covers the other.
+         */
         <div
           className={mergeClasses(
             'absolute inset-e-4 z-10',
@@ -415,125 +426,140 @@ export const Catalog: FC<CatalogProps> = ({
           isFloatingCreateVisible && 'pb-16',
         )}
       >
-        {isFavoritesVisible && (
-          <div className={FAVORITES_ROW_CLASS}>
-            {/* The slot holds both so the leaving skeleton fades out over the strip. */}
-            <div className="relative">
-              {favoritesLoading.showPlaceholder && (
-                <FavoritesSkeleton
-                  title={favoritesTitle}
-                  className={favoritesLoading.placeholderClassName}
-                  isLeaving={favoritesLoading.showContent}
-                />
-              )}
-              {favoritesLoading.showContent &&
-                (favorites.length > 0 || isFavoritesRendered) && (
-                  <div className={favoritesLoading.contentClassName}>
-                    <Favorites
-                      items={favorites}
-                      totalCount={favorites.length}
-                      title={favoritesTitle}
-                      onToggleFavorite={onToggleFavorite}
-                      isFavoriteVisible={isFavoriteVisible}
-                      onItemClick={onCardClick ?? handleOpenDetails}
-                      /* The placeholder already holds the strip's height, so a strip
-                         that takes over from it, during the crossfade included,
-                         skips its zero-height entrance. */
-                      isEnterAnimationEnabled={
-                        !isFavoritesSkeletonHandoff &&
-                        !favoritesLoading.showPlaceholder
-                      }
-                      isLeaving={isFavoritesLeaving}
-                      onExitComplete={handleFavoritesExitComplete}
-                      selectedItemId={selectedItemId}
-                      credentialsBadgeLoggedOutLabel={
-                        detailsTexts?.credentialsBadgeLoggedOutLabel
-                      }
-                      addToFavoritesAriaLabel={
-                        detailsTexts?.addToFavoritesAriaLabel
-                      }
-                      removeFromFavoritesAriaLabel={
-                        detailsTexts?.removeFromFavoritesAriaLabel
-                      }
-                      isPaginationHidden={isFavoritesPaginationHidden}
-                      renderFavoriteCard={renderFavoriteCard}
-                    />
-                  </div>
-                )}
-            </div>
-          </div>
-        )}
-
-        <div className={TOOLBAR_ROW_CLASS}>
-          {renderToolbar ? (
-            renderToolbar(toolbarProps)
-          ) : (
-            <Toolbar {...toolbarProps} />
+        {/* Full width caps the content column, not the scroller, so the
+            scrollbar stays at the page edge. */}
+        <div
+          className={mergeClasses(
+            CONTENT_COLUMN_CLASS,
+            isFullWidth && FULL_WIDTH_CONTENT_CAP_CLASS,
           )}
-        </div>
+        >
+          {isFavoritesVisible && (
+            <div className={FAVORITES_ROW_CLASS}>
+              {/* The slot holds both so the leaving skeleton fades out over the strip. */}
+              <div className="relative">
+                {favoritesLoading.showPlaceholder && (
+                  <FavoritesSkeleton
+                    title={favoritesTitle}
+                    className={favoritesLoading.placeholderClassName}
+                    isLeaving={favoritesLoading.showContent}
+                  />
+                )}
+                {favoritesLoading.showContent &&
+                  (favorites.length > 0 || isFavoritesRendered) && (
+                    <div className={favoritesLoading.contentClassName}>
+                      <Favorites
+                        items={favorites}
+                        totalCount={favorites.length}
+                        title={favoritesTitle}
+                        onToggleFavorite={onToggleFavorite}
+                        isFavoriteVisible={isFavoriteVisible}
+                        onItemClick={onCardClick ?? handleOpenDetails}
+                        /*
+                         * The placeholder already holds the strip's height, so a strip
+                         * that takes over from it, during the crossfade included,
+                         * skips its zero-height entrance.
+                         */
+                        isEnterAnimationEnabled={
+                          !isFavoritesSkeletonHandoff &&
+                          !favoritesLoading.showPlaceholder
+                        }
+                        isLeaving={isFavoritesLeaving}
+                        onExitComplete={handleFavoritesExitComplete}
+                        selectedItemId={selectedItemId}
+                        credentialsBadgeLoggedOutLabel={
+                          detailsTexts?.credentialsBadgeLoggedOutLabel
+                        }
+                        addToFavoritesAriaLabel={
+                          detailsTexts?.addToFavoritesAriaLabel
+                        }
+                        removeFromFavoritesAriaLabel={
+                          detailsTexts?.removeFromFavoritesAriaLabel
+                        }
+                        isPaginationHidden={isFavoritesPaginationHidden}
+                        renderFavoriteCard={renderFavoriteCard}
+                      />
+                    </div>
+                  )}
+              </div>
+            </div>
+          )}
 
-        {/* A lone tab is not a choice — with nothing to switch to, the row is
+          <div className={TOOLBAR_ROW_CLASS}>
+            {renderToolbar ? (
+              renderToolbar(toolbarProps)
+            ) : (
+              <Toolbar {...toolbarProps} />
+            )}
+          </div>
+
+          {/* A lone tab is not a choice — with nothing to switch to, the row is
             dropped rather than rendered as a single inert tab. `activeTab`
             still resolves to that one type, so the grid is unaffected. */}
-        {tabs.length > 1 && (
-          /* The tabs keep their natural width and the row scrolls sideways
-             when they outgrow a narrow screen, rather than each tab shrinking
-             until its label and count clip. The scrollbar is hidden, as in
-             the design; touch and trackpad swipes still scroll the row. The
-             gutter is a margin on the scroll box rather than padding, so the
-             row clips 16px in from the edge, in line with the search field,
-             whether or not it is scrolled. */
-          <div
-            ref={tabsRowRef}
-            className="mx-4 min-w-0 shrink-0 scrollbar-none overflow-x-auto desktop:mx-8"
-          >
-            <Tabs
-              tabListClassName="w-max min-w-full"
-              tabClassName="shrink-0 whitespace-nowrap"
-              tabs={tabs.map((tab) => ({
-                id: tab.id,
-                label:
-                  typeof tab.label === 'string' ? tab.label : String(tab.label),
-                count: isInitialBrowseLoad ? undefined : tabCounts[tab.id],
-              }))}
-              activeTabId={activeTab}
-              onTabChange={handleActiveTabChange}
-            />
-          </div>
-        )}
-        {/* The tabs are built from the items, so on the first load an invisible
+          {tabs.length > 1 && (
+            /*
+             * The tabs keep their natural width and the row scrolls sideways
+             * when they outgrow a narrow screen, rather than each tab shrinking
+             * until its label and count clip. The scrollbar is hidden, as in
+             * the design; touch and trackpad swipes still scroll the row. The
+             * gutter is a margin on the scroll box rather than padding, so the
+             * row clips 16px in from the edge, in line with the search field,
+             * whether or not it is scrolled.
+             */
+            <div
+              ref={tabsRowRef}
+              className="mx-4 min-w-0 shrink-0 scrollbar-none overflow-x-auto desktop:mx-8"
+            >
+              <Tabs
+                tabListClassName="w-max min-w-full"
+                tabClassName="shrink-0 whitespace-nowrap"
+                tabs={tabs.map((tab) => ({
+                  id: tab.id,
+                  label:
+                    typeof tab.label === 'string'
+                      ? tab.label
+                      : String(tab.label),
+                  count: isInitialBrowseLoad ? undefined : tabCounts[tab.id],
+                }))}
+                activeTabId={activeTab}
+                onTabChange={handleActiveTabChange}
+              />
+            </div>
+          )}
+          {/* The tabs are built from the items, so on the first load an invisible
             row holds their height and the skeleton does not shift down on reveal. */}
-        {tabs.length <= 1 && isInitialBrowseLoad && isTabRowHeld && (
-          <TabRowPlaceholder />
-        )}
-        <CatalogResults
-          resolvedTitles={resolvedTitles}
-          detailsTexts={detailsTexts}
-          renderEmptyState={renderEmptyState}
-          createMenuByTab={createMenuByTab}
-          renderCard={renderCard}
-          cardHeight={cardHeight}
-          onToggleFavorite={onToggleFavorite}
-          isFavoriteVisible={isFavoriteVisible}
-          columnVisibility={columnVisibility}
-          selectedItemId={selectedItemId}
-          browseLoading={browseLoading}
-          items={tabFiltered}
-          query={query}
-          filters={filters}
-          activeTab={activeTab}
-          folderSelection={folderSelection}
-          viewMode={viewMode}
-          listMountState={listMountState}
-          listViewRef={listViewRef}
-          onRowsScroll={handleRowsScroll}
-          onItemClick={onCardClick ?? handleOpenDetails}
-          isReadonly={isReadonly}
-          isFullWidth={isFullWidth}
-          isCreateButtonVisible={isCreateButtonVisible}
-          createButtonProps={createButtonProps}
-          featuredChipStyle={catalogStyles?.colors?.featuredChipStyle}
-        />
+          {tabs.length <= 1 && isInitialBrowseLoad && isTabRowHeld && (
+            <TabRowPlaceholder />
+          )}
+          <CatalogResults
+            resolvedTitles={resolvedTitles}
+            detailsTexts={detailsTexts}
+            renderEmptyState={renderEmptyState}
+            createMenuByTab={createMenuByTab}
+            renderCard={renderCard}
+            cardHeight={cardHeight}
+            onToggleFavorite={onToggleFavorite}
+            isFavoriteVisible={isFavoriteVisible}
+            columnVisibility={columnVisibility}
+            selectedItemId={selectedItemId}
+            browseLoading={browseLoading}
+            items={tabFiltered}
+            query={query}
+            filters={filters}
+            activeTab={activeTab}
+            folderSelection={folderSelection}
+            viewMode={viewMode}
+            listMountState={listMountState}
+            listViewRef={listViewRef}
+            onRowsScroll={handleRowsScroll}
+            onItemClick={onCardClick ?? handleOpenDetails}
+            isReadonly={isReadonly}
+            isFullWidth={isFullWidth}
+            isCreateButtonVisible={isCreateButtonVisible}
+            createButtonProps={createButtonProps}
+            featuredChipStyle={catalogStyles?.colors?.featuredChipStyle}
+          />
+        </div>
       </div>
 
       {detailsPanelItem != null && (

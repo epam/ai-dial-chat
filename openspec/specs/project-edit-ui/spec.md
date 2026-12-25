@@ -95,7 +95,7 @@ projectsApi.updateProject({
 });
 ```
 
-`contentVersion` is the value the loaded `ProjectDetailsDto` carries, not its `etag`: a project conversation written while the form is open does not change it, so chatting in another tab never makes the save fail (see the `project-detail-api` capability). The hook returns `{ save, isSubmitting }`, aborts the request on unmount, and normalizes failures with `getApiErrorDetails` into `{ status, code, requestId }`. The page sends the loaded `project.name`, regardless of the draft's name. No `description` is sent, and the BFF keeps the project's stored description (`project-detail-api`).
+`contentVersion` is the value the loaded `ProjectDetailsDto` carries, not its `etag`: a project conversation written while the form is open does not change it, so chatting in another tab never makes the save fail (see the `project-detail-api` capability). The hook returns `{ save, isSubmitting }`, aborts the request on unmount, and normalizes failures with `getApiErrorDetails` into `{ status, code, field, requestId }`, where `field` is the error body's `field` (see `project-create-ui`). The page sends the loaded `project.name`, regardless of the draft's name. No `description` is sent, and the BFF keeps the project's stored description (`project-detail-api`).
 
 The page maps outcomes as follows:
 
@@ -106,15 +106,15 @@ The page maps outcomes as follows:
   4. `navigate(getProjectViewRoute(response.id), { replace: true })`, so Back never returns to the stale edit URL.
 - **`409 name-taken`:** `errors.name` is set to `projects.create.errors.nameTaken` and announced; the disabled Name field is not focused, and the draft is kept.
 - **`409 project-changed`:** `showErrorNotification` with `projects.errors.changedElsewhere`, with a Reload action (`buttons.reload`). Reload calls `retry()` from `useProject`, which reseeds the form from the new `contentVersion`. The draft is kept until the user chooses Reload.
-- **`400`/`413` file codes** (`unsupported-file-type`, `file-too-large`, `capacity-exceeded`, `invalid-file-name`, `duplicate-file-name`, `too-many-files`, `unknown-file`): `errors.context`, through `mapProjectCreateError` (`apps/chat/src/utils/project-create-errors.ts`), which gains `unknown-file` → `projects.edit.errors.unknownFile`.
+- **`400`/`413` file codes** (`unsupported-file-type`, `file-too-large`, `capacity-exceeded`, `invalid-file-name`, `duplicate-file-name`, `too-many-files`, `unknown-file`): `errors.context`, through `getProjectCreateFormErrors` (`apps/chat/src/utils/project-create-errors.ts`), whose reason map gains `unknown-file` → `projects.edit.errors.unknownFile`. A file code that names a file in `field` follows `project-create-ui` exactly: `errors.context` is the per-file message from `labels.fileRejections`, and `errors.contextFileName` names the file, so its card is marked as rejected. Only newly added files are sent, so the marked card is always a new one, never a stored one.
 - **`400 invalid-name`:** the matching name message.
 - **`413 project-too-large`** (the stored `PROJECT.md` is over the BFF's manifest limit): `showErrorNotification` with `projects.edit.toast.tooLarge`, and the draft is kept.
 - **`428`, `403`, and anything else:** `showErrorNotification` with `projects.edit.toast.error`, and the draft is kept.
 
 #### Scenario: Over-long instructions cannot be saved
 
-- **WHEN** the user pastes instructions longer than 32000 characters
-- **THEN** the form shows the inline Instructions error and disables Save (see `project-create-ui`, "Instructions are limited to 32000 characters"), `updateProject` is not called, and no "Could not save the project" notification appears
+- **WHEN** the user pastes instructions longer than the configured maximum (default 32000 characters)
+- **THEN** the form shows the inline Instructions error and disables Save (see `project-create-ui`, "Instructions respect the configured character limit"), `updateProject` is not called, and no "Could not save the project" notification appears
 
 #### Scenario: Save without rename
 
@@ -145,6 +145,11 @@ The page maps outcomes as follows:
 
 - **WHEN** the project's `etag` changed after the edit page loaded because a project conversation was written, and its `contentVersion` did not
 - **THEN** the save sends the loaded `contentVersion` and succeeds, and no "changed by someone else" toast is shown
+
+#### Scenario: A rejected new file is named and marked on save
+
+- **WHEN** the user adds `bad.pdf` to an existing project and `updateProject` rejects with `400`, `code: 'unsupported-file-type'` and `field: 'bad.pdf'`
+- **THEN** the drop zone error names `bad.pdf`, the `bad.pdf` card is in the error state, no toast is shown, and removing the card clears the error
 
 ### Requirement: Project edit strings flow through react-i18next
 

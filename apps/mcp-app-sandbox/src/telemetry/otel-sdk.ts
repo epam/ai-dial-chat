@@ -19,7 +19,7 @@ import {
   ATTR_SERVICE_NAME,
   ATTR_SERVICE_VERSION,
 } from '@opentelemetry/semantic-conventions';
-import * as packageJson from '../../package.json';
+import packageJson from '../../package.json';
 import { isExcludedFromTelemetry } from './excluded-paths';
 import {
   MetricsExporter,
@@ -28,9 +28,10 @@ import {
 } from './otel-config';
 
 /*
- * `main.ts` imports this module first so `HttpInstrumentation` patches Node's `http` module
- * before Nest or Express can `require()` it. Do not reorder that import, and do not flip
- * `webpack.config.js`'s `optimization: false` without re-verifying this invariant.
+ * `main.ts` imports this module as its only static import and loads Nest and Express
+ * (`bootstrap.ts`) with a dynamic `import()` afterwards, so `sdk.start()` runs before either is
+ * evaluated. `tools/webpack-telemetry-entry-guard.cjs` fails the build when the entry chunk
+ * imports a package other than OpenTelemetry or a Node builtin.
  */
 
 /**
@@ -46,10 +47,15 @@ export const buildResource = (env: NodeJS.ProcessEnv): Resource => {
   });
 };
 
-/** Builds the generic HTTP server instrumentation; the sandbox makes no outbound requests. */
+/**
+ * Builds the generic HTTP server instrumentation. The sandbox makes no outbound requests, so
+ * client instrumentation is off: under the ES module bundle it would otherwise record the OTLP
+ * exporters' own POSTs as `http.client.request.duration` points.
+ */
 export const buildInstrumentations = (): Instrumentation[] => [
   new HttpInstrumentation({
     ignoreIncomingRequestHook: (req) => isExcludedFromTelemetry(req.url),
+    disableOutgoingRequestInstrumentation: true,
   }),
 ];
 

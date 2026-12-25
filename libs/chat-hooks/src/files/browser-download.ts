@@ -4,8 +4,10 @@ import {
   type DownloadDestination,
 } from './download-destination';
 
-/* RFC 5987 `filename*=UTF-8''…` carries the exact name; it wins over the
- * plain `filename`, which may be an ASCII-only fallback. */
+/*
+ * RFC 5987 `filename*=UTF-8''…` carries the exact name; it wins over the
+ * plain `filename`, which may be an ASCII-only fallback.
+ */
 const EXTENDED_FILENAME_RE = /filename\*\s*=\s*UTF-8''([^;\n]+)/i;
 
 const extractFilename = (contentDisposition: string | null): string | null => {

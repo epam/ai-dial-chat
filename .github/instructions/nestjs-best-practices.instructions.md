@@ -1,0 +1,1 @@
+../../.claude/rules/nestjs-best-practices.md

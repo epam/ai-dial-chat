@@ -31,8 +31,10 @@ export const toButtonKeyframes = (frames: ElfButtonFrame[]): Keyframe[] =>
     easing,
   }));
 
-/* One scene-owned layer beneath the renderer's SVG holds the button copy,
-   so the elf's boots and the cane's hook draw over it. */
+/*
+ * One scene-owned layer beneath the renderer's SVG holds the button copy,
+ * so the elf's boots and the cane's hook draw over it.
+ */
 const createButtonLayer = (host: HTMLElement): HTMLElement => {
   const layer = document.createElement('div');
   layer.setAttribute(BUTTON_LAYER_ATTRIBUTE, '');

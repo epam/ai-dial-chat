@@ -325,9 +325,11 @@ export class ForegroundGenerationLock {
     partialMessage: StoredMessage,
   ): Promise<ForegroundPersistenceFailure | undefined> {
     const annotations = partialMessage.custom_content?.annotations;
-    /* A stopped, aborted, or failed answer is reported with the terminal
+    /*
+     * A stopped, aborted, or failed answer is reported with the terminal
      * markers this write carried, so a client recovery save stores the same
-     * outcome instead of an answer that reads as completed ([#9370](https://github.com/epam/ai-dial-chat/issues/9370)). */
+     * outcome instead of an answer that reads as completed ([#9370](https://github.com/epam/ai-dial-chat/issues/9370)).
+     */
     const terminalMarker: GenerationPersistenceTerminalMarker | undefined =
       status === GenerationStatus.Done
         ? undefined
@@ -345,6 +347,7 @@ export class ForegroundGenerationLock {
     const mutate = (): ServerOwnedMessageFields => ({
       content: partialMessage.content,
       custom_content: partialMessage.custom_content,
+      custom_fields: partialMessage.custom_fields,
       responseId: partialMessage.responseId,
       streamErrorMessage: partialMessage.streamErrorMessage,
       wasStoppedByUser: partialMessage.wasStoppedByUser,

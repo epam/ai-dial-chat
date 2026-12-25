@@ -851,7 +851,7 @@ export type ArchiveItemDtoNodeTypeEnum =
  */
 export interface AttachGenerationDto {
   /**
-   * Conversation sub-path (bucket-stripped), e.g. "gpt-4o__My Chat".
+   * Plain conversation sub-path (not percent-encoded, bucket-stripped), e.g. "gpt-4o__My Chat".
    * @type {string}
    * @memberof AttachGenerationDto
    */
@@ -1837,6 +1837,19 @@ export interface ChatCompletionResponseDto {
 /**
  *
  * @export
+ * @interface ChatConfigDto
+ */
+export interface ChatConfigDto {
+  /**
+   * Budget id Chat charges its own DIAL Core calls to. Missing means the DIAL Core default. May name a budget the user no longer holds.
+   * @type {string}
+   * @memberof ChatConfigDto
+   */
+  budget?: string;
+}
+/**
+ *
+ * @export
  * @interface Check200Response
  */
 export interface Check200Response {
@@ -1932,6 +1945,12 @@ export interface ClientConfigDto {
    * @memberof ClientConfigDto
    */
   projectContextMaxFiles?: number;
+  /**
+   * Maximum Unicode code points in project instructions for saving and refinement.
+   * @type {number}
+   * @memberof ClientConfigDto
+   */
+  projectInstructionsMaxLength?: number;
   /**
    * Maximum bytes per skill file, including SKILL.md.
    * @type {number}
@@ -2813,6 +2832,12 @@ export interface ConversationMessageDto {
    * @memberof ConversationMessageDto
    */
   deploymentId?: string;
+  /**
+   * Raw custom fields in the DIAL wire format. `configuration` carries a key-value dictionary an assistant message uses to set tools-menu toggle values.
+   * @type {{ [key: string]: unknown }}
+   * @memberof ConversationMessageDto
+   */
+  customFields?: { [key: string]: unknown };
 }
 
 /**
@@ -3847,6 +3872,12 @@ export interface CreateScheduledTaskBodyDto {
    * @memberof CreateScheduledTaskBodyDto
    */
   description?: string;
+  /**
+   * DIAL settings of the task. Omitted on create, the task follows the Scheduled tasks default; omitted on update, the task keeps its budget.
+   * @type {ScheduledTaskDialDto}
+   * @memberof CreateScheduledTaskBodyDto
+   */
+  dial?: ScheduledTaskDialDto;
 }
 /**
  *
@@ -4126,6 +4157,18 @@ export interface CreatedScheduledTaskDto {
    * @memberof CreatedScheduledTaskDto
    */
   skillUrls?: Array<string>;
+  /**
+   * The task's DIAL settings: `budget` is the task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
+   * @type {ScheduledTaskDialDto}
+   * @memberof CreatedScheduledTaskDto
+   */
+  dial?: ScheduledTaskDialDto;
+  /**
+   * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
+   * @type {boolean}
+   * @memberof CreatedScheduledTaskDto
+   */
+  repauseFailed?: boolean;
 }
 
 /**
@@ -8184,11 +8227,17 @@ export interface OrgUnitsResponseDto {
  */
 export interface ProjectArtifactItemDto {
   /**
-   * File name under the project `artifacts/` folder.
+   * File basename for display, without its containing folders.
    * @type {string}
    * @memberof ProjectArtifactItemDto
    */
   name: string;
+  /**
+   * Full path relative to the project artifacts folder, used for downloads and identity; no segment starts with a dot. Always returned by this BFF; optional for older-server compatibility.
+   * @type {string}
+   * @memberof ProjectArtifactItemDto
+   */
+  path?: string;
   /**
    * Last update time, in epoch milliseconds.
    * @type {number}
@@ -8209,7 +8258,7 @@ export interface ProjectArtifactItemDto {
  */
 export interface ProjectArtifactListResponseDto {
   /**
-   * Files directly under `artifacts/`, newest first; nested paths are not listed.
+   * Visible files at every depth under artifacts, newest first; dotfiles and files inside dot-folders are excluded.
    * @type {Array<ProjectArtifactItemDto>}
    * @memberof ProjectArtifactListResponseDto
    */
@@ -8241,13 +8290,13 @@ export interface ProjectContextFileDto {
  */
 export interface ProjectConversationItemDto {
   /**
-   * Locator of the conversation, `projects/{bucket}/{projectPath}/conversations/{name}`; it is the conversation id.
+   * Locator of the conversation, `projects/{bucket}/{projectPath}/.conversations/{name}`; it is the conversation id.
    * @type {string}
    * @memberof ProjectConversationItemDto
    */
   id: string;
   /**
-   * File name under the project `conversations/` folder.
+   * File name under the project `.conversations/` folder.
    * @type {string}
    * @memberof ProjectConversationItemDto
    */
@@ -8303,7 +8352,7 @@ export interface ProjectConversationListResponseDto {
  */
 export interface ProjectConversationTitlesBodyDto {
   /**
-   * File names under the project `conversations/` folder, as listed in `name`. Duplicates are resolved once; names the project does not hold are omitted.
+   * File names under the project `.conversations/` folder, as listed in `name`. Duplicates are resolved once; names the project does not hold are omitted.
    * @type {Array<string>}
    * @memberof ProjectConversationTitlesBodyDto
    */
@@ -9192,7 +9241,7 @@ export interface RefineTextRequestDto {
    */
   purpose: TextRefinementPurpose;
   /**
-   * Exact nonblank draft. Unicode code point limits: skill/project Description 4000, task Description 500, application/toolset/prompt Description 2000, application Name 256, skill/task/prompt/project Instructions 32000.
+   * Exact nonblank draft. Unicode code point limits: skill/project Description 4000, task Description 500, application/toolset/prompt Description 2000, application Name 256, skill/task/prompt Instructions 32000, project Instructions use projectInstructionsMaxLength (default 32000, maximum 100000).
    * @type {string}
    * @memberof RefineTextRequestDto
    */
@@ -9732,6 +9781,44 @@ export interface SaveConversationBodyDto {
 /**
  *
  * @export
+ * @interface SaveScheduledTaskBudgetsRequestDto
+ */
+export interface SaveScheduledTaskBudgetsRequestDto {
+  /**
+   * Tasks whose budget changes, 1 to 500 per request, each task id at most once.
+   * @type {Array<ScheduledTaskBudgetChoiceDto>}
+   * @memberof SaveScheduledTaskBudgetsRequestDto
+   */
+  tasks: Array<ScheduledTaskBudgetChoiceDto>;
+}
+/**
+ *
+ * @export
+ * @interface SaveScheduledTaskBudgetsResponseDto
+ */
+export interface SaveScheduledTaskBudgetsResponseDto {
+  /**
+   * Schedules whose budget was written, including one whose re-pause then failed.
+   * @type {Array<string>}
+   * @memberof SaveScheduledTaskBudgetsResponseDto
+   */
+  updated: Array<string>;
+  /**
+   * The subset of `updated` that was paused and is active now because pausing it again failed. Their budget is saved.
+   * @type {Array<string>}
+   * @memberof SaveScheduledTaskBudgetsResponseDto
+   */
+  repauseFailed: Array<string>;
+  /**
+   *
+   * @type {Array<ScheduledTaskBudgetFailureDto>}
+   * @memberof SaveScheduledTaskBudgetsResponseDto
+   */
+  failed: Array<ScheduledTaskBudgetFailureDto>;
+}
+/**
+ *
+ * @export
  * @interface ScheduleCronDto
  */
 export interface ScheduleCronDto {
@@ -9772,6 +9859,108 @@ export interface ScheduleTriggerDto {
    * @memberof ScheduleTriggerDto
    */
   cron?: ScheduleCronDto;
+}
+/**
+ *
+ * @export
+ * @interface ScheduledTaskBudgetChoiceDto
+ */
+export interface ScheduledTaskBudgetChoiceDto {
+  /**
+   *
+   * @type {string}
+   * @memberof ScheduledTaskBudgetChoiceDto
+   */
+  id: string;
+  /**
+   * `null` makes the task follow the Scheduled tasks default; a string pins it to a budget the caller holds.
+   * @type {string}
+   * @memberof ScheduledTaskBudgetChoiceDto
+   */
+  budget: string | null;
+}
+
+/**
+ * `signInRequired` when DIAL Scheduler answered 403; `upstreamError` for anything else, including a schedule that is missing, deleted meanwhile or finished.
+ * @export
+ */
+export const ScheduledTaskBudgetFailureCode = {
+  SignInRequired: 'signInRequired',
+  UpstreamError: 'upstreamError',
+} as const;
+export type ScheduledTaskBudgetFailureCode =
+  (typeof ScheduledTaskBudgetFailureCode)[keyof typeof ScheduledTaskBudgetFailureCode];
+
+/**
+ *
+ * @export
+ * @interface ScheduledTaskBudgetFailureDto
+ */
+export interface ScheduledTaskBudgetFailureDto {
+  /**
+   *
+   * @type {string}
+   * @memberof ScheduledTaskBudgetFailureDto
+   */
+  id: string;
+  /**
+   * `signInRequired` when DIAL Scheduler answered 403; `upstreamError` for anything else, including a schedule that is missing, deleted meanwhile or finished.
+   * @type {ScheduledTaskBudgetFailureCode}
+   * @memberof ScheduledTaskBudgetFailureDto
+   */
+  code: ScheduledTaskBudgetFailureCode;
+}
+
+/**
+ *
+ * @export
+ * @interface ScheduledTaskBudgetItemDto
+ */
+export interface ScheduledTaskBudgetItemDto {
+  /**
+   *
+   * @type {string}
+   * @memberof ScheduledTaskBudgetItemDto
+   */
+  id: string;
+  /**
+   *
+   * @type {string}
+   * @memberof ScheduledTaskBudgetItemDto
+   */
+  displayName: string;
+  /**
+   * The task's explicit budget, or `null` when it follows the Scheduled tasks default.
+   * @type {string}
+   * @memberof ScheduledTaskBudgetItemDto
+   */
+  budget: string | null;
+}
+/**
+ *
+ * @export
+ * @interface ScheduledTaskBudgetListDto
+ */
+export interface ScheduledTaskBudgetListDto {
+  /**
+   *
+   * @type {Array<ScheduledTaskBudgetItemDto>}
+   * @memberof ScheduledTaskBudgetListDto
+   */
+  tasks: Array<ScheduledTaskBudgetItemDto>;
+}
+/**
+ *
+ * @export
+ * @interface ScheduledTaskDialDto
+ */
+export interface ScheduledTaskDialDto {
+  /**
+   * Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget, which in a request body must be one the caller holds. Required whenever `dial` is present.
+   * @type {string}
+   * @memberof ScheduledTaskDialDto
+   */
+  budget: string | null;
 }
 /**
  *
@@ -9881,6 +10070,18 @@ export interface ScheduledTaskDto {
    * @memberof ScheduledTaskDto
    */
   skillUrls?: Array<string>;
+  /**
+   * The task's DIAL settings: `budget` is the task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
+   * @type {ScheduledTaskDialDto}
+   * @memberof ScheduledTaskDto
+   */
+  dial?: ScheduledTaskDialDto;
+  /**
+   * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
+   * @type {boolean}
+   * @memberof ScheduledTaskDto
+   */
+  repauseFailed?: boolean;
 }
 
 /**
@@ -9903,6 +10104,7 @@ export const ScheduledTaskErrorCode = {
     'scheduledTaskInstructionsOrSkillRequired',
   ScheduledTaskDeploymentUnavailable: 'scheduledTaskDeploymentUnavailable',
   ScheduledTaskAdminConsentRequired: 'scheduledTaskAdminConsentRequired',
+  BudgetNotHeld: 'budgetNotHeld',
 } as const;
 export type ScheduledTaskErrorCode =
   (typeof ScheduledTaskErrorCode)[keyof typeof ScheduledTaskErrorCode];
@@ -9944,7 +10146,7 @@ export interface ScheduledTaskRunDto {
    */
   durationSeconds?: number;
   /**
-   *
+   * Conversation resource url of the run, each path segment percent-encoded once (the form of a conversation list id).
    * @type {string}
    * @memberof ScheduledTaskRunDto
    */
@@ -10031,6 +10233,19 @@ export interface ScheduledTaskValidationErrorDto {
  * @export
  */
 export type ScheduledTaskValidationErrorDtoMessage = Array<string> | string;
+/**
+ *
+ * @export
+ * @interface SchedulerConfigDto
+ */
+export interface SchedulerConfigDto {
+  /**
+   * Scheduled tasks default: the budget DIAL Scheduler charges a task that follows Default. Missing means the DIAL Core default. May name a budget the user no longer holds.
+   * @type {string}
+   * @memberof SchedulerConfigDto
+   */
+  budget?: string;
+}
 
 /**
  * Consent state of the DIAL_NATIVE scheduler external service: 'signed_out' when the administrator's application consent is missing or revoked, 'signed_in' when it is in place, and 'unknown' when the consent read itself failed (the offline-credentials status is still valid).
@@ -10057,7 +10272,7 @@ export interface SendCompletionDto {
    */
   generationId: string;
   /**
-   * Conversation path ({deploymentId}__{name}__{uuid}). May contain slashes.
+   * Plain conversation path (not percent-encoded), {deploymentId}__{name}__{uuid}. May contain slashes.
    * @type {string}
    * @memberof SendCompletionDto
    */
@@ -10719,7 +10934,7 @@ export interface StopCompletionDto {
    */
   generationId: string;
   /**
-   * Conversation path of the active generation.
+   * Plain conversation path (not percent-encoded) of the active generation.
    * @type {string}
    * @memberof StopCompletionDto
    */
@@ -11904,6 +12119,44 @@ export interface UpdateApplicationBodyDto {
 /**
  *
  * @export
+ * @interface UpdateBudgetsDto
+ */
+export interface UpdateBudgetsDto {
+  /**
+   * Chats budget: the budget Chat's own DIAL Core calls are charged to. A string sets it (a budget the caller holds), `null` clears it, an omitted field is left unchanged.
+   * @type {string}
+   * @memberof UpdateBudgetsDto
+   */
+  chat?: string | null;
+  /**
+   * Scheduled tasks default: the budget DIAL Scheduler charges a task that follows Default. A string sets it (a budget the caller holds), `null` clears it, an omitted field is left unchanged.
+   * @type {string}
+   * @memberof UpdateBudgetsDto
+   */
+  scheduler?: string | null;
+}
+/**
+ *
+ * @export
+ * @interface UpdateBudgetsResponseDto
+ */
+export interface UpdateBudgetsResponseDto {
+  /**
+   * The stored Chats budget after the write, `null` when unset.
+   * @type {string}
+   * @memberof UpdateBudgetsResponseDto
+   */
+  chat: string | null;
+  /**
+   * The stored Scheduled tasks default after the write, `null` when unset.
+   * @type {string}
+   * @memberof UpdateBudgetsResponseDto
+   */
+  scheduler: string | null;
+}
+/**
+ *
+ * @export
  * @interface UpdateDefaultBudgetRequestDto
  */
 export interface UpdateDefaultBudgetRequestDto {
@@ -12106,6 +12359,12 @@ export interface UpdateScheduledTaskBodyDto {
    * @memberof UpdateScheduledTaskBodyDto
    */
   description?: string;
+  /**
+   * DIAL settings of the task. Omitted on create, the task follows the Scheduled tasks default; omitted on update, the task keeps its budget.
+   * @type {ScheduledTaskDialDto}
+   * @memberof UpdateScheduledTaskBodyDto
+   */
+  dial?: ScheduledTaskDialDto;
 }
 /**
  *
@@ -12253,6 +12512,18 @@ export interface UpdatedScheduledTaskDto {
    * @memberof UpdatedScheduledTaskDto
    */
   skillUrls?: Array<string>;
+  /**
+   * The task's DIAL settings: `budget` is the task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
+   * @type {ScheduledTaskDialDto}
+   * @memberof UpdatedScheduledTaskDto
+   */
+  dial?: ScheduledTaskDialDto;
+  /**
+   * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
+   * @type {boolean}
+   * @memberof UpdatedScheduledTaskDto
+   */
+  repauseFailed?: boolean;
 }
 
 /**
@@ -12435,7 +12706,7 @@ export interface UsageHistoryModelEntryDto {
    */
   requests: number;
   /**
-   * Present only when narrowed to a budget with `breakdown` `root_nested`, on every named root (never on `other` or `unattributed`). The models that served the paid calls of this root in the window, by spend descending, then requests descending, then name. Their exact spend and requests sum to this entry's, except for paid calls ingested between the two DIAL Analytics reads, which can make them sum slightly above it. Each spend is rounded on its own, so the rounded values may differ from this entry's by up to 0.0000005 each. When the served-by read returns its limit of 1000 (root, model) pairs, the lowest-spend pairs may be cut, and a final `other` entry holds what the listed models leave of this entry.
+   * Present only when narrowed to a budget with `breakdown` `root_nested`, on every named root (never on `other` or `unattributed`). The models that served the paid calls of this root in the window, by spend descending, then requests descending, then name. Their exact spend and requests sum to this entry's, except for paid calls that become visible between the two DIAL Analytics reads, which can make them sum slightly above it or, on the hourly rollup, below it. Each spend is rounded on its own, so the rounded values may differ from this entry's by up to 0.0000005 each. When the served-by read returns its limit of 1000 (root, model) pairs, the lowest-spend pairs may be cut, and a final `other` entry holds what the listed models leave of this entry.
    * @type {Array<UsageHistoryServedByEntryDto>}
    * @memberof UsageHistoryModelEntryDto
    */
@@ -12544,24 +12815,40 @@ export type UsageHistoryUnavailableReason =
  */
 export interface UsageHistoryWindowDto {
   /**
-   * The requested period.
+   * The requested period; present exactly when the request named `period`.
    * @type {UsageHistoryPeriod}
    * @memberof UsageHistoryWindowDto
    */
-  name: UsageHistoryPeriod;
+  name?: UsageHistoryPeriod;
   /**
-   * Inclusive window start: 00:00:00.000Z of the current UTC day, ISO week Monday, or month 1st.
+   * `range`; present exactly when the request named `from` and `to`, instead of `name`.
+   * @type {UsageHistoryWindowKind}
+   * @memberof UsageHistoryWindowDto
+   */
+  kind?: UsageHistoryWindowKind;
+  /**
+   * Inclusive window start: 00:00:00.000Z of the current UTC day, ISO week Monday, or month 1st, or of the requested `from`.
    * @type {string}
    * @memberof UsageHistoryWindowDto
    */
   from: string;
   /**
-   * Exclusive window end: the request time.
+   * Exclusive window end: the request time, or, for a range that ended before the current UTC date, the 00:00:00.000Z after its last date (the `to` parameter, which is inclusive).
    * @type {string}
    * @memberof UsageHistoryWindowDto
    */
   to: string;
 }
+
+/**
+ * `range`; present exactly when the request named `from` and `to`, instead of `name`.
+ * @export
+ */
+export const UsageHistoryWindowKind = {
+  Range: 'range',
+} as const;
+export type UsageHistoryWindowKind =
+  (typeof UsageHistoryWindowKind)[keyof typeof UsageHistoryWindowKind];
 
 /**
  *
@@ -12582,19 +12869,19 @@ export interface UsageSessionEntryDto {
    */
   source: string;
   /**
-   * Client type from the `usage_client_identity` enrichment (for example `chat`, `claudecode`, `claudedesktop`, `codex`, `opencode`, `dialcli`): the largest value over the session's rows, so a session whose hops are labelled `chat` and a harness reads as the harness; `unknown` when the enrichment has no value.
+   * Client type from the `usage_client_identity` enrichment (for example `chat`, `claudecode`, `claudedesktop`, `codex`, `opencode`, `dialcli`): the largest value over the session's rows, so a session whose hops are labelled `chat` and a harness reads as the harness; `unknown` when the enrichment has no value. Read from the `user_sessions_daily` rollup, it is the largest client that started a chain (`root_client_type`): a nested call with a conversation id reads `chat`, or `scheduler` for a scheduled task.
    * @type {string}
    * @memberof UsageSessionEntryDto
    */
   client: string;
   /**
-   * `request_time` of the session's earliest counted row in the window, ISO-8601 UTC with milliseconds. A session that started before the window (with `date`, before that date) starts here at its first request in the window.
+   * `request_time` of the session's earliest counted row in the window, ISO-8601 UTC with milliseconds. A session that started before the window (with `date`, before that date) starts here at its first request in the window. Read from the rollup, it is the earliest call other than an MCP call of the rollup rows the session counts, such as the own call of an application that shares a row with its model call, so it can be a little earlier.
    * @type {string}
    * @memberof UsageSessionEntryDto
    */
   firstRequestAt: string;
   /**
-   * `request_time` of the session's latest counted row in the window (with `date`, on that date), ISO-8601 UTC with milliseconds. The elapsed time is `lastRequestAt − firstRequestAt`. DIAL Analytics stores a call minutes after it is made, and the enrichment adds about a minute, so newer calls may exist.
+   * `request_time` of the session's latest counted row in the window (with `date`, on that date), ISO-8601 UTC with milliseconds. The elapsed time is `lastRequestAt − firstRequestAt`. DIAL Analytics stores a call minutes after it is made, and the enrichment adds about a minute, so newer calls may exist; the rollup adds up to 5 minutes more. Read from the rollup, it is the latest call other than an MCP call of the rollup rows the session counts, so it can be a little later.
    * @type {string}
    * @memberof UsageSessionEntryDto
    */
@@ -12606,7 +12893,7 @@ export interface UsageSessionEntryDto {
    */
   turns: number;
   /**
-   * Number of counted rows: model calls, including those an application or router made and embedding calls. The usage history counts a user request to an application once; here each model call it made counts.
+   * Number of counted rows: model calls, including those an application or router made, embedding calls, and failed and refused calls, which add no spend. The usage history counts a user request to an application once; here each model call it made counts.
    * @type {number}
    * @memberof UsageSessionEntryDto
    */
@@ -12618,7 +12905,7 @@ export interface UsageSessionEntryDto {
    */
   spend: number;
   /**
-   * Prompt (input) tokens of the session's counted rows other than embedding calls, including the Anthropic Messages and OpenAI Responses calls of coding agents. DIAL Core accounts them the OpenAI way: this number includes `cachedPromptTokens`, so `cachedPromptTokens / promptTokens` is the cache hit rate, a lower bound when a provider reports no cache counters. Applications are not counted on top of their models. Present on every session only when the caller's DIAL Analytics schema of the usage log lists `prompt_tokens`, `cached_prompt_tokens` and `event_kind`; absent otherwise, not zero-filled.
+   * Prompt (input) tokens of the session's priced rows other than embedding calls, including the Anthropic Messages and OpenAI Responses calls of coding agents. DIAL Core accounts them the OpenAI way: this number includes `cachedPromptTokens`, so `cachedPromptTokens / promptTokens` is the cache hit rate, a lower bound when a provider reports no cache counters. Applications are not counted on top of their models. Present on every session only when the caller's DIAL Analytics schema of the source lists the token columns: `prompt_tokens`, `cached_prompt_tokens` and `event_kind` on the usage log, `prompt_tokens` and `cached_prompt_tokens` on the `user_sessions_daily` rollup; absent otherwise, not zero-filled.
    * @type {number}
    * @memberof UsageSessionEntryDto
    */
@@ -12630,7 +12917,7 @@ export interface UsageSessionEntryDto {
    */
   cachedPromptTokens?: number;
   /**
-   * Number of the caller's own MCP tool calls through DIAL in the window (with `date`, on that date) that carried this session's id: DIAL Analytics rows with `event_kind` `mcp` and `mcp_method` `tools/call`, whatever their price. MCP protocol requests (`initialize`, `tools/list`, notifications) are not counted, and neither is a call whose request DIAL Analytics could not read the method from. MCP calls carry no budget, so this is never narrowed to one: a session can show tool calls that no budget paid for. Present on every session only when the caller's DIAL Analytics schema of the usage log lists `event_kind` and `mcp_method` and the count was read; absent otherwise, not zero-filled.
+   * Number of the caller's own MCP tool calls through DIAL in the window (with `date`, on that date) that carried this session's id: DIAL Analytics rows with `event_kind` `mcp` and `mcp_method` `tools/call` (on the `user_sessions_daily` rollup, the sum of its `mcp_tool_calls`), whatever their price. MCP protocol requests (`initialize`, `tools/list`, notifications) are not counted, and neither is a call whose request DIAL Analytics could not read the method from. MCP calls carry no budget, so this is never narrowed to one: a session can show tool calls that no budget paid for. Present on every session only when the caller's DIAL Analytics schema of the source lists its columns (`event_kind` and `mcp_method` on the usage log, `mcp_tool_calls` on the rollup) and the count was read; absent otherwise, not zero-filled.
    * @type {number}
    * @memberof UsageSessionEntryDto
    */
@@ -12680,12 +12967,28 @@ export interface UsageSessionsDailyEntryDto {
    */
   sessions: number;
   /**
-   * Time in sessions on that date, in milliseconds: for each session counted on that date, the time from its first to its last counted request on that date (pauses included), summed over those sessions. It covers every session of the window, not only the listed ones; a session active across midnight adds its span on each date, never the gap across midnight.
+   * Time in sessions on that date, in milliseconds: for each session counted on that date, the time from its first to its last counted request on that date (pauses included), summed over those sessions. It covers every session of the window, not only the listed ones; a session active across midnight adds its span on each date, never the gap across midnight. Read from the rollup, the span covers every call other than MCP calls of the rollup rows the session counts, so it can be a little longer.
    * @type {number}
    * @memberof UsageSessionsDailyEntryDto
    */
   durationMs: number;
 }
+
+/**
+ *
+ * @export
+ */
+export const UsageSessionsSort = {
+  LatestDesc: 'latest_desc',
+  LatestAsc: 'latest_asc',
+  SpendDesc: 'spend_desc',
+  SpendAsc: 'spend_asc',
+  RequestsDesc: 'requests_desc',
+  RequestsAsc: 'requests_asc',
+} as const;
+export type UsageSessionsSort =
+  (typeof UsageSessionsSort)[keyof typeof UsageSessionsSort];
+
 /**
  *
  * @export
@@ -12705,7 +13008,7 @@ export interface UsageSessionsTotalsDto {
    */
   turns: number;
   /**
-   * Number of counted rows: model calls, including those an application or router made and embedding calls. The usage history counts a user request to an application once; here each model call it made counts. Over every session of the window.
+   * Number of counted rows: model calls, including those an application or router made, embedding calls, and failed and refused calls, which add no spend. The usage history counts a user request to an application once; here each model call it made counts. Over every session of the window.
    * @type {number}
    * @memberof UsageSessionsTotalsDto
    */
@@ -12719,7 +13022,7 @@ export interface UsageSessionsTotalsDto {
 }
 
 /**
- * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response. `sessions_unsupported`: the caller's DIAL Analytics schema of the usage log does not list the session columns (the recommended catalog's `usage_client_identity` enrichment and `trace_id`). `budget_unsupported`: a budget was requested, but that schema does not list its columns. The `budget` parameter also needs `budget_assignment`, so `costObject` with `policy` can still be available when it is not.
+ * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log or the `user_sessions_daily` rollup it has, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response. `sessions_unsupported`: the caller's DIAL Analytics schema of the usage log does not list the session columns (the recommended catalog's `usage_client_identity` enrichment and `trace_id`). `budget_unsupported`: a budget was requested, but that schema does not list its columns. The `budget` parameter also needs `budget_assignment`, so `costObject` with `policy` can still be available when it is not.
  * @export
  */
 export const UsageSessionsUnavailableReason = {
@@ -12771,7 +13074,7 @@ export interface UsageSessionsWindowDto {
  */
 export interface UsageSessionsWithoutSessionDto {
   /**
-   * Number of priced model calls of the window, in the same scope, that have no session id: from clients that send no conversation or session id, model calls an application made below a coding-agent session (DIAL Core does not pass the harness header on), and calls ingested in the last minute or so, which the enrichment has not reached yet.
+   * Number of counted model calls of the window, in the same scope, that have no session id: from clients that send no conversation or session id, model calls an application made below a coding-agent session (DIAL Core does not pass the harness header on), and calls ingested in the last minute or so, which the enrichment has not reached yet.
    * @type {number}
    * @memberof UsageSessionsWithoutSessionDto
    */
@@ -13072,6 +13375,18 @@ export interface UserConfigDto {
    * @memberof UserConfigDto
    */
   skills: SkillsConfigDto;
+  /**
+   * Present only after a Chats budget was stored.
+   * @type {ChatConfigDto}
+   * @memberof UserConfigDto
+   */
+  chat?: ChatConfigDto;
+  /**
+   * Present only after a Scheduled tasks default was stored.
+   * @type {SchedulerConfigDto}
+   * @memberof UserConfigDto
+   */
+  scheduler?: SchedulerConfigDto;
 }
 /**
  *
@@ -13246,13 +13561,13 @@ export interface UserUsageHistoryResponseDto {
  */
 export interface UserUsageSessionsResponseDto {
   /**
-   * Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `withoutSession`, `daily`, `sessions` and `truncated` are present (and `budget` when the request named one). `false`: only `reason` is present.
+   * Whether DIAL Analytics answered. `true`: `period`, `currency`, `sessions` and `truncated` are present; `totals`, `withoutSession` and `daily` on a first page (a request without `cursor`); `nextCursor` when `truncated` is `true`; and `budget` when the request named one. `false`: only `reason` is present.
    * @type {boolean}
    * @memberof UserUsageSessionsResponseDto
    */
   available: boolean;
   /**
-   * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response. `sessions_unsupported`: the caller's DIAL Analytics schema of the usage log does not list the session columns (the recommended catalog's `usage_client_identity` enrichment and `trace_id`). `budget_unsupported`: a budget was requested, but that schema does not list its columns. The `budget` parameter also needs `budget_assignment`, so `costObject` with `policy` can still be available when it is not.
+   * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log or the `user_sessions_daily` rollup it has, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response. `sessions_unsupported`: the caller's DIAL Analytics schema of the usage log does not list the session columns (the recommended catalog's `usage_client_identity` enrichment and `trace_id`). `budget_unsupported`: a budget was requested, but that schema does not list its columns. The `budget` parameter also needs `budget_assignment`, so `costObject` with `policy` can still be available when it is not.
    * @type {UsageSessionsUnavailableReason}
    * @memberof UserUsageSessionsResponseDto
    */
@@ -13276,35 +13591,41 @@ export interface UserUsageSessionsResponseDto {
    */
   currency?: string;
   /**
-   * Present only when `available` is `true`. Every session of the window. Counted rows are the caller's priced model calls of the window (a `deployment_price`, as DIAL Core writes it for a call that cost something) at every depth of the call chain, with a session id from the `usage_client_identity` enrichment of DIAL Analytics; narrowed to a budget, only the calls that budget paid for. Application, router, MCP and route rows, failed and refused calls, and calls to a model without pricing carry no price and are not counted.
+   * Present only when `available` is `true` on a first page (a request without `cursor`). Every session of the window. Counted rows are the caller's model calls of the window at every depth of the call chain, with a session id from the `usage_client_identity` enrichment of DIAL Analytics: calls with a `deployment_price` or a budget outcome, and chat-completions, Messages, Responses or embedding calls that failed outside an application, the rule of the `user_sessions_daily` rollup. Narrowed to a budget, the calls that budget paid for, failed ones included. Application, router, MCP, route and token-count rows are not model calls and are not counted. Every figure comes from the `user_sessions_daily` rollup when the caller's DIAL Analytics schema of it lists the request's columns, and from the usage log otherwise. The rollup does not count a priced call without a budget outcome whose `event_kind` is neither `llm_call` nor `embedding` (Messages and Responses calls ingested before DIAL Analytics 0.24.0) as a request or a turn. When the caller's schema of the usage log does not list `event_kind`, `success`, `deployment` or `budget_outcome`, the usage log counts no failed call without a price, nor, without `budget_outcome`, a refused one.
    * @type {UsageSessionsTotalsDto}
    * @memberof UserUsageSessionsResponseDto
    */
   totals?: UsageSessionsTotalsDto;
   /**
-   * Present only when `available` is `true`. The priced model calls of the window that no session lists, so a client can say what the list leaves out.
+   * Present only when `available` is `true` on a first page (a request without `cursor`). The counted model calls of the window that no session lists, so a client can say what the list leaves out.
    * @type {UsageSessionsWithoutSessionDto}
    * @memberof UserUsageSessionsResponseDto
    */
   withoutSession?: UsageSessionsWithoutSessionDto;
   /**
-   * Present only when `available` is `true`. One entry per UTC date of the window, ascending, zero-filled (exactly one with `date`); the busiest day is the entry with the most sessions.
+   * Present only when `available` is `true` on a first page (a request without `cursor`). One entry per UTC date of the window, ascending, zero-filled (exactly one with `date`); the busiest day is the entry with the most sessions.
    * @type {Array<UsageSessionsDailyEntryDto>}
    * @memberof UserUsageSessionsResponseDto
    */
   daily?: Array<UsageSessionsDailyEntryDto>;
   /**
-   * Present only when `available` is `true`. At most the 100 sessions with the latest `lastRequestAt`, latest first, then by `id`. Every figure of a session counts only its rows of the window: with `date`, that date's, so the sessions add up to the date's `totals`. There is no search or offset: filter this page, and read `truncated` to know whether it is partial.
+   * Present only when `available` is `true`. At most `limit` sessions (100 by default) of the whole window in the order of `sort`: by default the latest `lastRequestAt` first, then by `id`. Every figure of a session counts only its rows of the window: with `date`, that date's, so the sessions add up to the date's `totals`. There is no search, title filter or offset: read `truncated` to know whether the page is partial.
    * @type {Array<UsageSessionEntryDto>}
    * @memberof UserUsageSessionsResponseDto
    */
   sessions?: Array<UsageSessionEntryDto>;
   /**
-   * Present only when `available` is `true`. Whether the window has more sessions than `sessions` lists; `totals` and `daily` always cover them all.
+   * Present only when `available` is `true`. Whether the window has more sessions after `sessions` in the order of `sort`; the first page's `totals` and `daily` cover them all.
    * @type {boolean}
    * @memberof UserUsageSessionsResponseDto
    */
   truncated?: boolean;
+  /**
+   * Present when `truncated` is `true`, unless the cursor would be longer than 8192 characters: the last listed session id takes about 6000 bytes of its UTF-8 (fewer where JSON escapes a character). Send it back as `cursor`, with the same `period` or `date`, budget and `sort`, to read the page after this one. Opaque: it keeps the first page's window end, so every later page reads the same window. A walk lists every session of a window that no longer changes. While calls still arrive on the sessions rollup, a session whose key changes moves: in a descending sort it moves in front of the cursor and is skipped for the rest of the walk, in an ascending sort it can be listed twice. Key sessions by `id`, and read the first page again when the walk must be complete. A week or month that rolls over ends the walk (`400`).
+   * @type {string}
+   * @memberof UserUsageSessionsResponseDto
+   */
+  nextCursor?: string;
 }
 
 /**
@@ -13409,7 +13730,7 @@ export interface VersionStatusEntryDto {
  */
 export interface WatchConversationBodyDto {
   /**
-   * Conversation sub-path (bucket-stripped), e.g. "gpt-4o__My Chat".
+   * Plain conversation sub-path (not percent-encoded, bucket-stripped), e.g. "gpt-4o__My Chat".
    * @type {string}
    * @memberof WatchConversationBodyDto
    */

@@ -7,12 +7,12 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import { FeatureKey } from '../app-config/feature-flags/feature-key.enum';
 import { FeatureGuard } from '../app-config/feature-flags/feature.guard';
 import { ForbidFeature } from '../app-config/feature-flags/forbid-feature.decorator';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import { type HttpRequest } from '../http';
 import { GetPublishRulesQueryDto } from './dto/get-publish-rules-query.dto';
 import { PublishRulesResultDto } from './dto/publish-rules-result.dto';
 import { PublishRulesService } from './publish-rules.service';
@@ -69,7 +69,7 @@ export class PublishRulesController {
       'The session user bucket could not be resolved because DIAL Core is unavailable (raised by session authentication; an unreachable DIAL Core during the call itself is reported as 502)',
   })
   async getRules(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() { folderPath }: GetPublishRulesQueryDto,
   ): Promise<PublishRulesResultDto> {
     const { at } = req.user as SessionUser;

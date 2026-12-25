@@ -27,7 +27,7 @@ It already includes the styles of the publish flow from `@epam/ai-dial-publish-p
 ## Peer Dependencies
 
 - `react`
-- `@epam/ai-dial-ui-kit` ^0.17.7 (requires the public `/grid` entry)
+- `@epam/ai-dial-ui-kit` ^0.17.10 (requires the public `/grid` entry)
 - `@epam/ai-dial-chat-shared`
 
 `ag-grid-community` and `@epam/ai-dial-publish-panel` are normal package
@@ -264,21 +264,30 @@ render, as do search, sort, filters, tabs, and the details tabs.
 `Card`, `CardGrid`, `ListView`, and `DetailsPanel` each accept `isReadonly`
 directly too, for hosts composing their own layout instead of using `Catalog`.
 
-#### Full-width Browse content
+#### Full-width layout
 
 By default the Browse content — the card grid and the list view — sits in a
-centered column capped at 1180 px, so a wide screen shows empty gutters on both
-sides while the title, favorites strip, toolbar, and tabs above it already span
-the full width. `isFullWidth` removes that cap:
+centered column capped at 1180 px, while the title, favorites strip, toolbar,
+and tabs above it span the full width. `isFullWidth` switches to the
+full-width layout:
 
 ```tsx
 <Catalog items={catalogItems} favorites={favoriteItems} isFullWidth />
 ```
 
-The 32 px side padding stays either way; only the centered cap goes. Because
-the column count is derived from the container's width, the wider container
-also yields more card columns (4 instead of 3 once the grid area passes
-1280 px).
+- The heading and the whole content column (favorites, toolbar, tabs, grid and
+  list) take the container's width up to a centered 1600 px; the scroll
+  container stays full width, so its scrollbar stays at the edge.
+- The card grid shows as many columns of at least 372 px, 20 px apart, as fit,
+  instead of the fixed 1/2/3/4-column breakpoints. The favorites grid always
+  fits as many cards of at least 360 px as its own width holds. Below one
+  minimum width a single column takes the whole width.
+- At a 1920 px viewport that gives four favorites columns and three card
+  columns; wider screens keep the 1600 px column centered.
+
+`apps/chat` sets it on the `/catalog` page; the catalog picker modals keep the
+1180 px cap and the fixed breakpoints, since the modal itself is at most
+1200 px wide. The 32 px side padding stays either way.
 
 #### Controlling tabs and Topics options independently of `items`
 
@@ -784,7 +793,7 @@ const searchInputRef = useRef<HTMLInputElement>(null);
 
 While `isLoading` is set, `Catalog` keeps its heading, toolbar and tabs and reserves the results slot with an invisible card-grid skeleton. `useSkeletonTiming` applies the kit's delay and minimum display duration, then crossfades into the results: the leaving skeleton fades out over them while they fade in, inside one results slot. Fast responses never flash a skeleton. On the first load, while the results placeholder is up, the toolbar and tabs show no counts, even for a partial response, and an invisible tab row holds the tab-row height while fewer than two tabs are known. Pass `isTabRowHeld={false}` (default `true`) when the host shows a single entity type: its catalog never builds a tab row, so none is held. `isFavoritesLoading` independently applies the same timing to the Favorites strip; its heading is hidden together with the placeholders during the delay, and the skeleton crossfades into the strip when there are favorites. Each skeleton is one shimmering region, not one per card. Empty states are deferred until the results are shown.
 
-An always-mounted `LiveRegion` announces `titles.loadingLabel` (default `'Loading catalog'`) only once a skeleton is visible, and only once when results and favorites load together. Browse placeholders use the loaded grid's container-width column calculation and the same width cap, including the four-column full-width layout.
+An always-mounted `LiveRegion` announces `titles.loadingLabel` (default `'Loading catalog'`) only once a skeleton is visible, and only once when results and favorites load together. Browse placeholders use the loaded grid's container-width column calculation and the same width cap, including the full-width layout's 372 px minimum card width.
 
 `isSkeletonDelayed` (default `true`) makes both skeletons wait for the kit's show delay. Pass `false` only for a catalog inside an already-open dialog whose `Suspense` fallback, [`CatalogSelectorSkeleton`](#catalogselectorskeleton), was actually drawn before the catalog mounted: the catalog then draws its skeletons at once, carrying on the fallback's, instead of leaving the slots blank for the delay and drawing them a second time. When the chunk was already loaded and no fallback was drawn, keep the delay, or a fast load flashes the skeleton. A drawn skeleton still keeps its minimum display duration.
 
@@ -834,9 +843,9 @@ import { CardGrid } from '@epam/ai-dial-catalog';
 Pass `query` so each card highlights the matched text — the grid forwards it to
 `Card`, which renders the match through the shared `Highlight` component.
 
-Set `isFullWidth` when the grid is rendered without the 1180 px content cap. It
-only sharpens the column-count guess used for the first paint; the measured
-container width always wins afterwards.
+Set `isFullWidth` when the grid is rendered in the full-width layout: columns
+are then as many 372 px cards as fit in the measured container, and the
+first-paint guess assumes the 1600 px column.
 
 ### CardGridSkeleton
 
@@ -953,9 +962,10 @@ header staying in view. Give the parent a definite height (a flex child with
 The table frame, header and row dividers come from the `Grid` theme: the list
 renders the kit's `GridAppearance.Chat`, a borderless 12px card with the MD
 shadow and inset row dividers. Outside multi-select, the selected row keeps its
-regular background and is framed with a 1.5px `--stroke-accent` border, the same
-outline-only look as a selected card. `styles.colors` (`ListViewColors`) covers cell content only:
-`starFilled`, `folderIcon`, `nameText` and `versionText`. With no items, the grid
+regular background and is framed with a 1.5px border, the same outline-only
+look as a selected card. `styles.colors` (`ListViewColors`) covers cell content
+and that frame: `starFilled`, `folderIcon`, `nameText`, `versionText` and
+`selectedRowBorder` (default `--stroke-accent`). With no items, the grid
 shows its own empty state from `emptyStateTitle` (default `'No results'`) and
 `emptyStateDescription`. The message is announced only with `isEmptyStateLive`
 (default `false`); `Catalog` sets it when a search or topic filter left the tab
@@ -1188,7 +1198,10 @@ const ref = useListRemoveFocus<HTMLElement>(items.length);
 ### Favorites
 
 Renders the user's favorited items in a dedicated, paginated section. On
-desktop it is a grid of up to two rows per page; below the desktop breakpoint
+desktop it is a grid of up to two rows per page, with as many columns of at
+least 360 px as fit in the section's own width — the exported
+`useFavColumns(containerRef?)` hook computes that count; with no container it
+keeps the window breakpoints (≥1024 px → 4, ≥640 px → 2, else 1); below the desktop breakpoint
 every favorite sits in a single row the user swipes through, and the pager
 steps that row one card at a time. Pass `isPaginationHidden` to drop the pager:
 the desktop grid then shows every favorite at once and the mobile row is only
@@ -1214,6 +1227,19 @@ import { Favorites } from '@epam/ai-dial-catalog';
 ### FavoriteCard
 
 A single favorite tile, exported for hosts composing their own favorites layout.
+It shows the entity type, the name on one line and the version on one line
+below it, with the star at the end of the version row. It does not render
+`item.lastUsed`.
+
+### AppIdentity
+
+The logo + name block shared by `Card` and `FavoriteCard`. The name always takes
+the full row; the version, `lastUsed` and `lastUsedTrailing` share the meta row
+below it, the version on one line and truncated with a tooltip. The name wraps
+onto at most two lines; `isNameOneLine` (default `false`) keeps it on one, as
+`FavoriteCard` does. Either way the full name shows in a tooltip once it is
+clipped, and `size` sets only the logo size. `type` is optional: without it no type label is drawn, which is
+how the Browse `Card` renders (the Featured chip still follows the active tab).
 
 A clickable `FavoriteCard` (and the browse-grid `Card`) stays an unroled
 `<article>`: the pointer clicks the card itself, and keyboard and
@@ -2673,19 +2699,25 @@ icon and ignores Escape and outside clicks; declining is the way out. The popup
 closes when both `rows` and `consentRows` are empty; its hidden announcement
 region stays mounted so the final decision is still announced.
 
-`ResourceConsentOrigin` is exported for host-resolved consent presentation:
+`ResourceConsentOrigin` remains exported for host-side origin classification:
 `Own` (`'own'`), `Published` (`'published'`), `Administrators`
-(`'administrators'`) and `Shared` (`'shared'`). The host supplies the origin;
-the catalog never looks up the current user or the application's bucket.
+(`'administrators'`) and `Shared` (`'shared'`). The consent card does not display
+the origin or look up the current user or the application's bucket.
 
 **Resource consent.** `consentRows` defaults to `[]`. Each exported
-`SigninConsentRow` model holds `id`, `displayName`, optional `iconUrl`, the full
-`applicationId`, `origin`, `isReadOnly`, `hasAdminRights`, `isLoading`, optional
+`SigninConsentRow` model holds `id`, `displayName`, optional `iconUrl`, `isLoading`, optional
 `loadErrorMessage`, `isProcessing`, `isReportRetry` and optional `errorMessage`.
 The internal memoized row receives only resolved values and callbacks; it never
 fetches data. One consent alone uses `consentTitle(name)` and Decline/Allow in the
 footer. Mixed lists and multiple consents use `multipleRequestsTitle(total)`
 and list consents after sign-ins. Sign-in-only titles and actions are unchanged.
+Each consent card centers the avatar and application name in a horizontal row,
+without the resource path or origin label. A horizontal divider separates that
+identity from the secondary permission introduction and two outlined-icon rows:
+files and conversations (folder) and prompts and applications (chat bubble).
+Permission icons share the avatar's inline-start edge, with the
+same token-based icon-to-label spacing. All content stays inside the existing
+card; the popup title, size, footer and consent actions are unchanged.
 
 Bind `onAllowConsent`, `onRefuseConsent`, `onRetryConsentLoad` and
 `onRetryConsentReport` to the host's headless actions. Load errors retry only
@@ -2696,34 +2728,35 @@ Processing disables both actions. A report retry cannot reverse the decision.
 remembering consent refusals. It is disabled while a consent is processing or
 awaiting a report retry, so it cannot reverse an in-flight grant.
 
-Only access details load behind a two-line kit skeleton, independently timed
-with `useSkeletonTiming` and crossfaded into content. Name, avatar, full id,
-origin and Decline remain real. The dialog's always-mounted `LiveRegion` sits
+The consent status check reserves no description space and draws no skeleton:
+it controls action availability rather than loading visible row content.
+Name, avatar, permission copy and Decline remain real. Slow checks are announced
+using the kit's `useSkeletonTiming` delay without rendering a placeholder.
+It sets `minDuration: 0`, so an immediate retry starts its own announcement delay
+and a fast retry never inherits the previous check's loading announcement.
+Errors and Retry appear only after the check ends, without a minimum skeleton wait.
+The dialog's always-mounted `LiveRegion` sits
 outside the popup and announces timed loading, errors and the host's
 `statusMessage`, including after the last row closes. Actions stack on phones
 and use an inline row from 768px; identity and actions follow document direction.
 
 Consent labels and their English defaults are:
 
-| Label                          | Default                                                         |
-| ------------------------------ | --------------------------------------------------------------- |
-| `consentTitle(name)`           | `{{name}} wants access to your data`                            |
-| `multipleRequestsTitle(count)` | `{{count}} requests need your answer`                           |
-| `accessAll`                    | Access to all your data in DIAL with your rights                |
-| `accessReadOnly`               | Read only                                                       |
-| `accessAdminRights`            | Including administrator rights                                  |
-| `originOwn`                    | Your application                                                |
-| `originPublished`              | Published application                                           |
-| `originAdmin`                  | From administrators                                             |
-| `originShared`                 | Shared application                                              |
-| `allow`, `refuse`              | Allow, Decline                                                  |
-| `loadingLabel(name)`           | `Loading access details for {{name}}`                           |
-| `loadFailed`                   | Could not load access details. Try again.                       |
-| `reportFailed`                 | Could not confirm your answer. Try again.                       |
-| `grantFailed(name)`            | `Could not allow access for {{name}}. The request was refused.` |
-| `statusAllowed(name)`          | `Access allowed for {{name}}.`                                  |
-| `statusRefused(name)`          | `Access refused for {{name}}.`                                  |
-| `statusExpired(name)`          | `The request from {{name}} expired.`                            |
+| Label                              | Default                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------- |
+| `consentTitle(name)`               | `{{name}} wants access to your data`                                            |
+| `multipleRequestsTitle(count)`     | `{{count}} requests need your answer`                                           |
+| `permissionsDescription`           | The application will have access to your data with your permissions, including: |
+| `filesAndConversationsPermission`  | Files and conversations                                                         |
+| `promptsAndApplicationsPermission` | Prompts and applications                                                        |
+| `allow`, `refuse`                  | Allow, Decline                                                                  |
+| `loadingLabel(name)`               | `Loading access details for {{name}}`                                           |
+| `loadFailed`                       | Could not load access details. Try again.                                       |
+| `reportFailed`                     | Could not confirm your answer. Try again.                                       |
+| `grantFailed(name)`                | `Could not allow access for {{name}}. The request was refused.`                 |
+| `statusAllowed(name)`              | `Access allowed for {{name}}.`                                                  |
+| `statusRefused(name)`              | `Access refused for {{name}}.`                                                  |
+| `statusExpired(name)`              | `The request from {{name}} expired.`                                            |
 
 Retry reuses `labels.retry`. Outcome label functions let hosts build
 `statusMessage` from their consent announcements.
@@ -2896,9 +2929,11 @@ back to generic text without it; each label defaults to its English text.
 (`--bg-layer-base`), `successText` (`--text-success`), `waitingBackground`
 (`--bg-layer-sunken`), `progressTrackBackground` (`--stroke-tertiary`) and
 `progressBarBackground` (`--text-success`) as `--cat-signin-*` custom properties
-inside the popup. `consentAccessText` sets the access text through
-`--cat-signin-consent-access-text`, defaulting to `--text-primary`. Consent rows
-reuse the existing card, identity, hint and error color channels.
+inside the popup. Consent rows reuse the existing card, identity, hint and error
+color channels. `consentDividerBorder` overrides `--cat-signin-consent-divider-border`
+(default: inherited card border), and `consentPermissionText` overrides
+`--cat-signin-consent-permission-text` (default: `--text-primary`). The consent
+introduction uses `hintText`, preserving the secondary text styling.
 Typography props: `descriptionClassName` (`'dial-small-text'`), `nameClassName`
 (`'dial-body-semi-text'`), `errorClassName` (`'dial-small-text'`),
 `hintClassName` (`'dial-small-text'`, also used for the version),
@@ -2906,9 +2941,10 @@ Typography props: `descriptionClassName` (`'dial-small-text'`), `nameClassName`
 heading), `waitingTitleClassName` (`'dial-body-semi-text'`, the waiting panel
 heading), `privacyClassName` (`'dial-tiny-text'`, the privacy note) and
 `progressClassName` (`'dial-tiny-text'`, the done count of the list).
-`consentAccessClassName` defaults to `'dial-small-text'`;
 `consentAvatarClassName` and `consentActionClassName` default to
 `'dial-small-semi-text'` for avatar initials and actions respectively.
+`consentPermissionClassName` defaults to `'dial-small-text'` for the permission
+rows. `hintClassName` also styles the consent introduction.
 
 ## Responsive menus and details
 

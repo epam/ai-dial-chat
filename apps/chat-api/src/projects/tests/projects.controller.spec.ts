@@ -170,8 +170,10 @@ describe('ProjectsController (integration)', () => {
   });
 
   it('gates the whole controller behind FeatureGuard and projectsEnabled', () => {
-    /* The HTTP tests override FeatureGuard, so this reflection check is what
-     * fails if the class-level guard or its feature key is dropped. */
+    /*
+     * The HTTP tests override FeatureGuard, so this reflection check is what
+     * fails if the class-level guard or its feature key is dropped.
+     */
     expect(Reflect.getMetadata(GUARDS_METADATA, ProjectsController)).toEqual([
       FeatureGuard,
     ]);
@@ -565,8 +567,24 @@ describe('ProjectsController (integration)', () => {
     it('lists the outputs newest first with a no-store cache header', async () => {
       const outputs = {
         items: [
-          { name: 'summary.md', updatedAt: 300, author: 'Jane Doe' },
-          { name: 'report.pdf', updatedAt: 100, author: 'Jane Doe' },
+          {
+            name: 'summary.md',
+            path: 'run-1/summary.md',
+            updatedAt: 300,
+            author: 'Jane Doe',
+          },
+          {
+            name: 'summary.md',
+            path: 'run-2/summary.md',
+            updatedAt: 200,
+            author: 'Jane Doe',
+          },
+          {
+            name: 'report.pdf',
+            path: 'report.pdf',
+            updatedAt: 100,
+            author: 'Jane Doe',
+          },
         ],
       };
       artifactsListService.listArtifacts.mockResolvedValue(outputs);
@@ -585,14 +603,30 @@ describe('ProjectsController (integration)', () => {
       );
     });
 
-    it("lets a reader list the outputs of another user's project", async () => {
+    it('returns an empty no-store list when no visible artifacts remain', async () => {
       artifactsListService.listArtifacts.mockResolvedValue({ items: [] });
       app = await buildApp(service);
 
-      await request(app.getHttpServer())
+      const res = await request(app.getHttpServer())
+        .get(artifactsUrl(PROJECT_ID))
+        .expect(200);
+
+      expect(res.body).toEqual({ items: [] });
+      expect(res.headers['cache-control']).toBe('private, no-store');
+    });
+
+    it("lets a reader list the outputs of another user's project", async () => {
+      const outputs = {
+        items: [{ name: 'report.pdf', path: 'run-1/report.pdf' }],
+      };
+      artifactsListService.listArtifacts.mockResolvedValue(outputs);
+      app = await buildApp(service);
+
+      const res = await request(app.getHttpServer())
         .get(artifactsUrl(OTHER_USER_PROJECT_ID))
         .expect(200);
 
+      expect(res.body).toEqual(outputs);
       expect(artifactsListService.listArtifacts).toHaveBeenCalledWith(
         expect.objectContaining({ bucket: 'other-bucket' }),
         TEST_USER.at,
@@ -744,9 +778,11 @@ describe('ProjectsController (integration)', () => {
       );
     });
 
-    /* A bare `..` never reaches the route: WHATWG URL parsing resolves it,
+    /*
+     * A bare `..` never reaches the route: WHATWG URL parsing resolves it,
      * `%2E%2E` included, to the parent path. `ProjectArtifactParamDto`'s unit
-     * test covers it. */
+     * test covers it.
+     */
     it.each([
       encodeURIComponent('../context/tickets.csv'),
       encodeURIComponent('run-1/../x'),

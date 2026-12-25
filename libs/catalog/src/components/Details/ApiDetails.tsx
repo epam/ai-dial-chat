@@ -187,8 +187,10 @@ export const ApiDetails: FC<ApiDetailsProps> = ({
   /* Same rule as the snippet select: one option is a label, not a choice. */
   const hasEndpointChoice = endpoints.length > 1;
   const hasResource = resourceRows.length > 0;
-  // Only one of the multi-endpoint selector or this single-endpoint box ever
-  // applies to a given item; guarded here in case a caller supplies both.
+  /*
+   * Only one of the multi-endpoint selector or this single-endpoint box ever
+   * applies to a given item; guarded here in case a caller supplies both.
+   */
   const singleEndpointUrl = !hasEndpoints ? api.resource?.endpointUrl : null;
   const hasLegacySnippets = (api.snippets?.length ?? 0) > 0;
   const hasRequestExample = api.requestExample != null;

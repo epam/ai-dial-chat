@@ -1,10 +1,14 @@
-import { safeDecodeURIComponent } from '@epam/ai-dial-chat-hooks/utils';
+import {
+  PROJECT_CONVERSATIONS_SEGMENT,
+  safeDecodeURIComponent,
+} from '@epam/ai-dial-chat-hooks/utils';
 import { ROUTES } from '../types/routes';
 import type { SettingsTabs } from '../types/settings-tabs';
 
 const CONVERSATION_ROUTE_PREFIX = `${ROUTES.Conversations}/`;
 const CONVERSATION_ROUTE_PREFIX_NO_LEADING_SLASH =
   CONVERSATION_ROUTE_PREFIX.slice(1);
+const PROJECT_ID_PREFIX = 'projects/';
 
 export const normalizeConversationId = (id: string): string => {
   if (id.startsWith(CONVERSATION_ROUTE_PREFIX)) {
@@ -21,6 +25,16 @@ export const normalizeConversationId = (id: string): string => {
 /** Rejects an empty, `.`, or `..` path segment — guards against traversal in a route-derived id. */
 export const isSafePathSegment = (segment: string): boolean =>
   segment !== '' && segment !== '.' && segment !== '..';
+
+/*
+ * Decoding a segment before encoding it keeps an already-encoded segment (a
+ * list or route id) as it is and encodes a plain one (the body id of a
+ * conversation chat-api just created), so either id form yields one result.
+ */
+const encodeConversationSegments = (segments: string[]): string =>
+  segments
+    .map((segment) => encodeURIComponent(safeDecodeURIComponent(segment)))
+    .join('/');
 
 /*
  * Some callers (e.g. the accept-invitation flow) build this route from a
@@ -42,11 +56,49 @@ export const getConversationRoute = (id: string): string => {
    * received). Decoding first (safely — a raw segment can contain a literal,
    * non-percent-encoding "%") before re-encoding avoids double-encoding it.
    */
-  const encoded = segments
-    .map((segment) => encodeURIComponent(safeDecodeURIComponent(segment)))
-    .join('/');
-  return `${ROUTES.Conversations}/${encoded}`;
+  return `${ROUTES.Conversations}/${encodeConversationSegments(segments)}`;
 };
+
+/**
+ * Turns any conversation id the app holds (a list id, a route id, or the id
+ * of a conversation chat-api just created) into the list's shape,
+ * `conversations/{bucket}/{path}` with every segment percent-encoded once, so
+ * the overlay reports one id form whichever of them it starts from. A project
+ * conversation id (`projects/…`) is returned unchanged.
+ */
+export const toListConversationId = (id: string): string => {
+  if (id.startsWith(PROJECT_ID_PREFIX)) return id;
+  return `${CONVERSATION_ROUTE_PREFIX_NO_LEADING_SLASH}${encodeConversationSegments(
+    normalizeConversationId(id).split('/'),
+  )}`;
+};
+
+/**
+ * Reads the conversation id from a raw `location.pathname`, keeping it encoded
+ * (the form of a list id), or `null` outside `/conversations/*` or when a
+ * segment decodes to an empty string, `.` or `..`.
+ *
+ * The router's `/conversations/*` splat cannot be used instead: React Router
+ * decodes the splat and then turns every decoded `%2F` into `/`, so a DIAL Core
+ * file name that literally contains `%2F` would address a different resource.
+ */
+export const getRouteConversationId = (pathname: string): string | null => {
+  if (!pathname.startsWith(CONVERSATION_ROUTE_PREFIX)) return null;
+  const id = pathname.slice(CONVERSATION_ROUTE_PREFIX.length);
+  if (!id) return null;
+  const isSafe = id
+    .split('/')
+    .every((segment) => isSafePathSegment(safeDecodeURIComponent(segment)));
+  return isSafe ? id : null;
+};
+
+/**
+ * Turns an encoded conversation id (a list or route id) into the
+ * bucket-qualified plain path the conversation `GET` takes: each segment is
+ * decoded exactly once, so a name that literally contains `%2F` keeps it.
+ */
+export const toConversationRequestId = (id: string): string =>
+  normalizeConversationId(id).split('/').map(safeDecodeURIComponent).join('/');
 
 export const getScheduledTaskDetailRoute = (scheduleId: string): string =>
   `${ROUTES.ScheduledTasks}/${encodeURIComponent(scheduleId)}`;
@@ -54,7 +106,6 @@ export const getScheduledTaskDetailRoute = (scheduleId: string): string =>
 export const getScheduledTaskEditRoute = (scheduleId: string): string =>
   `${getScheduledTaskDetailRoute(scheduleId)}/edit`;
 
-const PROJECT_ID_PREFIX = 'projects/';
 const PROJECT_VIEW_ROUTE_BASE = `${ROUTES.Projects}/view`;
 const PROJECT_EDIT_ROUTE_BASE = `${ROUTES.Projects}/edit`;
 
@@ -90,11 +141,10 @@ export const getProjectEditRoute = (id: string): string =>
   buildProjectRoute(PROJECT_EDIT_ROUTE_BASE, id);
 
 const PROJECT_CHAT_ROUTE_BASE = `${ROUTES.Projects}/chat`;
-const PROJECT_CONVERSATIONS_SEGMENT = 'conversations';
 
 /**
  * URL of a conversation stored inside a project, from its id
- * `projects/{bucket}/{projectPath…}/conversations/{name}`, or `/projects`
+ * `projects/{bucket}/{projectPath…}/.conversations/{name}`, or `/projects`
  * when the id is not that shape or has an unsafe segment.
  */
 export const getProjectConversationRoute = (conversationId: string): string => {
@@ -111,9 +161,9 @@ export const getProjectConversationRoute = (conversationId: string): string => {
 /**
  * Rebuilds the project and conversation ids from the `ProjectChat` route
  * params (`:bucket` and the already-decoded splat). The splat's last segment
- * is the conversation name and the one before it must be `conversations`,
+ * is the conversation name and the one before it must be `.conversations`,
  * so a project folder named `conversations` stays unambiguous. `null` for an
- * empty or unsafe splat, or one without that `conversations` segment.
+ * empty or unsafe splat, or one without that `.conversations` segment.
  */
 export const parseProjectConversationRouteParams = (params: {
   bucket?: string;

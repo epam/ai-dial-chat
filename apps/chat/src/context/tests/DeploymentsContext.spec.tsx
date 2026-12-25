@@ -356,8 +356,10 @@ describe('DeploymentsContext', () => {
   });
 
   it('does not refetch deployments/schemas/toolsets when the user selects a new deployment', async () => {
-    // Mirrors UserConfigContext.setSelectedDeployment, which optimistically
-    // updates its own selectedDeploymentId before the persist call resolves.
+    /*
+     * Mirrors UserConfigContext.setSelectedDeployment, which optimistically
+     * updates its own selectedDeploymentId before the persist call resolves.
+     */
     contextMocks.setSelectedDeployment.mockImplementation(
       async (id: string | null) => {
         contextMocks.selectedDeploymentId = id;
@@ -462,6 +464,33 @@ describe('DeploymentsContext', () => {
 
     expect(result.current.selectedItemId).toBe(mockItem2.id);
     expect(contextMocks.setSelectedDeployment).not.toHaveBeenCalled();
+  });
+
+  it('restoreSelectedItemId returns the normalised catalog id when called with a reference', async () => {
+    const appWithReference = {
+      id: 'applications/bucket/My%20App__1.0',
+      reference: 'my-app-ref',
+      displayName: 'My App',
+      type: 'application' as const,
+    };
+    mockGetDeployments.mockResolvedValueOnce({
+      deployments: [mockItem1, appWithReference],
+    });
+    const { result } = renderHook(() => useDeployments(), {
+      wrapper: DeploymentsProvider,
+    });
+
+    await waitFor(() => expect(result.current.items.length).toBe(2));
+
+    let returned: string | undefined;
+    act(() => {
+      returned = result.current.restoreSelectedItemId('my-app-ref');
+    });
+
+    expect(returned).toBe('applications/bucket/My%20App__1.0');
+    expect(result.current.selectedItemId).toBe(
+      'applications/bucket/My%20App__1.0',
+    );
   });
 
   it('restoreDefaultSelection re-applies the operator default over a stale in-memory value when operator default is configured', async () => {
@@ -846,8 +875,10 @@ describe('DeploymentsContext', () => {
     await waitFor(() =>
       expect(result.current.selectedItemId).toBe(mockItem2.id),
     );
-    // refetchDeployments accounts for the second getDeployments call — the
-    // fix must not additionally re-trigger the full loadDeployments sequence.
+    /*
+     * refetchDeployments accounts for the second getDeployments call — the
+     * fix must not additionally re-trigger the full loadDeployments sequence.
+     */
     expect(mockGetDeployments).toHaveBeenCalledTimes(2);
     expect(mockListToolsets).toHaveBeenCalledOnce();
     expect(mockGetApplicationSchemas).toHaveBeenCalledOnce();
@@ -1141,8 +1172,10 @@ describe('DeploymentsContext', () => {
         created.id,
       ]);
 
-      // The slower initial-load response arrives afterwards and must not
-      // clobber the fresher refetch result.
+      /*
+       * The slower initial-load response arrives afterwards and must not
+       * clobber the fresher refetch result.
+       */
       await act(async () => {
         resolveInitialLoad({ data: [] });
         await initialLoadPromise;
@@ -1226,8 +1259,10 @@ describe('DeploymentsContext', () => {
         mockItem1.id,
       ]);
 
-      // The slower initial-load response arrives afterwards and must not
-      // clobber the fresher refetch result.
+      /*
+       * The slower initial-load response arrives afterwards and must not
+       * clobber the fresher refetch result.
+       */
       await act(async () => {
         resolveInitialLoad(mockResponse);
         await initialLoadPromise;
@@ -1346,6 +1381,55 @@ describe('DeploymentsContext', () => {
       expect(result.current.isDeploymentDetailsLoading).toBe(false);
       expect(mockGetDeploymentConfiguration).not.toHaveBeenCalled();
       expect(mockGetDeploymentDetails).not.toHaveBeenCalled();
+    });
+
+    it('hides the previous deployment schema during render on selection change, before the new fetch resolves', async () => {
+      // First selection's schema loads immediately.
+      mockGetDeploymentConfiguration.mockResolvedValueOnce({
+        title: 'GPT-4o config',
+      });
+
+      const { result } = renderHook(() => useDeployments(), {
+        wrapper: DeploymentsProvider,
+      });
+
+      await waitFor(() =>
+        expect(result.current.selectedItemId).toBe(mockItem1.id),
+      );
+      await waitFor(() =>
+        expect(result.current.selectedDeploymentConfiguration).toEqual({
+          title: 'GPT-4o config',
+        }),
+      );
+
+      // Switch selection while the new configuration fetch is still pending.
+      let resolveSecondConfig: (value: DeploymentConfigurationSchema) => void;
+      const secondConfigPromise = new Promise<DeploymentConfigurationSchema>(
+        (resolve) => {
+          resolveSecondConfig = resolve;
+        },
+      );
+      mockGetDeploymentConfiguration.mockReturnValueOnce(secondConfigPromise);
+      act(() => {
+        result.current.setSelectedItemId(mockItem2.id);
+      });
+
+      /*
+       * Same commit: the exposed schema must already be null (render-time
+       * mismatch guard), not the previous deployment's schema.
+       */
+      expect(result.current.selectedDeploymentConfiguration).toBeNull();
+
+      // When the new fetch resolves, the new schema is exposed.
+      await act(async () => {
+        resolveSecondConfig!({ title: 'My App config' });
+        await secondConfigPromise;
+      });
+      await waitFor(() =>
+        expect(result.current.selectedDeploymentConfiguration).toEqual({
+          title: 'My App config',
+        }),
+      );
     });
 
     it('discards a stale details response after the selection changes again', async () => {
@@ -1497,8 +1581,10 @@ describe('DeploymentsContext', () => {
         await refetch;
       });
 
-      // The in-flight refetch still applies its own (later) result, per the
-      // existing requestId sequencing — unaffected by the merge in between.
+      /*
+       * The in-flight refetch still applies its own (later) result, per the
+       * existing requestId sequencing — unaffected by the merge in between.
+       */
       expect(result.current.items.map((item) => item.id)).toEqual([
         mockItem1.id,
         mockItem2.id,

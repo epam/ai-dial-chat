@@ -5,14 +5,21 @@ import { findBudgetHeader } from '../common/utils/header-value';
 import { redactStackForLog } from '../common/utils/log-safe';
 import { withCachedDialRequest } from '../dial/cached-dial-request.helper';
 import { DialClientService } from '../dial/dial-client.service';
+import { UserBudgetsService } from '../user-budgets/user-budgets.service';
 import type { CreateScheduledTaskBodyDto } from './dto/create-scheduled-task.dto';
 import type { ListScheduledTaskRunsQueryDto } from './dto/list-scheduled-task-runs-query.dto';
 import type { ListScheduledTaskRunsResponseDto } from './dto/list-scheduled-task-runs.dto';
 import type { ListScheduledTasksQueryDto } from './dto/list-scheduled-tasks-query.dto';
 import type { ListScheduledTasksResponseDto } from './dto/list-scheduled-tasks.dto';
+import type {
+  SaveScheduledTaskBudgetsRequestDto,
+  SaveScheduledTaskBudgetsResponseDto,
+  ScheduledTaskBudgetListDto,
+} from './dto/scheduled-task-budgets.dto';
 import type { ScheduledTaskRunDto } from './dto/scheduled-task-run.dto';
 import type { ScheduledTaskDto } from './dto/scheduled-task.dto';
 import type { UpdateScheduledTaskBodyDto } from './dto/update-scheduled-task.dto';
+import { ScheduledTaskBudgetsService } from './scheduled-task-budgets.service';
 import { ScheduledTaskCompletionService } from './scheduled-task-completion.service';
 import { ScheduledTaskPreconditionsService } from './scheduled-task-preconditions.service';
 import { ScheduledTaskRunsService } from './scheduled-task-runs.service';
@@ -25,12 +32,28 @@ import {
   extractScheduleListPagination,
   fromUpstreamRun,
   fromUpstreamSchedule,
+  readTaskBudget,
+  TaskBudgetStorage,
   toUpstreamSchedulePayload,
   type UpstreamScheduleResponse,
   type UpstreamScheduleRun,
 } from './scheduled-tasks.mapper';
 import { SchedulerUpstreamClient } from './scheduler-upstream.client';
 import { ScheduleAction } from './types/schedule-action.enum';
+
+/** How a create or update request carries the task's budget. */
+export interface TaskBudgetRequest {
+  /** Whether `features.scheduledTaskBudgetsEnabled` is on for the caller. */
+  isBudgetsEnabled: boolean;
+  /** The validated `X-DIAL-BUDGET` request header; used only while the flag is off. */
+  budgetHeader?: string;
+}
+
+/** The request shape that stores the budget in `properties.dial`; the controller always passes its own. */
+const BUDGETS_ENABLED_REQUEST: TaskBudgetRequest = { isBudgetsEnabled: true };
+
+/** Body field a `budgetNotHeld` refusal of create or update names. */
+const TASK_BUDGET_FIELD = 'dial.budget';
 
 /**
  * Scheduled-tasks operations proxied to DIAL Scheduler. Owns the order of
@@ -49,6 +72,8 @@ export class ScheduledTasksService {
     private readonly completion: ScheduledTaskCompletionService,
     private readonly runs: ScheduledTaskRunsService,
     private readonly preconditions: ScheduledTaskPreconditionsService,
+    private readonly userBudgets: UserBudgetsService,
+    private readonly budgets: ScheduledTaskBudgetsService,
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
   ) {}
 
@@ -112,15 +137,22 @@ export class ScheduledTasksService {
     accessToken: string,
     body: CreateScheduledTaskBodyDto,
     bucket = '',
-    budget?: string,
+    budgetRequest: TaskBudgetRequest = BUDGETS_ENABLED_REQUEST,
   ): Promise<ScheduledTaskDto> {
     await this.preconditions.assertSchedulerConsent(accessToken);
     await this.preconditions.validateConfiguration(body, accessToken, bucket);
+    const { isBudgetsEnabled, budgetHeader } = budgetRequest;
+    const budget = isBudgetsEnabled
+      ? (body.dial?.budget ?? null)
+      : (budgetHeader ?? null);
+    if (isBudgetsEnabled) await this.assertBudgetHeld(accessToken, budget);
     const payload = toUpstreamSchedulePayload(
       body,
       this.dialClient.dialApiVersion,
       this.upstream.getSchedulerServiceId(),
       budget,
+      undefined,
+      isBudgetsEnabled ? TaskBudgetStorage.Dial : TaskBudgetStorage.Header,
     );
 
     const result = await this.upstream.request(
@@ -186,7 +218,7 @@ export class ScheduledTasksService {
     scheduleId: string,
     body: UpdateScheduledTaskBodyDto,
     bucket = '',
-    budget?: string,
+    budgetRequest: TaskBudgetRequest = BUDGETS_ENABLED_REQUEST,
   ): Promise<ScheduledTaskDto> {
     const serviceId = this.upstream.getSchedulerServiceId();
     await this.preconditions.assertSchedulerConsent(accessToken);
@@ -195,13 +227,6 @@ export class ScheduledTasksService {
       scheduleId,
     );
     const saved = fromUpstreamSchedule(savedUpstream);
-    /*
-     * An update without the header keeps the package the task already holds: the
-     * client sends none while its package list is not loaded, and that must not
-     * erase the snapshot.
-     */
-    const effectiveBudget =
-      budget ?? findBudgetHeader(savedUpstream.properties?.extra_headers);
     const effectiveBody = {
       ...body,
       skillUrls:
@@ -212,23 +237,75 @@ export class ScheduledTasksService {
       accessToken,
       bucket,
     );
+    const { isBudgetsEnabled } = budgetRequest;
+    const budget = this.resolveUpdateBudget(body, savedUpstream, budgetRequest);
+    if (isBudgetsEnabled) {
+      await this.assertBudgetHeld(accessToken, body.dial?.budget ?? null);
+    }
+    const wasPaused = await this.completion.resolveIsPaused(saved, accessToken);
     const payload = toUpstreamSchedulePayload(
       effectiveBody,
       this.dialClient.dialApiVersion,
       serviceId,
-      effectiveBudget,
+      budget,
+      savedUpstream.metadata,
+      isBudgetsEnabled ? TaskBudgetStorage.Dial : TaskBudgetStorage.Header,
+      savedUpstream.properties,
     );
 
-    const result = await this.upstream.request(
-      this.upstream.schedulesUrl(scheduleId),
-      'PUT',
+    const { schedule, repauseFailed } = await this.upstream.putSchedule(
       accessToken,
-      `update scheduled task "${scheduleId}"`,
+      scheduleId,
       payload,
+      wasPaused,
     );
 
     await this.listCache.invalidate(userSub);
-    return fromUpstreamSchedule(result);
+    const updated = fromUpstreamSchedule(schedule);
+    if (!wasPaused) return updated;
+    return repauseFailed
+      ? { ...updated, repauseFailed: true }
+      : { ...updated, isActive: false, nextRunTime: undefined };
+  }
+
+  /**
+   * Picks the budget an update writes. With the flag on, a body without `dial` keeps the budget the
+   * task holds (no DIAL Core read, so a Core outage does not block an edit). With it off, the request
+   * header wins and an update without it keeps the stored header, because the client sends none while
+   * its budget list is not loaded.
+   * @param body - the update body
+   * @param saved - the schedule loaded before the update
+   * @param budgetRequest - the flag state and the validated header
+   */
+  private resolveUpdateBudget(
+    body: UpdateScheduledTaskBodyDto,
+    saved: UpstreamScheduleResponse,
+    { isBudgetsEnabled, budgetHeader }: TaskBudgetRequest,
+  ): string | null {
+    if (!isBudgetsEnabled) {
+      return (
+        budgetHeader ??
+        findBudgetHeader(saved.properties?.extra_headers) ??
+        null
+      );
+    }
+    return body.dial === undefined ? readTaskBudget(saved) : body.dial.budget;
+  }
+
+  /**
+   * Refuses an explicit budget the caller does not hold; `null` reads nothing.
+   * @param accessToken - the caller's DIAL Core token
+   * @param budget - explicit budget a body names, or `null` for Default
+   */
+  private assertBudgetHeld(
+    accessToken: string,
+    budget: string | null,
+  ): Promise<void> {
+    return this.userBudgets.assertBudgetsHeld(
+      accessToken,
+      budget === null ? [] : [budget],
+      TASK_BUDGET_FIELD,
+    );
   }
 
   /**
@@ -250,11 +327,9 @@ export class ScheduledTasksService {
 
   /*
    * The upstream pause/resume action's own response body is not confirmed to
-   * contain the updated schedule (see `openspec/changes/archive/2026-08-11-add-scheduled-task-active-toggle/design.md` "Decision 2" for
-   * add-scheduled-task-active-toggle) — a follow-up GET is used instead of
+   * contain the updated schedule — a follow-up GET is used instead of
    * trusting the action response's shape. If that follow-up GET fails after
-   * the action itself already succeeded, per `openspec/changes/archive/2026-08-11-add-scheduled-task-active-toggle/design.md` "Decision 5" the
-   * mutation is NOT rolled back: the caller gets isActive reflecting the
+   * the action itself already succeeded, the mutation is NOT rolled back: the caller gets isActive reflecting the
    * action just taken, with the rest of the last-known fields, rather than
    * an error that would incorrectly suggest the action didn't happen.
    */
@@ -330,5 +405,24 @@ export class ScheduledTasksService {
     );
 
     await this.listCache.invalidate(userSub);
+  }
+
+  async listScheduledTaskBudgets(
+    accessToken: string,
+  ): Promise<ScheduledTaskBudgetListDto> {
+    return this.budgets.listTaskBudgets(accessToken);
+  }
+
+  async saveScheduledTaskBudgets(
+    userSub: string,
+    accessToken: string,
+    body: SaveScheduledTaskBudgetsRequestDto,
+  ): Promise<SaveScheduledTaskBudgetsResponseDto> {
+    const { response, hasWritten } = await this.budgets.saveBudgets(
+      accessToken,
+      body,
+    );
+    if (hasWritten) await this.listCache.invalidate(userSub);
+    return response;
   }
 }

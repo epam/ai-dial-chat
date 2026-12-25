@@ -18,6 +18,15 @@ import {
   type RecordedRequest,
   startFakeAnalytics,
 } from '../../dial/tests/fake-analytics.server';
+import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { UsageSessionsModelCall } from '../types/usage-sessions-model-call';
+import { UsageSessionsSort } from '../types/usage-sessions-sort';
+import { UsageSessionsSource } from '../types/usage-sessions-source';
+import {
+  encodeSessionsCursor,
+  sessionsCursorScope,
+  type UsageSessionsCursor,
+} from '../usage-sessions-cursor';
 import { UsageSessionsService } from '../usage-sessions.service';
 import { UserUsageSessionsController } from '../user-usage-sessions.controller';
 
@@ -36,6 +45,8 @@ class RejectingSessionGuard implements CanActivate {
 
 const SESSIONS_PATH = '/api/v1/user/usage/sessions';
 const SCHEMA_PATH = '/v1/queries/entities/schema/dial_usage_log';
+/* The sessions rollup's schema read: `404`, the caller has none. */
+const ROLLUP_SCHEMA_PATH = '/v1/queries/entities/schema/user_sessions_daily';
 const QUERY_PATH = '/v1/queries/execute';
 const BUDGET_QUERY = 'costObject=engineering&policy=policies%2Fcompany%2Fpro';
 
@@ -100,6 +111,9 @@ const SCHEMA = ok({
     { name: 'usage_client_identity.client_type' },
     { name: 'trace_id' },
     { name: 'deployment_price' },
+    { name: 'event_kind' },
+    { name: 'success' },
+    { name: 'deployment' },
     { name: 'budget_cost_object' },
     { name: 'budget_policy' },
     { name: 'budget_outcome' },
@@ -109,6 +123,7 @@ const SCHEMA = ok({
 
 /* A caller with one Codex session on the Monday of the week. */
 const adas = (recorded: RecordedRequest): FakeResponse => {
+  if (recorded.path === ROLLUP_SCHEMA_PATH) return { status: 404 };
   if (recorded.path === SCHEMA_PATH) return SCHEMA;
   const groupBy = (recorded.body as { group_by: string[] }).group_by;
   const [group] = groupBy;
@@ -156,6 +171,36 @@ const adas = (recorded: RecordedRequest): FakeResponse => {
   }
   return ok({ rows: [{ usage_day: '2026-11-30', usage_sessions: 1 }] });
 };
+
+const WEEK_NOW = new Date('2026-12-02T10:00:00.000Z');
+
+/* A cursor text with more JSON keys, as a client could forge one. */
+const withJson = (cursor: string, extra: Record<string, unknown>): string =>
+  Buffer.from(
+    JSON.stringify({
+      ...JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')),
+      ...extra,
+    }),
+    'utf8',
+  ).toString('base64url');
+
+/* A cursor of a `period=week` page in the default sort, read at WEEK_NOW. */
+const weekCursor = (overrides: Partial<UsageSessionsCursor> = {}): string =>
+  encodeSessionsCursor({
+    scope: sessionsCursorScope({
+      span: { period: UsageHistoryPeriod.Week },
+      from: new Date('2026-11-30T00:00:00.000Z'),
+      sort: UsageSessionsSort.LatestDesc,
+    }),
+    to: WEEK_NOW.getTime(),
+    source: UsageSessionsSource.Log,
+    tokens: false,
+    mcp: false,
+    modelCall: UsageSessionsModelCall.Full,
+    key: '2026-12-01 09:00:00.000',
+    id: 'previous-session',
+    ...overrides,
+  });
 
 describe('UserUsageSessionsController (integration)', () => {
   let analytics: FakeAnalyticsServer;
@@ -210,6 +255,17 @@ describe('UserUsageSessionsController (integration)', () => {
       ],
       ['a search parameter', '?period=week&search=abc'],
       ['an offset parameter', '?period=week&offset=100'],
+      ['a title filter', '?period=week&q=report'],
+      ['a limit of zero', '?period=week&limit=0'],
+      ['a limit over the largest', '?period=week&limit=201'],
+      ['a fractional limit', '?period=week&limit=1.5'],
+      ['a limit that is not a number', '?period=week&limit=abc'],
+      ['an empty limit', '?period=week&limit='],
+      ['a repeated limit', '?period=week&limit=10&limit=20'],
+      ['an unknown sort', '?period=week&sort=title_asc'],
+      ['a duration sort', '?period=week&sort=duration_desc'],
+      ['an empty sort', '?period=week&sort='],
+      ['a repeated sort', '?period=week&sort=latest_desc&sort=spend_desc'],
     ])('rejects %s with 400 and calls no upstream', async (_label, query) => {
       await request(app?.getHttpServer())
         .get(`${SESSIONS_PATH}${query}`)
@@ -263,6 +319,208 @@ describe('UserUsageSessionsController (integration)', () => {
     });
   });
 
+  it('answers an out-of-range limit in the validation error shape', async () => {
+    configureAnalytics(analytics.url);
+    app = await buildApp();
+
+    const response = await request(app.getHttpServer())
+      .get(`${SESSIONS_PATH}?period=week&limit=500`)
+      .expect(400);
+
+    expect(response.body).toEqual({
+      statusCode: 400,
+      error: 'Bad Request',
+      message: ['limit must be an integer from 1 to 200'],
+    });
+  });
+
+  it('rejects an invalid limit before the configuration check', async () => {
+    configureAnalytics(undefined);
+    app = await buildApp();
+
+    await request(app.getHttpServer())
+      .get(`${SESSIONS_PATH}?period=week&limit=500`)
+      .expect(400);
+  });
+
+  it('accepts a page size and a sort, and sends the page in them', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-02T10:00:00.000Z'));
+    configureAnalytics(analytics.url);
+    app = await buildApp();
+
+    const response = await request(app.getHttpServer())
+      .get(`${SESSIONS_PATH}?period=week&limit=50&sort=spend_desc`)
+      .expect(200);
+
+    expect(response.body.available).toBe(true);
+    const page = analytics.requests.find(
+      (recorded) =>
+        recorded.path === QUERY_PATH &&
+        (recorded.body as { group_by: string[] }).group_by.join() ===
+          'usage_session_id' &&
+        !JSON.stringify(recorded.body).includes('usage_mcp_calls'),
+    );
+    expect(page?.body).toMatchObject({
+      sort: [
+        { field: 'usage_spend_rank', dir: 'desc' },
+        { field: 'usage_session_id', dir: 'asc' },
+      ],
+      page: { type: 'offset', offset: 0, limit: 51 },
+    });
+  });
+
+  describe('cursor', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(WEEK_NOW);
+    });
+
+    it.each([
+      ['an empty cursor', ''],
+      ['a cursor with other characters', 'abc.def'],
+      ['a cursor that does not decode', 'abcdef'],
+      ['a cursor over 8192 characters', 'a'.repeat(8193)],
+      [
+        'a rollup cursor that names a model-call rule',
+        withJson(weekCursor({ source: UsageSessionsSource.Rollup }), {
+          mc: 'priced',
+        }),
+      ],
+    ])(
+      'rejects %s with the malformed-cursor message and calls no upstream',
+      async (_label, cursor) => {
+        configureAnalytics(analytics.url);
+        app = await buildApp();
+
+        const response = await request(app.getHttpServer())
+          .get(SESSIONS_PATH)
+          .query({ period: 'week', cursor })
+          .expect(400);
+
+        expect(response.body).toEqual({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: ['cursor must be a value of nextCursor from this route'],
+        });
+        expect(analytics.requests).toEqual([]);
+      },
+    );
+
+    it('rejects a repeated cursor', async () => {
+      configureAnalytics(analytics.url);
+      app = await buildApp();
+
+      await request(app.getHttpServer())
+        .get(
+          `${SESSIONS_PATH}?period=week&cursor=${weekCursor()}&cursor=${weekCursor()}`,
+        )
+        .expect(400);
+      expect(analytics.requests).toEqual([]);
+    });
+
+    it.each([
+      ['another sort', 'period=week&sort=spend_desc'],
+      ['another period', 'period=month'],
+      ['a date', 'date=2026-12-02'],
+      ['a budget', 'period=week&budget=engineering%2Falice'],
+      ['a budget named by its policy', `period=week&${BUDGET_QUERY}`],
+    ])(
+      'rejects a cursor sent with %s in the validation error shape and calls no upstream',
+      async (_label, query) => {
+        configureAnalytics(analytics.url);
+        app = await buildApp();
+
+        const response = await request(app.getHttpServer())
+          .get(`${SESSIONS_PATH}?${query}&cursor=${weekCursor()}`)
+          .expect(400);
+
+        expect(response.body).toEqual({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: ['cursor belongs to another window, budget or sort'],
+        });
+        expect(analytics.requests).toEqual([]);
+      },
+    );
+
+    it('rejects a foreign cursor before the configuration check', async () => {
+      configureAnalytics(undefined);
+      app = await buildApp();
+
+      await request(app.getHttpServer())
+        .get(
+          `${SESSIONS_PATH}?period=week&sort=spend_desc&cursor=${weekCursor()}`,
+        )
+        .expect(400);
+    });
+
+    it('returns a later page without the window figures, with no-store, in one call', async () => {
+      configureAnalytics(analytics.url);
+      app = await buildApp();
+
+      const response = await request(app.getHttpServer())
+        .get(`${SESSIONS_PATH}?period=week&limit=2&cursor=${weekCursor()}`)
+        .expect(200);
+
+      expect(response.headers['cache-control']).toBe('private, no-store');
+      expect(response.body).toEqual({
+        available: true,
+        period: {
+          name: 'week',
+          from: '2026-11-30T00:00:00.000Z',
+          to: '2026-12-02T10:00:00.000Z',
+        },
+        currency: 'USD',
+        sessions: [
+          {
+            id: '019ad3c1-7e2f-7b40-9a61-3c5d8e9f0a1b',
+            source: 'thread-id',
+            client: 'codex',
+            firstRequestAt: '2026-11-30T16:20:00.000Z',
+            lastRequestAt: '2026-11-30T16:51:47.250Z',
+            turns: 5,
+            requests: 7,
+            spend: 0.071201,
+          },
+        ],
+        truncated: false,
+      });
+      expect(analytics.requests.map((recorded) => recorded.path)).toEqual([
+        QUERY_PATH,
+      ]);
+    });
+  });
+
+  /*
+   * A first page whose schema hid `budget_outcome` names the narrowed rule in
+   * its cursor, and the later page sends the same rule
+   * (openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md, D3).
+   */
+  it('sends the narrowed model-call rule of the cursor in a later page, in one call', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(WEEK_NOW);
+    configureAnalytics(analytics.url);
+    app = await buildApp();
+
+    await request(app.getHttpServer())
+      .get(
+        `${SESSIONS_PATH}?period=week&cursor=${weekCursor({ modelCall: UsageSessionsModelCall.Priced })}`,
+      )
+      .expect(200);
+
+    expect(analytics.requests).toHaveLength(1);
+    const [page] = analytics.requests;
+    const filter = JSON.stringify((page.body as { filter: unknown }).filter);
+    expect(filter).toContain(
+      '{"op":"eq","args":[{"type":"field","name":"user_hash"},{"type":"param","name":"caller.user_hash"}]},' +
+        '{"op":"ne","args":[{"type":"field","name":"deployment_price"},{"type":"value","value_type":"null","value":null}]},',
+    );
+    for (const column of ['success', 'event_kind', 'budget_outcome']) {
+      expect(filter).not.toContain(`"name":"${column}"`);
+    }
+  });
+
   it('rejects a request without a session with 401 and calls no upstream', async () => {
     configureAnalytics(analytics.url);
     app = await buildApp({ hasSession: false });
@@ -314,7 +572,8 @@ describe('UserUsageSessionsController (integration)', () => {
       ],
       truncated: false,
     });
-    expect(analytics.requests).toHaveLength(5);
+    /* The rollup schema read (404), the log schema read and four queries. */
+    expect(analytics.requests).toHaveLength(6);
     for (const recorded of analytics.requests) {
       expect(recorded.headers.authorization).toBe('Bearer test-access-token');
     }
@@ -460,12 +719,52 @@ describe('UserUsageSessionsController (integration)', () => {
     expect(analytics.requests).toEqual([]);
   });
 
-  it('answers sessions_unsupported with no-store when ADAS has no session columns', async () => {
+  /*
+   * An allowlist written before the model-call rule hides `success`: the
+   * sessions are still listed, counted by a narrower rule
+   * (openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md, D1).
+   */
+  it('returns the week sessions when the schema hides success, sending no query that names it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(WEEK_NOW);
     analytics.setHandler((recorded) =>
       recorded.path === SCHEMA_PATH
-        ? ok({ fields: [{ name: 'deployment' }] })
-        : { status: 500 },
+        ? ok({
+            fields: (
+              SCHEMA.body as { fields: { name: string }[] }
+            ).fields.filter(({ name }) => name !== 'success'),
+          })
+        : adas(recorded),
     );
+    configureAnalytics(analytics.url);
+    app = await buildApp();
+
+    const response = await request(app.getHttpServer())
+      .get(`${SESSIONS_PATH}?period=week`)
+      .expect(200);
+
+    expect(response.headers['cache-control']).toBe('private, no-store');
+    expect(response.body).toMatchObject({
+      available: true,
+      totals: { sessions: 1, turns: 5, requests: 7, spend: 0.071201 },
+      sessions: [{ id: '019ad3c1-7e2f-7b40-9a61-3c5d8e9f0a1b' }],
+    });
+    const queries = analytics.requests.filter(
+      (recorded) => recorded.path === QUERY_PATH,
+    );
+    expect(queries).toHaveLength(4);
+    for (const recorded of queries) {
+      expect(JSON.stringify(recorded.body)).not.toContain('"name":"success"');
+    }
+  });
+
+  it('answers sessions_unsupported with no-store when ADAS has no session columns', async () => {
+    analytics.setHandler((recorded) => {
+      if (recorded.path === ROLLUP_SCHEMA_PATH) return { status: 404 };
+      return recorded.path === SCHEMA_PATH
+        ? ok({ fields: [{ name: 'deployment' }] })
+        : { status: 500 };
+    });
     configureAnalytics(analytics.url);
     app = await buildApp();
 
@@ -479,6 +778,7 @@ describe('UserUsageSessionsController (integration)', () => {
     });
     expect(response.headers['cache-control']).toBe('private, no-store');
     expect(analytics.requests.map((recorded) => recorded.path)).toEqual([
+      ROLLUP_SCHEMA_PATH,
       SCHEMA_PATH,
     ]);
   });

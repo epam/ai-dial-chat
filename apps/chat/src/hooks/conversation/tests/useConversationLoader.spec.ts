@@ -30,7 +30,7 @@ const mocks = {
   showErrorNotification: vi.fn(),
   removeConversationFromList: vi.fn(),
   updateConversationTitle: vi.fn(),
-  restoreSelectedItemId: vi.fn(),
+  restoreSelectedItemId: vi.fn((id: string) => id),
   resumeIfAwaitingGeneration: vi.fn(),
   getGeneration: vi.fn(),
   restoreToolsForLoadedConversation: vi.fn(),
@@ -93,6 +93,7 @@ describe('useConversationLoader', () => {
     expect(mocks.restoreToolsForLoadedConversation).toHaveBeenCalledWith(
       ID,
       makeConversation().messages,
+      expect.any(String),
     );
     expect(mocks.setIsFetching).toHaveBeenLastCalledWith(false);
   });

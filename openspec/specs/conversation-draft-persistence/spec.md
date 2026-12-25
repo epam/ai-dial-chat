@@ -188,17 +188,20 @@ The hook SHALL behave as follows:
 
 - **Store.** `useConversationDraftStore` (`apps/chat/src/hooks/conversation/useConversationDraftStore.ts`) returns a `useMemo`-cached `createWebStorageConversationDraftStore` with these options:
   - `getStorage: () => window.sessionStorage`;
-  - `storageKey` set to `` `${StorageKey.ConversationDrafts}:${user.sub}` ``, using the new member `ConversationDrafts = 'conversationDrafts'` in `apps/chat/src/types/storage-key.ts`;
-  - `normalizeId: normalizeConversationId` from `apps/chat/src/constants/routes.ts`.
+  - `storageKey` set to `` `${StorageKey.ConversationDrafts}:v2:${user.sub}` ``, using the member `ConversationDrafts = 'conversationDrafts'` in `apps/chat/src/types/storage-key.ts`;
+  - `normalizeId: toPanelConversationId` from `apps/chat/src/utils/conversation-id-match.ts`, so route, list and DIAL Core id forms of one conversation share one entry.
   It returns `undefined` while there is no signed-in user, or while the `conversation-drafts` UI feature is off (see "Drafts are gated by the conversation-drafts UI feature" below).
-  It returns `undefined` while there is no signed-in user.
-- **Composer.** `ConversationView` (`apps/chat/src/components/ConversationView/ConversationView.tsx`) wires the hook as follows:
-  - `restoreDraft` calls `seedSkillMentions(text, skills)` from the main `useSkillSelectorOverlay` instance when the draft has skills and `selectedDeployment.features?.skillsSupported === true`. Otherwise it calls `seedComposerSeed(text)`.
+- **Legacy key.** Drafts written before the `v2` key were stored under `` `${StorageKey.ConversationDrafts}:${user.sub}` `` and keyed with `normalizeConversationId`, which left an encoded application segment (`My%20App`) encoded. When the store is built, `useConversationDraftStore` moves each of them into the `v2` store, unless the `v2` store already holds a draft for that id, and then removes the old key, so a second run moves nothing.
+- **Composer.** `ConversationView` (`apps/chat/src/components/ConversationView/ConversationView.tsx`) uses `useComposerDraftWiring` (`apps/chat/src/hooks/conversation/useComposerDraftWiring.ts`) to connect the composer to the draft hook.
+  - The draft is keyed by `draftConversationId ?? conversation.id`. `ConversationPage` passes `draftConversationId` as the route id (or the project id it was given), which is encoded like a list id. The conversation body id is a fallback only: a scheduler writes it as plain text, and decoding it would alter a name that literally contains `%25` or `%2F`.
+  - When the draft key changes, the composer SHALL clear the outgoing conversation's active mentions before restoring the incoming draft. The reset SHALL leave both stored drafts intact, including while restoration is deferred.
+  - `restoreDraft` calls `seedSkillMentions(text, skills)` from the main `useSkillSelectorOverlay` instance when the draft has skills and `selectedDeployment.features?.skillsSupported === true`. Otherwise it synchronizes the skill hook's plain text through `onDraftChange(text)` and calls `seedComposerSeed(text)` with no active mentions.
   - `isRestoreReady` is false only while the stored draft has skills, `selectedDeployment` is unresolved, and the deployments are still loading. A deployment that is still missing once they have loaded gets the text restored only.
   - `shouldSkipRestore` is true for the conversation open at mount when `inputContentRevision` is non-zero at mount, and for no other id afterwards. That includes the same id reopened in the same view.
   - Overlay content present at mount is passed to `handleExternalContent`, and an `inputContentRevision` change back to `0` is ignored.
   - `ConversationInput.onChange` calls the skill hook's `onDraftChange` and then `handleTextChange`.
-  - `selectedSkills` changes call `handleSkillsChange`.
+  - Selecting a skill from a menu SHALL record the resulting text and skill references together, even when insertion bypasses `ConversationInput.onChange`.
+  - `selectedSkills` changes within the same conversation call `handleSkillsChange`. The reset on navigation is excluded.
   - The overlay `inputContent` seed source calls `handleExternalContent`.
   - `handleSendWithAnchor` routes through `sendWithDraft`, with `resetSkillMentions()` running after it resolves.
 - **Overlay hand-off.** `ConversationPage` (`apps/chat/src/pages/Conversation/Conversation.tsx`) treats overlay input content as one-shot. Once `ConversationView` has rendered with it, the page passes `inputContentRevision={0}`, so a later view remount (another conversation opened behind the page's loading skeleton) does not take the stale content for fresh content at mount. The page counts the view as rendered only once it is mounted, on the skeleton timing's `showContent`, so content set while a conversation loads reaches the view that mounts for it.
@@ -218,6 +221,17 @@ The hook SHALL behave as follows:
 
 - **WHEN** A's draft contains a `/summarize` mention, the deployment supports skills, and the user leaves and returns
 - **THEN** the input shows the text with the `/summarize` mention active, and sending includes that skill
+
+#### Scenario: Switching to an empty conversation clears the skill chip
+
+- **WHEN** conversation A has an active `/summarize` mention and the user opens conversation B with no draft
+- **THEN** B's input is empty, the placeholder is visible, and no skill chip is visible or focusable
+- **AND** sending plain text in B includes no skills from A
+
+#### Scenario: A skill selection survives immediate navigation
+
+- **WHEN** the user selects `/summarize` from the slash menu in A, switches to B without typing another character and returns to A
+- **THEN** A's input contains the inserted text with a single active `/summarize` chip on a deployment that supports skills
 
 #### Scenario: Skill mentions degrade to text when skills are unsupported
 
@@ -251,12 +265,22 @@ The hook SHALL behave as follows:
 - **WHEN** the user deletes all conversations and B fails to delete
 - **THEN** only B's draft remains
 - **WHEN** the user confirms logout
-- **THEN** the `conversationDrafts:<userSub>` key is removed
+- **THEN** the `conversationDrafts:v2:<userSub>` key is removed
 
 #### Scenario: New Chat screen is unaffected
 
 - **WHEN** the user types on the New Chat screen, opens A, and clicks "New Chat" again
 - **THEN** the New Chat input behaves as it does today, and no draft entry exists for it
+
+#### Scenario: Legacy drafts are moved to the v2 key
+
+- **WHEN** `conversationDrafts:alice` holds a draft for `bucket/applications/app/My%20App__1.0.0__Hi__r1` and alice opens the app
+- **THEN** `conversationDrafts:v2:alice` holds that draft under `bucket/applications/app/My App__1.0.0__Hi__r1`, and `conversationDrafts:alice` is removed
+
+#### Scenario: A scheduled conversation with a literal percent escape keeps one draft
+
+- **WHEN** a scheduled conversation's body id is `bucket/.scheduler/s1/gpt-4o__50%25 done%2FQ1__r1` and its route id is `bucket/.scheduler/s1/gpt-4o__50%2525%20done%252FQ1__r1`, and the user types into it
+- **THEN** the draft is stored under `bucket/.scheduler/s1/gpt-4o__50%25 done%2FQ1__r1`, the same key the sidebar reads for that row
 
 ### Requirement: Drafts are gated by the conversation-drafts UI feature
 
@@ -281,11 +305,11 @@ Per-conversation drafts SHALL be controlled by the `conversation-drafts` UI feat
 #### Scenario: A host that leaves the key out gets no drafts
 
 - **WHEN** an overlay host passes `enabledFeatures` without `'conversation-drafts'`, and the user types into A, switches away and returns
-- **THEN** A's input is empty, and no `conversationDrafts:<userSub>` key is written
+- **THEN** A's input is empty, and no `conversationDrafts:v2:<userSub>` key is written
 
 #### Scenario: Turning the flag off discards stored drafts
 
-- **WHEN** `conversationDrafts:<userSub>` holds drafts and the effective UI-feature set no longer includes `conversation-drafts`
+- **WHEN** `conversationDrafts:v2:<userSub>` holds drafts and the effective UI-feature set no longer includes `conversation-drafts`
 - **THEN** the key is removed from `sessionStorage`
 
 ### Requirement: Draft stores report which conversations hold a draft
@@ -420,7 +444,7 @@ Cross-cutting concerns: no feature gate (the host passes `undefined` as the stor
 `ConversationPanelView` (`apps/chat/src/components/ConversationPanel/ConversationPanelView.tsx`) SHALL mark each conversation row that holds a stored draft, so the sidebar shows which chats have unsent text. All draft logic stays in `@epam/ai-dial-chat-hooks`; the app supplies host-owned facts only.
 
 - **Source.** The view calls `useConversationDraftStore()` and passes the store to `useConversationDraftIds`. It does not create a second kind of store and it adds no storage key, context or provider.
-- **Marking.** The view applies `applyConversationDraftMarks` to the mapped panel items, with `toPanelConversationId` from `apps/chat/src/utils/conversation-id-match.ts` and the panel's active conversation id, in the same display step that already hides the unread dot of the open chat, and before it. The result feeds `ConversationListSection` as `conversations`.
+- **Marking.** The view applies `applyConversationDraftMarks` to the mapped panel items, with `draftKeyToPanelConversationId` from `apps/chat/src/hooks/conversation/useConversationDraftStore.ts` as its `toPanelConversationId` option and the panel's active conversation id, in the same display step that already hides the unread dot of the open chat, and before it. The result feeds `ConversationListSection` as `conversations`. Stored keys are panel ids already, so `draftKeyToPanelConversationId` is the identity: passing them through `toPanelConversationId` again would decode a literal `%25` or `%2F` a second time.
 - **Label.** `sectionLabels` carries `draftLabel`, filled with `t(ConversationPanelI18nKeys.DraftLabel)`. The key is `conversationPanel.draftLabel` and its English value is `"(draft)"`, parentheses included, so a translation controls them. The `sectionLabels` object stays referentially stable.
 - **Open chat.** The row of the open conversation is never marked. The marker appears on a row when the user leaves it, and disappears when the user opens it.
 - **Gate.** While the `conversation-drafts` UI feature is off, or while no user is signed in, `useConversationDraftStore` returns `undefined` and no row is marked. No new feature key is introduced.
@@ -453,7 +477,7 @@ Cross-cutting concerns: no feature gate (the host passes `undefined` as the stor
 #### Scenario: Feature off means no marker
 
 - **WHEN** an overlay host's `enabledFeatures` omits `'conversation-drafts'` and the user types into A and opens B
-- **THEN** no row shows "(draft)" and no `conversationDrafts:<userSub>` key is written
+- **THEN** no row shows "(draft)" and no `conversationDrafts:v2:<userSub>` key is written
 
 #### Scenario: Drafts are per user
 

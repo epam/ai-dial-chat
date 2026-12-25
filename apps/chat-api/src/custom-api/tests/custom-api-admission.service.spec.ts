@@ -22,8 +22,10 @@ describe('CustomApiAdmissionService', () => {
     expect(admission.tryAcquire('provider:alice')).toBe(true);
     expect(admission.tryAcquire('provider:alice')).toBe(true);
     expect(admission.tryAcquire('provider:alice')).toBe(true);
-    // A different session/operation for the same verified principal still
-    // shares the same four-call bound.
+    /*
+     * A different session/operation for the same verified principal still
+     * shares the same four-call bound.
+     */
     expect(admission.tryAcquire('provider:alice')).toBe(false);
   });
 

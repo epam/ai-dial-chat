@@ -20,8 +20,10 @@ export interface ProjectCreateFormValues {
 export interface ProjectCreateFormErrors {
   /** Shown under Name; takes precedence over the form's own name check. */
   name?: string;
-  /** Shown as the Context drop zone's error, after any client rejections. */
+  /** Shown as the Context drop zone's error; the only thing that makes the drop zone invalid. */
   context?: string;
+  /** The newly added context file `context` is about; its card renders in the error state while `context` is set. */
+  contextFileName?: string;
 }
 
 /**
@@ -85,13 +87,19 @@ export interface ProjectCreateFormLabels {
   openFileLabel?: (name: string) => string;
   /** Accessible name of a file card's download button; read only when `onContextFileDownload` is set. Defaults to `Download {name}`, e.g. "Download tickets.csv". */
   downloadFileLabel?: (name: string) => string;
-  /** Message per client-side file rejection, given the file name; shown as the drop zone's error, one per line. */
+  /** Message per client-side file rejection, given the file name; shown as the drop zone's error, one per line. `TooManyFiles` defaults to `${name}: too many context files` and `InvalidContent` to `${name}: the file content doesn't match its format`. */
   fileRejections: Record<
-    Exclude<ContextFileRejection, ContextFileRejection.TooManyFiles>,
+    Exclude<
+      ContextFileRejection,
+      ContextFileRejection.TooManyFiles | ContextFileRejection.InvalidContent
+    >,
     (name: string) => string
   > &
     Partial<
-      Record<ContextFileRejection.TooManyFiles, (name: string) => string>
+      Record<
+        ContextFileRejection.TooManyFiles | ContextFileRejection.InvalidContent,
+        (name: string) => string
+      >
     >;
   /** Announced after files are added, e.g. "2 files added". */
   filesAddedStatus: (count: number) => string;
@@ -155,6 +163,14 @@ export interface ProjectCreateFormProps {
   contextFiles: ProjectContextFile[];
   /** Called with the next context file list after an add or a remove. */
   onContextFilesChange: (files: ProjectContextFile[]) => void;
+  /**
+   * Called after an add with one message per rejected file, each naming the file and the reason
+   * (`labels.fileRejections`), so the host can show them as notifications. When set, the form shows no
+   * rejection caption and the status region announces only the accepted files. When omitted, the
+   * rejections show as a caption under the drop zone, one per line, until the next add, and are announced;
+   * they never make the drop zone invalid.
+   */
+  onContextFilesRejected?: (messages: string[]) => void;
   /** Called with a card's `ProjectContextFile.id` when the user activates it; the cards are not clickable when omitted. */
   onContextFileClick?: (id: string) => void;
   /** Called with a card's `ProjectContextFile.id` from its download button; the cards show no download button when omitted. */
@@ -169,6 +185,8 @@ export interface ProjectCreateFormProps {
   maxTotalBytes: number;
   /** Maximum number of retained and newly added context files. */
   maxFiles?: number;
+  /** Maximum Unicode code points in instructions. Defaults to 32000. */
+  instructionsMaxLength?: number;
   /**
    * Opens the host's file manager and resolves the picked files, or
    * `undefined` when cancelled. The drop zone's file manager link is absent when omitted.

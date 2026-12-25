@@ -90,8 +90,10 @@ export const resolveDocxTableRowRects = (
     for (const run of runs) {
       const source = run.source;
       if (source?.story !== 'body' || run.sourceRunIndex == null) continue;
-      /* A table paragraph path ends in [table, row, cell, paragraph].
-       * Nested tables repeat [table, row, cell] before that final paragraph. */
+      /*
+       * A table paragraph path ends in [table, row, cell, paragraph].
+       * Nested tables repeat [table, row, cell] before that final paragraph.
+       */
       if (source.path.length < 4 || (source.path.length - 1) % 3 !== 0)
         continue;
       const key = JSON.stringify([

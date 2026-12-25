@@ -21,7 +21,7 @@ The request is `multipart/form-data`, validated by `CreateProjectDto`, which use
 | --- | --- | --- |
 | `name` | yes | the project-name rule in "Project names are validated with the DIAL entity-name allowlist" |
 | `description` | no | string, at most 4,000 code points, defaults to `''` |
-| `instructions` | no | string, at most 32,000 code points, defaults to `''` |
+| `instructions` | no | string, at most `PROJECT_INSTRUCTIONS_MAX_LENGTH` Unicode code points (default 32,000), defaults to `''` |
 | `fileNames` | no | a JSON-encoded array of strings, positionally paired with the repeated `files` parts, defaults to `'[]'` |
 | `files` | no | the repeated binary parts. They are read by `ProjectContextUploadInterceptor`, not modelled on the DTO |
 
@@ -249,10 +249,11 @@ The handler SHALL have:
 
 `EnvironmentVariables` (`apps/chat-api/src/config/environment.config.ts`) SHALL declare the following environment variables:
 
+- `PROJECT_INSTRUCTIONS_MAX_LENGTH` is an integer from 1 to 100000 with default 32000. The service SHALL publish it as `config.projectInstructionsMaxLength` and enforce it on create, edit and instructions refinement.
 - `PROJECT_CONTEXT_MAX_FILES`: a positive integer, default `100`. The count is published as `config.projectContextMaxFiles`.
 - `PROJECT_ARCHIVE_READ_MAX_BYTES`: a positive integer, default `67108864`. It must exceed the total context budget by at least 1 MiB.
-- `PROJECT_CONTEXT_FILE_MAX_BYTES`: a positive integer, default `1048576`.
-- `PROJECT_CONTEXT_TOTAL_MAX_BYTES`: a positive integer, default `10485760`. It must be at least `PROJECT_CONTEXT_FILE_MAX_BYTES`, or boot fails.
+- `PROJECT_CONTEXT_FILE_MAX_BYTES`: a positive integer, default `5242880` (5 MiB, DIAL Core's built-in per-file limit for projects).
+- `PROJECT_CONTEXT_TOTAL_MAX_BYTES`: a positive integer, default `66060288` (63 MiB, 1 MiB below DIAL Core's built-in 64 MiB project limit, which leaves room for `PROJECT.md`). It must be at least `PROJECT_CONTEXT_FILE_MAX_BYTES`, or boot fails.
 - `PROJECT_CONTEXT_ALLOWED_EXTENSIONS`: a comma-separated list, trimmed, lower-cased, with any leading `.` stripped and empty entries dropped. Each entry must match `^[a-z0-9]{1,16}$`, or boot fails. Unset or empty means `['csv', 'pdf', 'xlsx']`.
 
 The settings are listed in `apps/chat-api/.env.template` and `apps/chat-api/README.md`. The README notes that operators must keep them at or below Core's `complexResource.types.projects` limits (built-in: 5 MiB per file and 64 MiB total).
@@ -260,7 +261,7 @@ The settings are listed in `apps/chat-api/.env.template` and `apps/chat-api/READ
 #### Scenario: Defaults
 
 - **WHEN** none of the project variables is set
-- **THEN** the BFF accepts `.csv`, `.pdf` and `.xlsx` files up to 1 MiB each and 10 MiB in total
+- **THEN** the BFF accepts `.csv`, `.pdf` and `.xlsx` files up to 5 MiB each and 63 MiB in total
 
 #### Scenario: Invalid extension list fails boot
 

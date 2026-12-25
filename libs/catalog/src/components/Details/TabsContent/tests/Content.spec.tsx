@@ -125,8 +125,10 @@ describe('ContentTab', () => {
       <ContentTab content="Summarize:" description="Writes a short summary." />,
     );
 
-    // The divider is a bare styled div with no role/text; only a CSS-class
-    // check can detect it.
+    /*
+     * The divider is a bare styled div with no role/text; only a CSS-class
+     * check can detect it.
+     */
     // eslint-disable-next-line testing-library/no-node-access, testing-library/no-container
     expect(container.querySelector('[class*="divider"]')).toBeTruthy();
   });
@@ -134,8 +136,10 @@ describe('ContentTab', () => {
   it('omits the description block when it is empty', () => {
     const { container } = render(<ContentTab content="Summarize:" />);
 
-    // Counting bare <p> elements and checking for the divider class are
-    // CSS-level checks with no semantic query available.
+    /*
+     * Counting bare <p> elements and checking for the divider class are
+     * CSS-level checks with no semantic query available.
+     */
     // eslint-disable-next-line testing-library/no-node-access, testing-library/no-container
     expect(container.querySelectorAll('p')).toHaveLength(1);
     // eslint-disable-next-line testing-library/no-node-access, testing-library/no-container
@@ -463,8 +467,10 @@ describe('ContentTab — file selector', () => {
       vi.advanceTimersByTime(SKELETON_DELAY_MS);
     });
 
-    /* Queried by its text rather than by the bare status role: the shimmer
-       adds a status region of its own, so the role alone is not unique here. */
+    /*
+     * Queried by its text rather than by the bare status role: the shimmer
+     * adds a status region of its own, so the role alone is not unique here.
+     */
     const status = screen.getByText('Loading file');
     expect(status.getAttribute('role')).toBe('status');
   });
@@ -693,8 +699,10 @@ describe('ContentTab — file preview', () => {
       <ContentTab content="Base" filePreview={preview} />,
     );
 
-    /* Syntax highlighting splits the code into per-token <span> elements, so
-     * only the container's combined text content can be matched. */
+    /*
+     * Syntax highlighting splits the code into per-token <span> elements, so
+     * only the container's combined text content can be matched.
+     */
 
     expect(container.textContent).toContain('def f():');
     expect(screen.queryByLabelText('Download code')).toBeNull();

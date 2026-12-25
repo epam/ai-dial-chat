@@ -73,6 +73,41 @@ const normalizedClientValue = (
   return canonicalJson(config);
 };
 
+/*
+ * The account menu lists are merged into the environment's customVariables, so
+ * they are compared on top of it: a list the environment already holds wins,
+ * and the snapshot then changes nothing.
+ */
+const compareAccountMenuKey = (
+  key: string,
+  defaultValue: unknown,
+  managed: unknown,
+  environmentCustomVariables: unknown,
+  extraTargets: ReadonlySet<string>,
+): ShadowComparisonResult => {
+  const input = {
+    appVersion: '',
+    warn: () => undefined,
+    onboardingHintExtraTargets: extraTargets,
+  };
+  const baseline = createDefaultClientConfig();
+  if (environmentCustomVariables !== undefined) {
+    applyClientConfigValue(baseline, 'customVariables', {
+      ...input,
+      resolved: environmentCustomVariables,
+    });
+  }
+  const withManaged = structuredClone(baseline);
+  applyClientConfigValue(withManaged, key, { ...input, resolved: managed });
+  if (canonicalJson(withManaged) !== canonicalJson(baseline)) {
+    return ShadowComparisonResult.Differs;
+  }
+  return normalizedClientValue(key, defaultValue, extraTargets) !==
+    normalizedClientValue(key, managed, extraTargets)
+    ? ShadowComparisonResult.EnvShadowed
+    : ShadowComparisonResult.Equal;
+};
+
 const MANAGED_DEFINITIONS: readonly ConfigDefinition[] =
   CONFIG_DEFINITIONS.filter(isManagedKey);
 
@@ -181,6 +216,17 @@ export class ManagedShadowComparator implements OnModuleInit, OnModuleDestroy {
           infer: true,
         }),
       );
+      if (key.startsWith('accountMenu.')) {
+        return compareAccountMenuKey(
+          key,
+          definition.defaultValue,
+          managed,
+          await this.envProvider.resolve('customVariables', {
+            appId: MANAGED_CONFIG_APP_ID,
+          }),
+          extraTargets,
+        );
+      }
       return normalizedClientValue(
         key,
         definition.defaultValue,

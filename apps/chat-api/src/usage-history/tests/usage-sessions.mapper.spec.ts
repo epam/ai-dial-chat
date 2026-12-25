@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { UsageSessionsSort } from '../types/usage-sessions-sort';
 import { UsageHistoryMappingError } from '../usage-history.mapper';
 import { resolveUsageDayWindow, resolveUsageWindow } from '../usage-period';
 import {
   buildAvailableSessions,
+  buildLaterSessionsPage,
   mapMcpCalls,
   mapSessionDaily,
   mapSessionDayBounds,
+  mapSessionDays,
   mapSessionPage,
   mapSessionTotals,
   planSessionDayBounds,
+  sessionSortKey,
 } from '../usage-sessions.mapper';
 
 const WEEK = resolveUsageWindow(
@@ -60,6 +64,8 @@ describe('usage sessions mapper', () => {
             turns: 2,
             requests: 5,
             spend: 500_000_000_000n,
+            latestKey: '2026-12-02 08:30:00.456',
+            spendKey: '0.500000000000',
           },
         ],
         truncated: false,
@@ -103,6 +109,126 @@ describe('usage sessions mapper', () => {
       expect(() => mapSessionPage(body(sessionRows(102)), WEEK, false)).toThrow(
         UsageHistoryMappingError,
       );
+    });
+
+    describe('in a sort', () => {
+      /* Three sessions whose keys disagree between the sorts, two tied on requests. */
+      const FIRST = { usage_first_request: '2026-12-01 08:00:00.000' };
+      const rows = [
+        sessionRow({
+          ...FIRST,
+          usage_session_id: 'b',
+          usage_latest_request: '2026-12-02 09:00:00.000',
+          usage_requests: 7,
+          usage_spend: '0.2',
+        }),
+        sessionRow({
+          ...FIRST,
+          usage_session_id: 'c',
+          usage_latest_request: '2026-12-01 09:00:00.000',
+          usage_requests: 7,
+          usage_spend: '10.5',
+        }),
+        sessionRow({
+          ...FIRST,
+          usage_session_id: 'a',
+          usage_latest_request: '2026-12-02 08:00:00.000',
+          usage_requests: 3,
+          usage_spend: '9.1',
+        }),
+      ];
+      const idsIn = (sort: UsageSessionsSort, limit = 100): string[] =>
+        mapSessionPage(body(rows), WEEK, false, { sort, limit }).sessions.map(
+          (session) => session.id,
+        );
+
+      it.each([
+        [UsageSessionsSort.LatestDesc, ['b', 'a', 'c']],
+        [UsageSessionsSort.LatestAsc, ['c', 'a', 'b']],
+        [UsageSessionsSort.SpendDesc, ['c', 'a', 'b']],
+        [UsageSessionsSort.SpendAsc, ['b', 'a', 'c']],
+        [UsageSessionsSort.RequestsDesc, ['b', 'c', 'a']],
+        [UsageSessionsSort.RequestsAsc, ['a', 'b', 'c']],
+      ])('orders %s by its key, ties by id ascending', (sort, ids) => {
+        expect(idsIn(sort)).toEqual(ids);
+      });
+
+      it('breaks ties by the UTF-8 bytes of the id, as ADAS does, before it cuts the page', () => {
+        /* In UTF-16 the emoji's surrogate sorts first; in UTF-8 the ligature does. */
+        const [emoji, ligature] = ['conv/\u{1F4C1}', 'conv/\uFB01'];
+        const page = mapSessionPage(
+          body(
+            [ligature, emoji].map((id) =>
+              sessionRow({ ...FIRST, usage_session_id: id }),
+            ),
+          ),
+          WEEK,
+          false,
+          { sort: UsageSessionsSort.LatestDesc, limit: 1 },
+        );
+
+        expect(page.sessions.map((session) => session.id)).toEqual([ligature]);
+        expect(page.truncated).toBe(true);
+      });
+
+      it('cuts a smaller page after sorting and says more exist', () => {
+        const page = mapSessionPage(body(rows), WEEK, false, {
+          sort: UsageSessionsSort.RequestsDesc,
+          limit: 2,
+        });
+        expect(page.sessions.map((session) => session.id)).toEqual(['b', 'c']);
+        expect(page.truncated).toBe(true);
+      });
+
+      it('rejects more rows than one over the requested size', () => {
+        expect(() =>
+          mapSessionPage(body(rows), WEEK, false, {
+            sort: UsageSessionsSort.LatestDesc,
+            limit: 1,
+          }),
+        ).toThrow(UsageHistoryMappingError);
+      });
+
+      it('ranks a session of unpriced calls with spend 0 and keeps 0 as its key', () => {
+        const page = mapSessionPage(
+          body([
+            ...rows,
+            sessionRow({ ...FIRST, usage_session_id: 'd', usage_spend: null }),
+          ]),
+          WEEK,
+          false,
+          { sort: UsageSessionsSort.SpendAsc, limit: 100 },
+        );
+        expect(page.sessions[0]).toMatchObject({
+          id: 'd',
+          spend: 0n,
+          spendKey: '0',
+        });
+      });
+
+      it('orders latest requests within one millisecond by their exact text', () => {
+        const page = mapSessionPage(
+          body([
+            sessionRow({
+              usage_session_id: 'a',
+              usage_latest_request: '2026-12-02 08:30:00.456100',
+            }),
+            sessionRow({
+              usage_session_id: 'b',
+              usage_latest_request: '2026-12-02 08:30:00.456900',
+            }),
+          ]),
+          WEEK,
+          false,
+          { sort: UsageSessionsSort.LatestDesc, limit: 100 },
+        );
+        expect(
+          page.sessions.map((session) => [session.id, session.latestKey]),
+        ).toEqual([
+          ['b', '2026-12-02 08:30:00.456900'],
+          ['a', '2026-12-02 08:30:00.456100'],
+        ]);
+      });
     });
 
     it.each([null, ''])('reads a client cell of %j as unknown', (client) => {
@@ -442,6 +568,89 @@ describe('usage sessions mapper', () => {
     });
   });
 
+  describe('mapSessionDays', () => {
+    const bounds = (
+      date: string,
+      id: string,
+      first: string,
+      last: string,
+    ): Cells => ({
+      usage_day: `${date} 00:00:00.000`,
+      usage_session_id: id,
+      usage_first_request: `${date} ${first}`,
+      usage_latest_request: `${date} ${last}`,
+    });
+
+    it('counts the sessions of every date, zero-filled, and sums their spans', () => {
+      expect(
+        mapSessionDays(
+          body([
+            bounds('2026-11-30', 'a', '09:00:00.000', '09:30:00.000'),
+            bounds('2026-11-30', 'b', '10:00:00.000', '10:00:00.500'),
+            bounds('2026-12-02', 'a', '08:00:00.000', '08:01:00.000'),
+          ]),
+          WEEK,
+        ),
+      ).toEqual({
+        daily: [
+          { date: '2026-11-30', sessions: 2 },
+          { date: '2026-12-01', sessions: 0 },
+          { date: '2026-12-02', sessions: 1 },
+        ],
+        durations: new Map([
+          ['2026-11-30', 1800500],
+          ['2026-12-02', 60000],
+        ]),
+      });
+    });
+
+    it('counts a session active on two dates on both', () => {
+      const days = mapSessionDays(
+        body([
+          bounds('2026-11-30', 'a', '23:50:00.000', '23:58:00.000'),
+          bounds('2026-12-01', 'a', '00:10:00.000', '00:40:00.000'),
+        ]),
+        WEEK,
+      );
+
+      expect(days?.daily.map(({ sessions }) => sessions)).toEqual([1, 1, 0]);
+    });
+
+    it('zero-fills a window without a session', () => {
+      expect(mapSessionDays(body([]), WEEK)).toEqual({
+        daily: WEEK.dates.map((date) => ({ date, sessions: 0 })),
+        durations: new Map(),
+      });
+    });
+
+    it('rejects a malformed row as mapSessionDayBounds does', () => {
+      expect(() =>
+        mapSessionDays(
+          body([
+            bounds('2026-12-01', 'a', '09:00:00.000', '09:30:00.000'),
+            bounds('2026-12-01', 'a', '10:00:00.000', '10:30:00.000'),
+          ]),
+          WEEK,
+        ),
+      ).toThrow(UsageHistoryMappingError);
+    });
+
+    it.each([
+      [999, true],
+      [1000, false],
+    ])('maps %i rows: %s', (count, isMapped) => {
+      const rows = Array.from({ length: count }, (_, index) =>
+        bounds('2026-11-30', `s-${index}`, '08:00:00.000', '08:00:01.000'),
+      );
+
+      const days = mapSessionDays(body(rows), WEEK);
+
+      expect(days?.daily[0]).toEqual(
+        isMapped ? { date: '2026-11-30', sessions: 999 } : undefined,
+      );
+    });
+  });
+
   describe('planSessionDayBounds', () => {
     /* Ten dates, 2026-12-01 to 2026-12-10. */
     const TEN_DAYS = resolveUsageWindow(
@@ -574,7 +783,88 @@ describe('usage sessions mapper', () => {
     });
   });
 
+  describe('sessionSortKey', () => {
+    const [session] = mapSessionPage(
+      body([sessionRow({ usage_spend: null })]),
+      WEEK,
+      false,
+    ).sessions;
+
+    it.each([
+      [UsageSessionsSort.LatestDesc, '2026-12-02 08:30:00.456'],
+      [UsageSessionsSort.LatestAsc, '2026-12-02 08:30:00.456'],
+      [UsageSessionsSort.SpendDesc, '0'],
+      [UsageSessionsSort.SpendAsc, '0'],
+      [UsageSessionsSort.RequestsDesc, '5'],
+      [UsageSessionsSort.RequestsAsc, '5'],
+    ])('gives the %s key %s', (sort, key) => {
+      expect(sessionSortKey(sort, session)).toBe(key);
+    });
+  });
+
+  describe('buildLaterSessionsPage', () => {
+    it('builds a later page without the window figures, with its cursor', () => {
+      const page = mapSessionPage(body(sessionRows(3)), WEEK, false, {
+        sort: UsageSessionsSort.LatestDesc,
+        limit: 2,
+      });
+
+      expect(
+        buildLaterSessionsPage({
+          span: { period: UsageHistoryPeriod.Week },
+          window: WEEK,
+          budget: { budget: 'engineering/alice' },
+          page,
+          nextCursor: 'next',
+        }),
+      ).toEqual({
+        available: true,
+        period: {
+          name: 'week',
+          from: '2026-11-30T00:00:00.000Z',
+          to: '2026-12-02T10:00:00.000Z',
+        },
+        budget: { budget: 'engineering/alice' },
+        currency: 'USD',
+        sessions: [
+          expect.objectContaining({ id: 'session-000' }),
+          expect.objectContaining({ id: 'session-001' }),
+        ],
+        truncated: true,
+        nextCursor: 'next',
+      });
+    });
+
+    it('has no cursor on the last page', () => {
+      const result = buildLaterSessionsPage({
+        span: { date: '2026-12-01' },
+        window: WEEK,
+        page: { sessions: [], truncated: false },
+      });
+
+      expect(result).not.toHaveProperty('nextCursor');
+      expect(result).not.toHaveProperty('totals');
+      expect(result).toMatchObject({ sessions: [], truncated: false });
+    });
+  });
+
   describe('buildAvailableSessions', () => {
+    it('adds the cursor of the next page to a first page only when it is given', () => {
+      const sources = {
+        span: { period: UsageHistoryPeriod.Week },
+        window: WEEK,
+        page: mapSessionPage(body(sessionRows(101)), WEEK, false),
+        totals: mapSessionTotals(body([])),
+        daily: mapSessionDaily(body([]), WEEK),
+        durations: new Map<string, number>(),
+      };
+
+      expect(
+        buildAvailableSessions({ ...sources, nextCursor: 'next' }),
+      ).toMatchObject({ truncated: true, nextCursor: 'next' });
+      expect(buildAvailableSessions(sources)).not.toHaveProperty('nextCursor');
+    });
+
     it('places the MCP calls of each session only when they were read', () => {
       const page = mapSessionPage(body([sessionRow()]), WEEK, false);
       const sources = {

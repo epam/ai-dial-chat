@@ -23,7 +23,7 @@ interface ProjectConversationsState {
 
 /** A listed conversation with what the hook needs to resolve its title later. */
 interface ConversationRow extends ProjectConversationListDataItem {
-  /** File name under the project `conversations/` folder. */
+  /** File name under the project `.conversations/` folder. */
   name: string;
   /** The title is the file-name one until the body is read. */
   isTitlePending: boolean;

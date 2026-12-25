@@ -143,7 +143,7 @@ describe('ProjectsSnapshotService', () => {
     ]);
   });
 
-  it('classifies direct conversations/ children without inflating them', async () => {
+  it('classifies direct .conversations/ children without inflating them', async () => {
     const zip = await buildZip({
       'PROJECT.md': buildProjectManifest({
         name: 'q4',
@@ -151,8 +151,8 @@ describe('ProjectsSnapshotService', () => {
         instructions: '',
       }),
       'context/tickets.csv': 't',
-      'conversations/gpt-4o__Q4 summary__1b2c.json': Buffer.alloc(40_000, 'c'),
-      'conversations/nested/x.json': 'n',
+      '.conversations/gpt-4o__Q4 summary__1b2c.json': Buffer.alloc(40_000, 'c'),
+      '.conversations/nested/x.json': 'n',
     });
     const { service } = makeService(archiveResponse(zip));
     const openReadStream = vi.spyOn(
@@ -165,7 +165,7 @@ describe('ProjectsSnapshotService', () => {
     expect(snapshot.conversationEntries).toEqual([
       { name: 'gpt-4o__Q4 summary__1b2c.json', size: 40_000 },
     ]);
-    expect(snapshot.otherEntries).toEqual(['conversations/nested/x.json']);
+    expect(snapshot.otherEntries).toEqual(['.conversations/nested/x.json']);
     expect(snapshot.contextFiles).toEqual([{ name: 'tickets.csv', size: 1 }]);
     expect(openReadStream).toHaveBeenCalledOnce();
     openReadStream.mockRestore();
@@ -176,7 +176,7 @@ describe('ProjectsSnapshotService', () => {
     const first = await read(
       makeService(
         archiveResponse(
-          await buildZip({ ...base, 'conversations/c.json': '{"a":1}' }),
+          await buildZip({ ...base, '.conversations/c.json': '{"a":1}' }),
           { etag: '"e1"' },
         ),
       ).service,
@@ -184,7 +184,7 @@ describe('ProjectsSnapshotService', () => {
     const second = await read(
       makeService(
         archiveResponse(
-          await buildZip({ ...base, 'conversations/c.json': '{"a":2,"b":3}' }),
+          await buildZip({ ...base, '.conversations/c.json': '{"a":2,"b":3}' }),
           { etag: '"e2"' },
         ),
       ).service,
@@ -193,6 +193,23 @@ describe('ProjectsSnapshotService', () => {
     expect(first.contentVersion).toMatch(/^"[\da-f]{64}"$/);
     expect(second.contentVersion).toBe(first.contentVersion);
     expect(second.etag).not.toBe(first.etag);
+  });
+
+  it('keeps the former folder as other content without treating it as chats', async () => {
+    const zip = await buildZip({
+      'PROJECT.md': 'p',
+      '.conversations/new-chat': '{"new":true}',
+      'conversations/old-chat': '{"old":true}',
+    });
+    const snapshot = await read(makeService(archiveResponse(zip)).service);
+
+    expect(snapshot.conversationEntries).toEqual([
+      { name: 'new-chat', size: 12 },
+    ]);
+    expect(snapshot.otherEntries).toEqual(['conversations/old-chat']);
+    expect(await snapshot.readEntry('conversations/old-chat')).toEqual(
+      Buffer.from('{"old":true}'),
+    );
   });
 
   it('classifies every artifacts/ path, nested ones included, without inflating them', async () => {

@@ -20,11 +20,11 @@ The app and lib side of project chats: `ConversationPage` reading through `Conve
 | `getConversationRoute` | `(id) => string` | navigation after duplicate or custom-viewer create |
 | `getExitRoute` | `() => string` | where a deleted or missing conversation navigates |
 | `isReadOnly` | `(id) => boolean` | read-only mode |
-| `listSync` | `{ updateTitle, bumpActivity, remove, refresh } \| null` | sidebar list side effects |
+| `listSync` | `ConversationListSync` | list callbacks and viewed-state handling; includes `markUnread`, `markViewed` and optional `shouldMarkOpenChatViewed` |
 | `canDuplicate` | `boolean` | the read-only Duplicate action |
-| `notFoundMessageKey` | optional `ProjectsI18nKeys` | the toast when the conversation cannot be loaded; the page's own message when unset |
+| `notFoundMessageKey` | optional `string` | host-resolved translation key for the not-found toast; the page's own message when unset |
 
-**Default value.** `regularConversationDataSource` (`apps/chat/src/hooks/conversation/regular-conversation-data-source.ts`) wraps exactly today's calls:
+**Default value.** `ConversationDataSourceProvider` builds the regular source with `createRegularConversationDataSource` (`apps/chat/src/hooks/conversation/regular-conversation-data-source.ts`), preserving today's calls:
 
 - `conversationStreamTransport`;
 - `server-api/conversations.api.ts`;
@@ -32,22 +32,22 @@ The app and lib side of project chats: `ConversationPage` reading through `Conve
 - `getConversationRoute`, `ROUTES.Root`;
 - the bucket-based read-only rule.
 
-The provider supplies it at `AppRoot` level, so `/conversations/*` and `/` behave exactly as before. `useConversationDataSource` returns the nearest provided value, or the regular one when no provider overrides it (it needs `ConversationsContext`, so it fails outside `ConversationsProvider`), which keeps a bare `<ConversationPage />` working as before.
+The provider supplies it at `AppRoot` level, so `/conversations/*` and `/` behave exactly as before. `useConversationDataSource` returns the nearest provided value and throws outside every provider. A project provider overrides the regular value only for its subtree.
 
 **Project value.** `createProjectConversationDataSource({ projectId, canEdit })` (`apps/chat/src/hooks/projects/project-conversation-data-source.ts`, which binds the shared factory of the same name in `@epam/ai-dial-chat-hooks/project` to the app's project requests, CSRF store, routes and viewed-mark queue) uses:
 
-- `createChatStreamApi({ completionsBasePath: '/api/v1/projects/{encodeURIComponent(projectId)}/conversations' })`, plus `getProjectConversation` for the transport;
-- `server-api/project-conversations.api.ts` for get, save and delete;
-- `watchTitle`: re-reads the conversation after the first reply completes, up to 5 times with the backoff `refreshConversations` uses, and reports a changed `name`;
+- `createChatStreamApi({ completionsBasePath: '/api/v1/projects/{encodeURIComponent(projectId)}/conversations', csrfRecovery: chatStreamCsrfRecovery })`, plus `getProjectConversation` for the transport;
+- the host-supplied configured `projectsClient` for project get, save and delete operations;
+- `watchTitle`: re-reads the conversation after the first reply completes, up to 5 times, two seconds apart, and reports a changed `name`; cleanup cancels pending reads;
 - `getConversationRoute = getProjectConversationRoute`;
 - `getExitRoute = () => getProjectViewRoute(projectId)`;
 - `isReadOnly = () => !canEdit`;
-- `listSync: null`;
+- `listSync`: no-op sidebar list callbacks, plus `markViewed` through the host's serialized viewed writer, `markUnread` to drop a queued viewed mark when generation starts, and `shouldMarkOpenChatViewed: true`; viewed-write failures are ignored;
 - `canDuplicate: false`.
 
-`transport.watchConversation` resolves without opening a subscription.
+`transport.watchConversation` SHALL keep the existing synthetic polling stream: one `UPDATE` event every five seconds until aborted. It SHALL NOT open a native Core resource subscription for a project file. The folder switch SHALL preserve this polling and the viewed-state callbacks above.
 
-The direct server-api calls, the `/conversations` routing and the read-only rule in `ConversationPage` SHALL move behind the data source. The component then has no import of `server-api/conversations.api`. The data-source objects are module constants or `useMemo` keyed by `projectId` and `canEdit`, so the page's effects do not re-run on every render.
+The direct server-api calls, the routing and the read-only rule SHALL remain behind the data source. `ConversationPage` has no import of `server-api/conversations.api`. The data-source objects are module constants or `useMemo` keyed by `projectId` and `canEdit`, so the page's effects do not re-run on every render.
 
 #### Scenario: Regular chat is unchanged
 
@@ -56,13 +56,24 @@ The direct server-api calls, the `/conversations` routing and the read-only rule
 
 #### Scenario: Project chat streams through the project base path
 
-- **WHEN** a message is sent in `projects/a1b2c3/q4/conversations/x`
-- **THEN** the request goes to `POST /api/v1/projects/projects%2Fa1b2c3%2Fq4/conversations/completions` with `path: 'a1b2c3/q4/conversations/x'`
+- **WHEN** a message is sent in `projects/a1b2c3/q4/.conversations/x`
+- **THEN** the request goes to `POST /api/v1/projects/projects%2Fa1b2c3%2Fq4/conversations/completions` with `path: 'a1b2c3/q4/.conversations/x'`
 
 #### Scenario: Missing project conversation exits to the project
 
 - **WHEN** loading a project conversation fails with `404`
 - **THEN** a `projects.chat.notFound` error toast is shown, the router is at the project's view route, and no sidebar list function is called
+
+#### Scenario: Hidden-folder chat retains polling
+
+- **WHEN** the watch stream for `projects/a1b2c3/q4/.conversations/x` is read and the five-second poll interval elapses
+- **THEN** one synthetic `UPDATE` event is emitted without a Core resource subscription, and aborting the signal closes the stream
+
+#### Scenario: Open hidden-folder chat retains viewed-state handling
+
+- **WHEN** the loaded chat `projects/a1b2c3/q4/.conversations/x` is marked viewed without a generation running
+- **THEN** its unchanged full ID is enqueued through the host's viewed writer, and a write failure does not reject the viewed callback
+- **AND** when generation starts with a viewed mark still queued, that mark is dropped through the same writer
 
 ### Requirement: ProjectChatPage hosts a project conversation
 
@@ -74,11 +85,12 @@ The direct server-api calls, the `/conversations` routing and the read-only rule
 - keep one visually hidden kit `LiveRegion` mounted at the top of the page while the project loads and put the not-found or access-denied state's title and description text into it, so a project that resolves to `404`, to `403`, or to another failure with no summary replaces the conversation's loading skeleton with an announced state. The region is not part of the branch it announces, so it exists before its text; it takes no space. The `StateScreen` itself, with its Browse projects action, renders outside the region, so the button label is not read as part of the message and no control sits inside an atomic live region. `StateScreen` gets no `announce` of its own, which would mount its region together with its text;
 - when `useProject` reports `isAccessDenied` (the details read answered `403`), render the same centred kit `StateScreen` it uses for not-found, even when router state supplied a summary, because the caller can no longer read or write the project's chats: the title is `t(ProjectsI18nKeys.ViewAccessDenied)` ("You no longer have access to this project"), the description is `t(ProjectsI18nKeys.ViewAccessDeniedDescription)` ("The owner may have stopped sharing it or deleted it."), and the only action is the `PrimaryButton` `t(ProjectsI18nKeys.ViewBrowseProjects)` navigating to `ROUTES.Projects`. No Retry is offered;
 - wrap `ConversationPage` in `ConversationDataSourceContext.Provider` with the project value, and pass it the parsed `conversationId` (the page's optional `conversationId` prop; it defaults to the `/conversations/*` splat);
+- apply the same deployment filter as the project view to an open project chat's model selector, including when opened from the chat panel. `ConversationView` (`apps/chat/src/components/ConversationView/ConversationView.tsx`) SHALL identify project chats from the full route id (`draftConversationId`, falling back to the stored conversation id) with `isProjectConversationId` (`apps/chat/src/utils/conversation-id-match.ts`). `useConversationDeploymentState` (`apps/chat/src/hooks/conversation/useConversationDeploymentState.ts`) SHALL filter the input's deployment list and supply the same filter to `useDeploymentSelectorOverlay`, covering favorites, pinned/current selections and the full catalog. Models and the Models tab SHALL remain available; only Quick Apps SHALL appear as agents. An incompatible selected application SHALL NOT be shown as a selectable item or used to send a message. Switching to a regular chat SHALL restore its unrestricted picker. Fixed-model application previews SHALL remain unchanged;
 - render a breadcrumb (`ProjectChatHeader`). On desktop it is portalled into the start cell of `ChatLayout`'s top bar through `ChatLayoutHeaderSlotContext` (`apps/chat/src/context/ChatLayoutHeaderSlotContext.tsx`), beside the sources toggle, with no border of its own; on mobile, where that bar is hidden, it is a bar above the conversation: a back `GhostIconButton` named `projects.chat.backToProject` (with `IconArrowNarrowLeft`, `aria-hidden`, `stroke={DIAL_KIT_ICON_STROKE}`, `rtl:scale-x-[-1]`), then the project name truncated with `EllipsisTooltip`, linking to `getProjectViewRoute(projectId)`.
 
 **Who may write.** `canEdit` is `true` for the owner and for a recipient with edit access (see the `project-detail-api` capability). For both, the project value of `ConversationDataSourceContext` is writable: the input, regenerate, message edit and delete, and rating work as in a regular chat. The conversation is read-only only when `canEdit` is `false` (a view-only recipient or an organization project). `ProjectChatNavigationState.project.canEdit` keeps the same meaning: whether the caller may write the project's chats.
 
-The page owns no conversation state: `ConversationPage` and `GenerationContext` own it, as for a regular chat. The generation-registry key is the stripped path `{bucket}/{projectPath}/conversations/{name}`. It begins with a bucket id and therefore does not collide with a regular bucket-relative path in practice.
+The page owns no conversation state: `ConversationPage` and `GenerationContext` own it, as for a regular chat. The generation-registry key is the stripped path `{bucket}/{projectPath}/.conversations/{name}`. It begins with a bucket id and therefore does not collide with a regular bucket-relative path in practice.
 
 **RTL impact:** none for the access-denied screen. It is a centred `StateScreen` with a non-directional alert icon.
 
@@ -91,6 +103,46 @@ The page owns no conversation state: `ConversationPage` and `GenerationContext` 
 
 - **WHEN** a recipient with edit access (`canEdit: true`, `canManage: false`) opens a conversation the owner started
 - **THEN** the input, regenerate and message edit actions render, and sending a message posts to `POST /api/v1/projects/{id}/conversations/completions`
+
+#### Scenario: Open project chat retains the project agent filter
+
+- **WHEN** a user selects a project chat from the chat panel and opens its model selector or full catalog
+- **THEN** models remain available, and its agents, favorites and pinned/current selections exclude Custom Apps, Code Apps and other non-Quick Apps
+- **AND** an incompatible selected application cannot send a project message
+
+#### Scenario: Every project generation entry point respects selection eligibility
+
+- **GIVEN** a project chat has an incompatible application selected globally
+- **WHEN** the user sends, regenerates, submits an edit, activates a starter or confirms a pending starter
+- **THEN** the app's `useConversationHandlers` adapter (`apps/chat/src/hooks/conversation/useConversationHandlers.ts`) prevents the generating handler from running before message state changes
+- **AND** the conversation view disables generation actions while leaving deletion, rating and cancellation available
+
+The app hook `useProjectDeploymentEligibility`
+(`apps/chat/src/hooks/conversation/useProjectDeploymentEligibility.ts`) SHALL own
+the filter, selected deployment and generation-disabled decision consumed by the
+page, `useConversationDeploymentState`, project composer and picker. Project scope
+uses the canonical route/draft id or an explicit project-composer flag. Fixed app
+previews remain exempt. The project classification SHALL reuse
+`splitProjectConversationId`; Quick App classification SHALL reuse
+`resolveCatalogEntityKind` rather than duplicate either parser.
+
+#### Scenario: An incompatible project selection explains the disabled actions
+
+- **GIVEN** a project chat selects a Custom App or another ineligible application
+- **THEN** the existing always-mounted `LiveRegion` displays
+  `conversation.projectModelUnavailableNotice`
+- **AND** the text explains that a model or Quick App must be selected
+- **AND** switching to a regular chat clears the project notice
+
+#### Scenario: Switching out of a project restores regular selection
+
+- **WHEN** the user switches from a project chat to a regular chat
+- **THEN** the model selector and full catalog again offer the regular chat's supported applications
+
+#### Scenario: Route identity retains project filtering
+
+- **WHEN** the project route id starts with `projects/` but the stored body id is bucket-relative
+- **THEN** the open chat's agent selector still applies the project filter
 
 #### Scenario: Back to project
 
@@ -133,6 +185,7 @@ The page owns no conversation state: `ConversationPage` and `GenerationContext` 
 | `isLoadingMore` | optional `boolean`, default `false`: disables the See more link |
 | `onLoadMore` | optional `() => void`; the See more link is hidden when omitted |
 | `isEmptyStateShown` | optional `boolean`, default `true`: with `false`, an empty list renders nothing instead of the empty state |
+| `isEmptyHeadingShown` | optional `boolean`, default `false`: keeps the Chats heading above the displayed empty state |
 | `onOpen` | `(id: string) => void` |
 | `onRename` | optional `(id: string) => void`; the menu item is hidden when omitted |
 | `onDelete` | optional `(id: string) => void`; the menu item is hidden when omitted |
@@ -141,7 +194,7 @@ The page owns no conversation state: `ConversationPage` and `GenerationContext` 
 | `colors` | optional `ProjectConversationListColors` `{ rowBackground?: string; readDot?: string; unreadDot?: string; rowHoverBackground?: string; lastUsedText?: string }`, applied with `buildCssVars` as `--pcl-row-bg`, `--pcl-read-dot`, `--pcl-unread-dot`, `--pcl-row-hover` and `--pcl-last-used-text` |
 
 **Rendering:**
-- a `<section>` named by its `<h2>` `labels.title` ("Chats"). While the project has no chats (not loading, no error, no items) the heading is not rendered and the section is named by `aria-label={labels.title}` instead, so only the empty state shows, as in the design;
+- a `<section>` named by its `<h2>` `labels.title` ("Chats"). When the list is empty, `isEmptyHeadingShown` keeps the heading visible. The default empty state names the section through `aria-label={labels.title}`;
 - the section has `12px` top padding and `8px` between the heading, the rows and the See more link, as in the design (Figma *DIAL Chat 2.0 — Projects*, frame "Chat - View project - Unpinned", node `1:2407`);
 - a `<ul>` with one `<li>` per item, `8px` apart. Each row is a button named `labels.openLabel(title, authorName)`, with `12px` padding, a `12px` radius and `12px` between its parts, containing:
   - the **status point**, an `aria-hidden` `16px` slot holding a `7.11px` circle: an outline when the chat is read (`.readDot { border: 1.5px solid var(--pcl-read-dot, var(--stroke-secondary, #d1dbea)); }`) and a fill when it is unread (`.unreadDot { background: var(--pcl-unread-dot, var(--text-accent, #1d4ed8)); }`), both in `ProjectConversationList.module.scss`. It replaces the author avatar of the earlier design; the author stays in the accessible name. An item's host-rendered `leading` node (a deployment avatar, say) replaces the status point, and the unread state then shows as a `24px` slot at the end of the row button holding the same `.unreadDot` circle, as in the conversation panel's rows; a host `trailing` node replaces that dot;
@@ -153,9 +206,9 @@ The page owns no conversation state: `ConversationPage` and `GenerationContext` 
 - an optional, already-localized `lastUsedText` inside the opening button at its inline end, in `lastUsedClassName` and `colors.lastUsedText` (default `--text-secondary`). It SHALL be hidden below desktop. On desktop, hover, keyboard focus or an open menu SHALL hide the text and show the separate action trigger without changing the slot width. Read-only rows keep the text visible; omitted or empty text adds no slot. Clicking the text or surrounding opening-button area SHALL open the chat; using the menu SHALL NOT open it. Raw timestamps, locale and clock are not fields or behavior of the UI item.
 - with `hasMore` and `onLoadMore`, a kit `LinkButton` (`labels.loadMoreLabel`, default `'See more'`) at the inline start follows the rows, disabled while `isLoadingMore`.
 - **States:**
-  - loading: `Spinner` with `labels.loadingLabel`;
+  - loading: the kit `SkeletonListRows` icon-and-text row recipe with `labels.loadingLabel`, timed by `useSkeletonTiming` with its defaults and crossfade; resolved rows, errors and empty states wait for `showContent`;
   - error: `labels.errorLabel` and a retry `Button`;
-  - empty: `PanelEmptyState` with the list illustration, `labels.emptyTitle` ("No outputs or chats yet") and `labels.emptyDescription` ("Your outputs and chats will appear here once started.").
+  - empty: `PanelEmptyState` with the list illustration, `labels.emptyTitle` and `labels.emptyDescription`. DIAL Chat uses "No chats yet" and supplies copy appropriate to whether the viewer can start a chat.
 - Error and empty text are in a `role="status"` region.
 - Rows are keyed by `id`, so an item that changes title or unread state in place keeps its DOM node and any focus inside it.
 
@@ -181,7 +234,7 @@ The component's stylesheet ships in the lib's existing `./styles.css` export, an
 #### Scenario: Empty state
 
 - **WHEN** `items` is empty and neither `isLoading` nor `hasError` is set
-- **THEN** "No outputs or chats yet" and its description render
+- **THEN** the host's empty title and description render beneath the heading when `isEmptyHeadingShown` is set
 
 #### Scenario: Keyboard opens a row
 
@@ -237,18 +290,19 @@ The section renders:
 1. **The chat input, only when `project.canEdit`.**
    - It is `NewConversationComposer` with a new `ComposerLayout.Embedded` (`apps/chat/src/types/conversation-composer.ts`): no greeting, no page footer (`FooterMessage`: operator message and app version), the input in normal flow at the top of the column, with the model selector, attachments, tools, the `+` menu's Prompts and Skills entries, the `/` command menu, skill mentions (sent as the first message's `skills`, restored on a failed create) and the deployment's `isChatMessageInputDisabled`, exactly as on the new-conversation screen. Both screens take the prompt and skill wiring from one hook, `useComposerMenus` (`apps/chat/src/hooks/conversation/useComposerMenus.tsx`), so the two composers cannot drift apart.
    - The selection comes from `DeploymentsContext`, and the section calls `restoreDefaultSelection` on mount, as `ConversationRoute` does, so a model restored from a viewed chat does not leak in.
+   - The project picker SHALL keep models and the Models tab available. Only Quick Apps SHALL be offered in its Agents section. The host filters applications by their schema using the existing Quick App classification, before building the input list, favorites, pinned/current selection and full catalog results or filter choices. Custom Apps, Code Apps and other application schemas SHALL NOT appear. An incompatible application selected globally is not shown or used to create a project chat. Models remain selectable and ordinary chat pickers remain unrestricted.
    - Its placeholder is the shared `chat.placeholder` ("How can I help you today?").
    - The host owns the gutters: the embedded composer adds zero padding at every width, including a desktop override of the reusable input's default. With no visible usage notice, the input begins 24px below the header, not 24px plus an empty-notice margin.
 2. **The Outputs section, when `outputs` is set**, for every reader (owner or not).
    - The section passes `outputs` to `ProjectConversationsPanel`'s new `outputs?: ReactNode` slot (`libs/projects/src/models/project-conversations-panel-props.ts`, documented as "Content between `composer` and the Chats list; omitted when unset").
    - The panel renders `composer`, then `outputs`, then `ProjectConversationList`, with no wrapper of its own around `outputs`, so the host's node sits in the column's flow. The panel knows nothing about outputs beyond the slot and its `hasOutputs` flag (default `false`), which it passes to the list as `isEmptyStateShown={!hasOutputs}`.
-   - `ProjectViewPage` sets `hasOutputs` while the Outputs section shows files or its error, so a project with outputs but no chats does not say "No outputs or chats yet".
+   - DIAL Chat sets `isEmptyHeadingShown` and leaves `hasOutputs` at its default, so Chats has its own heading and empty state independently of Outputs.
 3. **`ProjectConversationList`**, fed by the `conversations` prop.
    - The hook owns `{ items, isLoading, hasError, hasMore, isLoadingMore, retry, loadMore, rename, generateTitle, remove, refresh, markViewed }` in local state. It follows the `useFavicon` pattern: `AbortController` cleanup, async/await.
    - DIAL Core cannot page a project's conversations in display order, so the hook reads the whole list once (`listProjectConversations(projectId, signal)`, no paging) and pages it locally: `items` is the first 20 rows, as in the design (node `23:24330`), and `hasMore` is whether more rows are loaded than shown. While `hasMore`, the list ends with a See more link (`buttons.seeMore`).
    - `loadMore` shows the next 20 rows. When any of them carries `isTitlePending`, it first reads their titles with `getProjectConversationTitles(projectId, names, signal)` (`POST /api/v1/projects/:id/conversations/titles`), with `isLoadingMore` set meanwhile, so no row shows its file-name title. Without pending rows it makes no request. A failed read rejects, keeps the rows shown so far, and the host shows `projects.chats.error`.
    - Items map from `ProjectConversationItemDto` (`title`, `author` → `authorName`, `isUnread`) into chat-hooks `ProjectConversationListDataItem`, with optional epoch-millisecond `updatedAt`. A resolved title retains the listing timestamp when it omits one; a supplied resolved timestamp replaces it without a newest-wins comparison.
-   - The app formats the timestamp into `lastUsedText` using its display locale: now, whole minutes/hours today, calendar yesterday, otherwise a short-month/day/year date. Invalid or missing timestamps yield no text. The app refreshes once a minute and cleans up its timer. It strips raw metadata before passing `ProjectConversationListItem` to the UI library; project-card relative formatting is a separate display policy.
+   - The app formats the timestamp into `lastUsedText` using its display locale: now, whole minutes/hours today, calendar yesterday, otherwise a short-month/day/year date. The first character SHALL be uppercased using the display locale, producing "Now" and "Yesterday" in English; numeric prefixes and the remaining text SHALL stay unchanged. Invalid or missing timestamps yield no text. The app refreshes once a minute and cleans up its timer. It strips raw metadata before passing `ProjectConversationListItem` to the UI library; project-card relative formatting is a separate display policy.
    - `refresh()` re-reads the whole list silently:
      - it replaces the rows in one update and keeps the number shown, so new, renamed, deleted and newly answered chats appear without a reload;
      - it then reads the titles of the shown rows that are still pending, in batches of at most 100 names, and a failed read keeps their file-name titles;
@@ -296,7 +350,22 @@ Handlers are memoised with `useCallback`, and the mapped items with `useMemo`.
 #### Scenario: First message opens the new chat
 
 - **WHEN** the owner types a message and sends it on the project page
-- **THEN** `createProjectConversation` is called, and the router is at `/projects/chat/{bucket}/{projectPath}/conversations/{name}`, where the reply streams
+- **THEN** `createProjectConversation` is called, and the router is at `/projects/chat/{bucket}/{projectPath}/.conversations/{name}`, where the reply streams
+
+#### Scenario: Project agent selection excludes incompatible applications
+
+- **GIVEN** available deployments include Quick Apps, Custom Apps, Code Apps and models, with an incompatible app selected globally or pinned as the default
+- **WHEN** an editor opens the project agent picker or its full catalog
+- **THEN** the Agents section only offers Quick Apps, including among favorites and pinned/current selections
+- **AND** the Models tab and model selections remain available
+- **AND** no project chat can be created with the incompatible global selection
+
+#### Scenario: Hidden project selector cannot turn an invalid send into success
+
+- **GIVEN** no compatible deployment is selected and the host hides the empty-chat selector
+- **WHEN** the owner enters a draft in the project composer
+- **THEN** sending is disabled independently of the selector's visibility
+- **AND** a send attempted without a selection rejects, preserving the draft and attachments rather than treating the no-op as a successful creation
 
 #### Scenario: Shared project shows chats without the input
 
@@ -354,8 +423,9 @@ New strings SHALL be added to `apps/chat/src/i18n/locales/en.json` and to `Proje
 
 - `projects.view.mainContent` ("Project chats");
 - `projects.chats.title` ("Chats");
-- `projects.chats.empty` ("No outputs or chats yet");
-- `projects.chats.emptyDescription` ("Your outputs and chats will appear here once started.");
+- `projects.chats.empty` ("No chats yet");
+- `projects.chats.emptyDescription` ("Start a chat using the chat input. Your chats will appear here.");
+- `projects.chats.emptyReadOnlyDescription` ("Chats from this project will appear here.");
 - `projects.chats.loading`, `projects.chats.error`;
 - `projects.chats.openLabel` ("{{title}}, by {{author}}") and `projects.chats.openLabelNoAuthor` ("{{title}}");
 - `projects.chats.moreActions` ("More actions for {{title}}");

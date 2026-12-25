@@ -7,6 +7,8 @@ import {
 } from '@epam/ai-dial-ui-kit';
 import type { Implementation } from '@modelcontextprotocol/sdk/types.js';
 import {
+  IconArrowsMaximize,
+  IconArrowsMinimize,
   IconCheck,
   IconCode,
   IconCopy,
@@ -46,6 +48,8 @@ const AttachmentCanvasBase: FC<AttachmentCanvasProps> = ({
     ariaLabel,
     closeLabel = 'Close',
     resizeLabel = 'Resize panel',
+    fullWidthLabel = 'Expand to full width',
+    exitFullWidthLabel = 'Exit full width',
     downloadLabel = 'Download',
     copyTextLabel = 'Copy text',
     copiedTextLabel = 'Copied!',
@@ -97,6 +101,8 @@ const AttachmentCanvasBase: FC<AttachmentCanvasProps> = ({
   minWidth = 600,
   maxWidth = 1500,
   onResizeStop,
+  isFullWidth = false,
+  onToggleFullWidth,
   styles: stylesProp,
   codeBlockTheme,
   loadPdf,
@@ -235,6 +241,16 @@ const AttachmentCanvasBase: FC<AttachmentCanvasProps> = ({
     !isLoading &&
     content.type === AttachmentContentType.McpApp &&
     content.onReload != null;
+  /*
+   * Phones already fill the viewport and the tablet overlay spans all but a
+   * 32 px gutter, so the toggle is a desktop-only control.
+   */
+  const canToggleFullWidth = !isMobile && !isBoundedOverlay;
+  const showFullWidthToggle = canToggleFullWidth && onToggleFullWidth != null;
+  const isEffectivelyFullWidth = canToggleFullWidth && isFullWidth;
+  const fullWidthToggleLabel = isEffectivelyFullWidth
+    ? exitFullWidthLabel
+    : fullWidthLabel;
 
   return (
     <SidebarPanel
@@ -245,6 +261,7 @@ const AttachmentCanvasBase: FC<AttachmentCanvasProps> = ({
       labels={{ ariaLabel, closeLabel, resizeLabel }}
       onClose={onClose}
       resizable={!isMobile || isBoundedOverlay}
+      isResizeLocked={isEffectivelyFullWidth}
       defaultWidth={defaultWidth}
       minWidth={minWidth}
       maxWidth={maxWidth}
@@ -265,6 +282,11 @@ const AttachmentCanvasBase: FC<AttachmentCanvasProps> = ({
             (isOpen ? 'mobile:w-full mobile:max-w-full' : 'w-0'),
           className,
           panelStyles?.className,
+          /*
+           * Last, so `shrink` wins over the panel's own `shrink-0` and the
+           * panel takes the row's remaining width instead of overflowing it.
+           */
+          isEffectivelyFullWidth && 'w-full min-w-0 flex-1 shrink',
           ATTACHMENT_CANVAS_CLASS.panel,
         ),
       }}
@@ -275,7 +297,8 @@ const AttachmentCanvasBase: FC<AttachmentCanvasProps> = ({
         showCopyMarkdown ||
         showCopyJson ||
         showDownload ||
-        showReload ? (
+        showReload ||
+        showFullWidthToggle ? (
           <>
             {showReload && (
               <GhostIconButton
@@ -411,6 +434,28 @@ const AttachmentCanvasBase: FC<AttachmentCanvasProps> = ({
                 aria-label={downloadLabel}
                 tooltipProps={{ tooltip: downloadLabel }}
                 onClick={onDownload}
+              />
+            )}
+            {showFullWidthToggle && (
+              <GhostIconButton
+                icon={
+                  isEffectivelyFullWidth ? (
+                    <IconArrowsMinimize
+                      size={DIAL_ICON_SIZE.LG}
+                      stroke={DIAL_KIT_ICON_STROKE}
+                      aria-hidden
+                    />
+                  ) : (
+                    <IconArrowsMaximize
+                      size={DIAL_ICON_SIZE.LG}
+                      stroke={DIAL_KIT_ICON_STROKE}
+                      aria-hidden
+                    />
+                  )
+                }
+                aria-label={fullWidthToggleLabel}
+                tooltipProps={{ tooltip: fullWidthToggleLabel }}
+                onClick={onToggleFullWidth}
               />
             )}
           </>

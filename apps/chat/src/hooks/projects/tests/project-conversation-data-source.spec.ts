@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectsI18nKeys } from '../../../constants/translation-keys';
+import { setCsrfToken } from '../../../server-api/base';
 import {
   attachToProjectGeneration,
   deleteProjectConversation,
@@ -18,8 +19,8 @@ vi.mock('../../../server-api/project-conversations.api', () => ({
 }));
 
 const PROJECT_ID = 'projects/a1b2c3/q4';
-const ID = `${PROJECT_ID}/conversations/gpt-4o__Hi__1`;
-const PATH = 'a1b2c3/q4/conversations/gpt-4o__Hi__1';
+const ID = `${PROJECT_ID}/.conversations/gpt-4o__Hi__1`;
+const PATH = 'a1b2c3/q4/.conversations/gpt-4o__Hi__1';
 
 const create = (canEdit = true) =>
   createProjectConversationDataSource({ projectId: PROJECT_ID, canEdit });
@@ -48,6 +49,35 @@ describe('createProjectConversationDataSource', () => {
     );
   });
 
+  it('refreshes a stale CSRF token and replays a project stop request once', async () => {
+    setCsrfToken('stale-token');
+    const fetchMock = vi.fn(
+      async (url: string, init?: { headers?: Record<string, string> }) => {
+        if (url === '/api/v1/auth/me') {
+          return new Response('{}', {
+            status: 200,
+            headers: { 'x-csrf-token': 'fresh-token' },
+          });
+        }
+        if (init?.headers?.['X-CSRF-Token'] === 'stale-token') {
+          return new Response(
+            JSON.stringify({ code: 'CSRF_INVALID', statusCode: 403 }),
+            { status: 403 },
+          );
+        }
+        return new Response(null, { status: 204 });
+      },
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await create().transport.stopCompletion({ generationId: 'g1', path: PATH });
+
+    const stopUrl = `/api/v1/projects/${encodeURIComponent(PROJECT_ID)}/conversations/completions/stop`;
+    const stopCalls = fetchMock.mock.calls.filter(([url]) => url === stopUrl);
+    expect(stopCalls).toHaveLength(2);
+    expect(stopCalls[1][1]?.headers?.['X-CSRF-Token']).toBe('fresh-token');
+  });
+
   it('reads, saves, deletes and attaches through the project requests', async () => {
     const source = create();
     const body = { id: ID } as never;
@@ -72,7 +102,7 @@ describe('createProjectConversationDataSource', () => {
     const source = create(false);
 
     expect(source.getConversationRoute(ID)).toBe(
-      '/projects/chat/a1b2c3/q4/conversations/gpt-4o__Hi__1',
+      '/projects/chat/a1b2c3/q4/.conversations/gpt-4o__Hi__1',
     );
     expect(source.getExitRoute()).toBe('/projects/view/a1b2c3/q4');
     expect(source.notFoundMessageKey).toBe(ProjectsI18nKeys.ChatNotFound);

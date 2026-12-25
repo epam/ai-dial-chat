@@ -24,6 +24,7 @@ import { metrics } from '@opentelemetry/api';
 import {
   MeterProvider,
   MetricReader,
+  type Histogram,
   type MetricData,
 } from '@opentelemetry/sdk-metrics';
 import { IsString } from 'class-validator';
@@ -60,8 +61,17 @@ const collectDataPoints = async (name: string) => {
     .flatMap<MetricData['dataPoints'][number]>((metric) => metric.dataPoints);
 };
 
-/* Always rejects — stands in for auth/CSRF/feature-flag/rate-limit guards (Requirement 1's
- * "guard rejection" scenario), all of which run before a Nest interceptor ever sees the request. */
+/* Recordings across histogram points: each point's `count` is how many times it was recorded. */
+const recordedCount = (dataPoints: MetricData['dataPoints'][number][]) =>
+  dataPoints.reduce(
+    (total, point) => total + (point.value as Histogram).count,
+    0,
+  );
+
+/*
+ * Always rejects — stands in for auth/CSRF/feature-flag/rate-limit guards (Requirement 1's
+ * "guard rejection" scenario), all of which run before a Nest interceptor ever sees the request.
+ */
 @Injectable()
 class RejectingGuard implements CanActivate {
   canActivate(_context: ExecutionContext): boolean {
@@ -110,9 +120,11 @@ class TestController {
     throw new NotFoundException('not found');
   }
 
-  /* Writes headers and one chunk, then deliberately never calls `res.end()` — the reference
+  /*
+   * Writes headers and one chunk, then deliberately never calls `res.end()` — the reference
    * shape of a long-lived SSE route (`openspec/changes/archive/2026-09-16-complete-bff-http-observability/design.md`'s `POST /api/v1/conversations/watch`), used here
-   * to simulate a mid-stream client disconnect without depending on any real business route. */
+   * to simulate a mid-stream client disconnect without depending on any real business route.
+   */
   @Get('sse')
   sse(@Res() res: ExpressResponse): void {
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
@@ -216,12 +228,12 @@ describe('http-lifecycle', () => {
       const durationPoints = await collectDataPoints(
         'dial.chat.http.response.duration',
       );
-      const point = durationPoints.find(
+      const points = durationPoints.filter(
         (candidate) =>
           candidate.attributes['dial.chat.http.outcome'] === 'completed' &&
           candidate.attributes['http.response.status_code'] === 403,
       );
-      expect(point).toBeDefined();
+      expect(recordedCount(points)).toBe(1);
     });
 
     it('observes a request whose body exceeds the configured size limit', async () => {
@@ -250,13 +262,13 @@ describe('http-lifecycle', () => {
       const durationPoints = await collectDataPoints(
         'dial.chat.http.response.duration',
       );
-      const point = durationPoints.find(
+      const points = durationPoints.filter(
         (candidate) =>
           candidate.attributes['dial.chat.http.outcome'] === 'completed' &&
           candidate.attributes['http.route'] === 'unmatched' &&
           candidate.attributes['http.response.status_code'] === 404,
       );
-      expect(point).toBeDefined();
+      expect(recordedCount(points)).toBe(1);
     });
 
     it('leaves a successful request untouched (status, body, and headers unaffected by instrumentation)', async () => {
@@ -424,10 +436,12 @@ describe('http-lifecycle', () => {
         (candidate) =>
           candidate.attributes['http.route'] === '/api/v1/test/echo',
       );
-      /* One aggregated data point per unique attribute combination (cumulative temporality) —
+      /*
+       * One aggregated data point per unique attribute combination (cumulative temporality) —
        * its own `count` (not asserted here directly, but implied by the single combined data
        * point never splitting into two) is what would reveal double-counting; the mechanism-level
-       * `http-lifecycle-listener.spec.ts` asserts the `count` field directly for this exact race. */
+       * `http-lifecycle-listener.spec.ts` asserts the `count` field directly for this exact race.
+       */
       expect(matches.length).toBeGreaterThan(0);
     });
   });

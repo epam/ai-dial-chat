@@ -6,6 +6,12 @@ requests and data hooks. The host owns routing, feature gating, i18n,
 notifications, pins and the configured generated client. Import UI Kit
 base/theme styles once at the host root.
 
+In the conversation sidebar, DIAL Chat requests the full pinned-project chat
+snapshot and passes a per-project `ConversationGroupLimit` to the panel. Show
+more / Show less reveals or shortens that list in place using the same footer
+and gradient fade as regular chats. The preview keeps the active chat visible,
+and search reaches the full snapshot. Toggling does not open the project page.
+
 ## What each package provides
 
 | Concern                                                   | Package and export                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -44,7 +50,54 @@ passes `enabled`. `useProjectActions` reports failures as a
 `ProjectActionError` and `getProjectFormError` as a `ProjectFormErrorReason`,
 so the host maps each to its own message.
 
+For Outputs, use `useProjectArtifacts` and `mapProjectArtifactsToOutputs` from
+`@epam/ai-dial-chat-hooks/project`. The BFF returns basename `name` and full
+artifact-relative `path`; the mapper preserves `path ?? name` as opaque card
+`id` and displays only the basename, including for older name-only responses.
+`ProjectOutputs` receives those items and an identity-based `onOpenOutput`.
+Pass the preview hook's `selectedOutputName` directly as `selectedOutputName`;
+the attachment builder uses identity for the host locator and display name
+for the canvas header/download filename. Distinct nested outputs can share a
+display name without sharing selection or download targets. The optional
+`openOutputLabel(name, id)` lets the host add translated path context to the
+accessible name. The presentation library interprets neither paths nor routes.
+
+DIAL Chat passes the artifact loading flag to `ProjectOutputs.isLoading` and
+enables `isEmptyStateShown` to show "No outputs yet" under the Outputs heading.
+The Chats list enables `isEmptyHeadingShown` and shows its own "No chats yet"
+state even when the project has outputs. Each section settles independently.
+Both sections use the kit's timed crossfade. Errors and their announcements wait
+for the skeleton's minimum display time just like empty or successful results.
+Retry moves focus to the initiating section's heading while its control is
+absent. Success keeps focus there; failure returns it to that section's Retry.
+If the user moves focus elsewhere while waiting, the result leaves it there.
+
+DIAL Chat passes a searchable **Project files** tree to `ProjectView.filesContent`.
+The tree uses the same context and output preview and download callbacks as the
+rest of the page. It groups files under Context and Outputs and expands matching
+folders during search. Output rows retain the artifact-relative path, so files
+with the same basename open independently. The slot also lets other hosts provide
+their own files section. The built-in context cards are the default.
+In DIAL Chat the tree uses roving keyboard focus and `aria-selected` for the
+active preview. Create/edit cards and the library fallback keep `aria-pressed`.
+
 ## What stays in the host
+
+Project chat IDs use `projects/{bucket}/{projectPath}/.conversations/{name}`.
+Hosts can import the shared `PROJECT_CONVERSATIONS_SEGMENT` from
+`@epam/ai-dial-chat-hooks/utils` when building project-chat routes.
+The configured requests recognise only that terminal folder; the former
+`conversations/` folder is not an alias and is not migrated. The host keeps
+its existing stream base path and route builders. The project data source
+still polls for updates and marks viewed chats through the host's serialized
+writer; the folder convention does not change that behavior.
+
+The former convention shipped in 1.3.x and 1.4.x behind `PROJECTS_ENABLED`.
+Switching an existing deployment intentionally removes those chats from the
+project-chat list and count and makes their old links unavailable. It does not
+move or delete their files, stored IDs or viewed-state keys. The files remain
+available through Core and the project ZIP download. Upgrade the BFF,
+frontend and reusable hooks together; this is not a migration-compatible rollout.
 
 DIAL Chat does not currently expose Publish in the project page or the pinned
 project sidebar menu. Both entry points omit it until project publishing is
@@ -79,6 +132,24 @@ passes the configured count and the number of retained and staged files to the
 file manager. The picker compares known file sizes with the remaining capacity
 before starting downloads and enforces the same byte limits on the response streams.
 
+Project agent selection is also host-owned. DIAL Chat keeps models and the Models
+tab available, while the Agents section only offers Quick Apps, classified by
+their application schema. Custom Apps, Code Apps and other application schemas
+are filtered from the input, favorites, pinned/current selection and full picker
+catalog before results and filter choices are built. An incompatible application
+selected globally is not shown or sent in a new project chat; models remain
+selectable and ordinary chat pickers keep all their supported deployments.
+The same filter applies inside an open project chat, including a chat selected
+from the sidebar. The conversation view uses the full route id (falling back to
+the stored id) to recognize the project, and filters both the input's deployment
+list and its picker overlay/catalog. Switching to a regular chat clears that
+restriction; fixed-model application previews are unchanged.
+The app's conversation-handler adapter enforces the same eligibility before
+sending, regenerating, submitting an edit or activating a starter, including a
+pending starter confirmation. Non-generating actions remain available. A new
+project chat without a compatible selection cannot send even when its selector
+is hidden; a rejected send preserves the draft and attachments.
+
 For owner access revocation, pass `ProjectView.onRevokeAccess` and translate
 `labels.revokeAccessLabel`. The pinned menu exposes
 `PinnedProjectMenuAction.RevokeAccess` for the same owner permission when
@@ -109,7 +180,9 @@ into `ProjectConversationListItem.lastUsedText`, removing the raw timestamp
 before passing the row into the UI library.
 DIAL Chat uses its display locale and `Intl` formatters: now, minutes or hours
 for updates today, calendar yesterday, and a short-month/day/year date for older
-updates. `apps/chat/src/utils/project-chat-last-used.ts` owns that formatting;
+updates. Labels start with a locale-aware uppercase character (for example,
+"Now" and "Yesterday"); numeric prefixes and the rest of the label stay unchanged.
+`apps/chat/src/utils/project-chat-last-used.ts` owns that formatting;
 `apps/chat/src/hooks/projects/useProjectChatLastUsedItems.ts` refreshes it once
 a minute. The library owns the timestamp/actions swap on desktop hover, focus
 or open menu, but no locale or clock. Below the desktop breakpoint the timestamp

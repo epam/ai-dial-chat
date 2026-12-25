@@ -1,18 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  ResourceConsentOrigin,
-  type SigninConsentRow,
-} from '../../models/signin-interrupt-dialog';
+import type { SigninConsentRow } from '../../models/signin-interrupt-dialog';
 import { getConsentRowActions } from '../consent-row-actions';
 import { resolveSigninInterruptLabels } from '../signin-interrupt';
 
 const row: SigninConsentRow = {
   id: 'applications/b/app',
   displayName: 'Application',
-  applicationId: 'applications/b/app',
-  origin: ResourceConsentOrigin.Own,
-  isReadOnly: false,
-  hasAdminRights: false,
   isLoading: false,
   isProcessing: false,
   isReportRetry: false,

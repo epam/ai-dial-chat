@@ -11,6 +11,8 @@ interface CspOptions {
   allowedConnectOrigins?: string[];
   /** Markdown image origins (`MARKDOWN_IMAGE_ALLOWED_ORIGINS`) appended to `img-src`. */
   allowedImageOrigins?: string[];
+  /** Keeps the bare `https:` source in `img-src` (`CSP_IMG_SRC_ALLOW_HTTPS`). */
+  allowAnyHttpsImages?: boolean;
   nonce?: string;
   /** Hash sources (`sha256-<base64>`) of the inline scripts the served HTML carries. */
   scriptHashes?: string[];
@@ -56,9 +58,11 @@ export const isOriginAllowedForIframe = (
     if (trimmed === '') {
       return false;
     }
-    /* A wildcard entry only ever carries the single leading label form the
+    /*
+     * A wildcard entry only ever carries the single leading label form the
      * env validator enforces, so stripping `*.` yields a parseable origin
-     * whose host is the suffix the pattern accepts. */
+     * whose host is the suffix the pattern accepts.
+     */
     const isWildcard = trimmed.includes('*.');
     const candidate = extractOrigin(trimmed.replace('*.', ''));
     if (candidate == null) {
@@ -68,9 +72,11 @@ export const isOriginAllowedForIframe = (
       return candidate === origin;
     }
     const pattern = new URL(candidate);
-    /* A strict subdomain only: CSP's `*.example.com` does not cover the bare
+    /*
+     * A strict subdomain only: CSP's `*.example.com` does not cover the bare
      * apex, so treating it as covered would suppress the warning in a case the
-     * browser blocks. */
+     * browser blocks.
+     */
     return (
       target.protocol === pattern.protocol &&
       target.port === pattern.port &&
@@ -104,7 +110,7 @@ export const buildDownloadFrameAncestorsDirective = (
 /**
  * Builds the `Permissions-Policy` header value delegating the
  * `local-network-access` feature to `'self'` plus every allowlisted iframe
- * origin. Helmet has no built-in support for this header, so `main.ts`
+ * origin. Helmet has no built-in support for this header, so `bootstrap.ts`
  * applies the returned value via its own middleware. Delegation lets the
  * `/apps-editor` embedded schema iframe — and any window it opens, such as
  * an identity-provider login popup — request the Local Network Access
@@ -119,7 +125,7 @@ export const buildPermissionsPolicyHeader = (
   `local-network-access=(self${allowedIframeOrigins.map((origin) => ` "${origin}"`).join('')})`;
 
 /**
- * Builds the Helmet options used by `main.ts`'s security-headers middleware.
+ * Builds the Helmet options used by `bootstrap.ts`'s security-headers middleware.
  * Disables `frameguard` (which sends `X-Frame-Options: SAMEORIGIN` by
  * default) only once at least one origin is allowlisted, relying solely on
  * CSP `frame-ancestors` for framing control in that case; the empty-allowlist
@@ -143,6 +149,7 @@ export const createHelmetOptions = (
   {
     allowedConnectOrigins = [],
     allowedImageOrigins = [],
+    allowAnyHttpsImages = true,
     nonce,
     scriptHashes = [],
     allowWasm = false,
@@ -165,30 +172,48 @@ export const createHelmetOptions = (
         ...(allowInlineStyles ? ["'unsafe-inline'"] : []),
         ...(!allowInlineStyles && nonce ? [`'nonce-${nonce}'`] : []),
       ],
-      /* Inline `style="..."` attributes cannot carry a nonce. Embedded editors such as
+      /*
+       * Inline `style="..."` attributes cannot carry a nonce. Embedded editors such as
        * Monaco (the Quick Apps JSON editor) position every line with one, so they
        * render broken under `'none'`. `<style>` elements stay nonce-only, and the
-       * flag is opt-in (`CSP_ALLOW_STYLE_ATTRIBUTES`). */
+       * flag is opt-in (`CSP_ALLOW_STYLE_ATTRIBUTES`).
+       */
       styleSrcAttr: [
         allowInlineStyles || allowStyleAttributes
           ? "'unsafe-inline'"
           : "'none'",
       ],
-      /* Inter is self-hosted from `/assets`; `data:` covers fonts the
-       * bundler inlines as base64 data URIs. */
+      /*
+       * Inter is self-hosted from `/assets`; `data:` covers fonts the
+       * bundler inlines as base64 data URIs.
+       */
       fontSrc: ["'self'", 'data:'],
       scriptSrc: [
         "'self'",
-        /* Only the exact inline scripts of the built `index.html` (the theme
-         * paint in its head), never inline scripts in general. */
+        /*
+         * Only the exact inline scripts of the built `index.html` (the theme
+         * paint in its head), never inline scripts in general.
+         */
         ...scriptHashes.map((hash) => `'${hash}'`),
-        /* This permission belongs to the executing document/worker, never
-         * to the API response returning document bytes or a WASM binary. */
+        /*
+         * This permission belongs to the executing document/worker, never
+         * to the API response returning document bytes or a WASM binary.
+         */
         ...(allowWasm ? ["'wasm-unsafe-eval'"] : []),
       ],
       scriptSrcAttr: ["'none'"],
       workerSrc: ["'self'", 'blob:'],
-      imgSrc: ["'self'", 'data:', 'blob:', 'https:', ...allowedImageOrigins],
+      /*
+       * `https:` admits absolute catalog and model icons and OIDC pictures;
+       * a deployment without them drops it (`CSP_IMG_SRC_ALLOW_HTTPS=false`).
+       */
+      imgSrc: [
+        "'self'",
+        'data:',
+        'blob:',
+        ...(allowAnyHttpsImages ? ['https:'] : []),
+        ...allowedImageOrigins,
+      ],
       mediaSrc: ["'self'", 'blob:'],
       connectSrc: ["'self'", 'blob:', ...allowedConnectOrigins],
       frameSrc: buildFrameSrcDirective(allowedIframeOrigins),

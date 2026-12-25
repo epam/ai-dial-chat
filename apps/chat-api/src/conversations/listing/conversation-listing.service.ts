@@ -1,7 +1,6 @@
 import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
-import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
 import {
   describeErrorForLog,
   describeUpstreamFailureForLog,
@@ -33,6 +32,7 @@ import {
   getConversationTitleFromName,
   isApplicationDeploymentPath,
   resolveListDisplayTitle,
+  toConversationRequestPath,
 } from '../utils/conversation.utils';
 import { parseScheduledTaskConversationPath } from '../utils/parse-scheduled-task-conversation-path';
 import { ConversationTitleCacheService } from './conversation-title-cache.service';
@@ -379,7 +379,7 @@ export class ConversationListingService {
       const { data, error, response } =
         await this.dialClient.client.getConversationMetadata(
           bucket,
-          encodeDialResourcePath(conversationPath),
+          toConversationRequestPath(conversationPath),
           {
             headers: getBearerAuthHeaders(token),
             params:

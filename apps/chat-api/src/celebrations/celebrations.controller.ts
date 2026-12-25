@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Req, Res } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import { Public } from '../common/decorators/public.decorator';
+import type { HttpRequest, HttpResponse } from '../http';
 import { CelebrationCatalogService } from './celebration-catalog.service';
 import {
   CELEBRATION_IMMUTABLE_CACHE_CONTROL,
@@ -23,8 +23,10 @@ const BAD_GATEWAY_DESCRIPTION =
 const UNAVAILABLE_DESCRIPTION =
   'THEMES_CONFIG_URL is not configured, or the themes host is unreachable or timed out';
 
-/* The index and manifests are small and served per response, so they are
- * compressed at a cheaper Brotli quality than the immutable assets. */
+/*
+ * The index and manifests are small and served per response, so they are
+ * compressed at a cheaper Brotli quality than the immutable assets.
+ */
 const jsonBody = (value: unknown, cacheControl: string) => {
   const body = Buffer.from(JSON.stringify(value));
   return {
@@ -70,8 +72,8 @@ export class CelebrationsController {
   @ApiResponse({ status: 502, description: BAD_GATEWAY_DESCRIPTION })
   @ApiResponse({ status: 503, description: UNAVAILABLE_DESCRIPTION })
   async getCelebrationCatalog(
-    @Req() request: Request,
-    @Res() response: Response,
+    @Req() request: HttpRequest,
+    @Res() response: HttpResponse,
   ): Promise<void> {
     const catalog = await this.catalogService.getCatalog();
     await sendCelebrationResponse(
@@ -112,8 +114,8 @@ export class CelebrationsController {
   @ApiResponse({ status: 503, description: UNAVAILABLE_DESCRIPTION })
   async getCelebrationPack(
     @Param() params: GetCelebrationPackDto,
-    @Req() request: Request,
-    @Res() response: Response,
+    @Req() request: HttpRequest,
+    @Res() response: HttpResponse,
   ): Promise<void> {
     const pack = await this.catalogService.getPack(
       params.packId,
@@ -171,8 +173,8 @@ export class CelebrationsController {
   @ApiResponse({ status: 503, description: UNAVAILABLE_DESCRIPTION })
   async getCelebrationAsset(
     @Param() params: GetCelebrationAssetDto,
-    @Req() request: Request,
-    @Res() response: Response,
+    @Req() request: HttpRequest,
+    @Res() response: HttpResponse,
   ): Promise<void> {
     const asset = await this.catalogService.getAsset(params.assetId);
     await sendCelebrationResponse(request, response, {

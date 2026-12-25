@@ -11,9 +11,9 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import { type HttpRequest } from '../http';
 import { CreatePromptFolderDto } from './dto/create-prompt-folder.dto';
 import { CreatePromptDto } from './dto/create-prompt.dto';
 import { GetPromptQueryDto } from './dto/get-prompt-query.dto';
@@ -66,7 +66,7 @@ export class PromptController {
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 502, description: 'DIAL Core error' })
-  listPrompts(@Req() req: Request) {
+  listPrompts(@Req() req: HttpRequest) {
     const { at, bucket } = req.user as SessionUser;
     return this.promptService.listPrompts(at, bucket);
   }
@@ -88,7 +88,7 @@ export class PromptController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'Prompt not found' })
   @ApiResponse({ status: 502, description: 'DIAL Core error' })
-  getPrompt(@Req() req: Request, @Query() query: GetPromptQueryDto) {
+  getPrompt(@Req() req: HttpRequest, @Query() query: GetPromptQueryDto) {
     const { at, bucket: sessionBucket } = req.user as SessionUser;
     const { bucket, path } = resolvePromptId(query.id);
     return this.promptService.getPrompt(at, bucket, path, sessionBucket);
@@ -113,7 +113,7 @@ export class PromptController {
     description: 'Prompt already exists at that path',
   })
   @ApiResponse({ status: 502, description: 'DIAL Core error' })
-  createPrompt(@Req() req: Request, @Body() dto: CreatePromptDto) {
+  createPrompt(@Req() req: HttpRequest, @Body() dto: CreatePromptDto) {
     const { at, bucket } = req.user as SessionUser;
     return this.promptService.createPrompt(at, bucket, dto);
   }
@@ -140,7 +140,7 @@ export class PromptController {
   @ApiResponse({ status: 409, description: 'Rename target already exists' })
   @ApiResponse({ status: 502, description: 'DIAL Core error' })
   updatePrompt(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() query: GetPromptQueryDto,
     @Body() dto: UpdatePromptDto,
   ) {
@@ -172,7 +172,7 @@ export class PromptController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'Prompt not found' })
   @ApiResponse({ status: 502, description: 'DIAL Core error' })
-  deletePrompt(@Req() req: Request, @Query() query: GetPromptQueryDto) {
+  deletePrompt(@Req() req: HttpRequest, @Query() query: GetPromptQueryDto) {
     const { at } = req.user as SessionUser;
     const { bucket, path } = resolvePromptId(query.id);
     return this.promptService.deletePrompt(at, bucket, path);
@@ -195,7 +195,7 @@ export class PromptController {
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 502, description: 'DIAL Core error' })
-  listPublicPrompts(@Req() req: Request) {
+  listPublicPrompts(@Req() req: HttpRequest) {
     const { at } = req.user as SessionUser;
     return this.promptService.listPublicPrompts(at);
   }
@@ -215,7 +215,10 @@ export class PromptController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'Prompt not found' })
   @ApiResponse({ status: 502, description: 'DIAL Core error' })
-  getPublicPrompt(@Req() req: Request, @Query() query: RequiredPromptPathDto) {
+  getPublicPrompt(
+    @Req() req: HttpRequest,
+    @Query() query: RequiredPromptPathDto,
+  ) {
     const { at } = req.user as SessionUser;
     return this.promptService.getPublicPrompt(at, query.path);
   }
@@ -240,7 +243,7 @@ export class PromptController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 409, description: 'Folder already exists' })
   @ApiResponse({ status: 502, description: 'DIAL Core error' })
-  createFolder(@Req() req: Request, @Body() dto: CreatePromptFolderDto) {
+  createFolder(@Req() req: HttpRequest, @Body() dto: CreatePromptFolderDto) {
     const { at, bucket } = req.user as SessionUser;
     return this.promptService.createFolder(at, bucket, dto);
   }
@@ -267,7 +270,7 @@ export class PromptController {
   @ApiResponse({ status: 409, description: 'Target folder already exists' })
   @ApiResponse({ status: 502, description: 'DIAL Core error' })
   renameFolder(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() query: RequiredPromptPathDto,
     @Body() dto: RenamePromptFolderDto,
   ) {
@@ -292,7 +295,7 @@ export class PromptController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'Folder not found' })
   @ApiResponse({ status: 502, description: 'DIAL Core error' })
-  deleteFolder(@Req() req: Request, @Query() query: RequiredPromptPathDto) {
+  deleteFolder(@Req() req: HttpRequest, @Query() query: RequiredPromptPathDto) {
     const { at, bucket } = req.user as SessionUser;
     return this.promptService.deleteFolder(at, bucket, query.path);
   }
@@ -319,7 +322,7 @@ export class PromptController {
   @ApiResponse({ status: 409, description: 'Target path already exists' })
   @ApiResponse({ status: 502, description: 'DIAL Core error' })
   movePrompt(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() query: GetPromptQueryDto,
     @Body() dto: MovePromptDto,
   ) {

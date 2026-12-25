@@ -61,8 +61,10 @@ export const LimitRow: FC<LimitRowProps> = ({
     </span>
   );
 
-  /* Rendered for an unlimited row too — an unconfigured limit still
-     accumulates against a period that rolls over. */
+  /*
+   * Rendered for an unlimited row too — an unconfigured limit still
+   * accumulates against a period that rolls over.
+   */
   const resetLine = row.resetLabel != null && (
     <>
       {/* `aria-label` is not reliably supported on a bare `<time>`, so the

@@ -1,3 +1,4 @@
+import type { DeploymentItemDto } from '@epam/ai-dial-chat-api-client';
 import { Popup, PopupSize } from '@epam/ai-dial-ui-kit';
 import { memo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,9 +14,16 @@ interface Props {
    * default behavior (updates the chat input's own selected deployment).
    */
   onSelect?: (id: string) => void;
+  /** Restricts deployments before catalog items and filters are built. */
+  deploymentFilter?: (deployment: DeploymentItemDto) => boolean;
 }
 
-const CatalogModal: FC<Props> = ({ isOpen, onClose, onSelect }) => {
+const CatalogModal: FC<Props> = ({
+  isOpen,
+  onClose,
+  onSelect,
+  deploymentFilter,
+}) => {
   const { t } = useTranslation();
 
   return (
@@ -23,17 +31,24 @@ const CatalogModal: FC<Props> = ({ isOpen, onClose, onSelect }) => {
       open={isOpen}
       header={t(DeploymentSelectorI18nKeys.Title)}
       size={PopupSize.Lg}
-      /* At mobile the dialog covers the whole viewport: the overlay's
+      /*
+       * At mobile the dialog covers the whole viewport: the overlay's
        * padding is dropped and the panel fills it edge-to-edge (the
        * important `!max-w` below is base-only, so `mobile:!max-w-full`
        * overrides it inside the mobile variant). Desktop keeps the large
-       * centered popup. */
+       * centered popup.
+       */
       className="h-[min(90vh,860px)] max-w-[min(95vw,1200px)]! overflow-hidden mobile:h-full mobile:max-w-full! mobile:rounded-none"
       overlayClassName="mobile:p-0"
       onClose={onClose}
     >
       <div className="h-[min(80vh,840px)] overflow-auto mobile:h-full">
-        <CatalogPicker isOpen={isOpen} onClose={onClose} onSelect={onSelect} />
+        <CatalogPicker
+          isOpen={isOpen}
+          onClose={onClose}
+          onSelect={onSelect}
+          deploymentFilter={deploymentFilter}
+        />
       </div>
     </Popup>
   );

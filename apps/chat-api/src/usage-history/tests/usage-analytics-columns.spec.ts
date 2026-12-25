@@ -3,17 +3,26 @@ import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 import {
   buildClientSplitQuery,
+  buildDailyClientsQuery,
+  buildDailySessionBoundsQuery,
+  buildDailySessionCountsQuery,
+  buildDailySessionMcpCallsQuery,
+  buildDailySessionPageQuery,
+  buildDailySessionTotalsQuery,
+  buildDailyGroupsQuery,
   buildDailyTopModelsQuery,
   buildDailyTotalsQuery,
   buildDailyUnattributedQuery,
   buildModelRankingQuery,
   buildPaidSpendTotalsQuery,
   buildServedByQuery,
+  buildServedModelsQuery,
   buildSessionDailyQuery,
   buildSessionMcpCallsQuery,
   buildSessionPageQuery,
   buildSessionTotalsQuery,
   buildTokenTotalsQuery,
+  HOURLY_ROOT_CLIENT_SOURCE,
   HOURLY_SOURCE,
   isRootBreakdown,
   type UsageBudget,
@@ -22,7 +31,11 @@ import {
 } from '../queries/usage-history.queries';
 import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { UsageSessionsModelCall } from '../types/usage-sessions-model-call';
 import { resolveUsageWindow } from '../usage-period';
+
+/* The whole model-call rule, which a schema with every model-call column allows. */
+const FULL = UsageSessionsModelCall.Full;
 
 /*
  * The README's "Columns each feature reads" table is the `columns` allowlist
@@ -42,6 +55,14 @@ const TABLE_HEADING = '#### Columns each feature reads';
 const HOURLY_TABLE_HEADING =
   '#### Columns each feature reads in `user_usage_hourly`';
 
+/*
+ * The same recipe for the daily sessions rollup the sessions route reads when
+ * the caller's schema lists it
+ * (openspec/changes/archive/2026-12-18-read-sessions-from-daily-rollup/design.md, D9).
+ */
+const SESSIONS_DAILY_TABLE_HEADING =
+  '#### Columns each feature reads in `user_sessions_daily`';
+
 /** The first cell of each table row, exactly as the README writes it. */
 enum Row {
   Every = 'Every usage query',
@@ -53,6 +74,7 @@ enum Row {
   BudgetRootNested = 'Budget history, `root_nested`',
   Totals = 'Totals route',
   Sessions = 'Sessions route',
+  SessionsUser = 'Sessions without a budget',
   SessionTokens = 'Sessions `promptTokens`, `cachedPromptTokens`',
   SessionMcp = 'Sessions `mcpCalls`',
   SessionsBudget = 'Sessions with a budget',
@@ -69,6 +91,16 @@ enum HourlyRow {
   BudgetRoot = 'Budget history, `root`',
   BudgetRootNested = 'Budget history, `root_nested`',
   Totals = 'Totals route',
+  Instance = 'Budget named by `budget`',
+}
+
+/** The first cell of each row of the sessions rollup table. */
+enum DailyRow {
+  Every = 'Every usage query',
+  Sessions = 'Sessions route',
+  SessionTokens = 'Sessions `promptTokens`, `cachedPromptTokens`',
+  SessionMcp = 'Sessions `mcpCalls`',
+  SessionsBudget = 'Sessions with a budget',
   Instance = 'Budget named by `budget`',
 }
 
@@ -224,17 +256,62 @@ const FEATURE_CASES: FeatureCase[] = [
   },
   {
     name: 'sessions',
+    rows: [Row.Every, Row.Sessions, Row.SessionsUser],
+    documents: [
+      buildSessionPageQuery(MONTH, undefined, {
+        modelCall: FULL,
+        tokens: false,
+      }),
+      buildSessionTotalsQuery(MONTH, undefined, FULL),
+      buildSessionDailyQuery(MONTH, undefined, FULL),
+    ],
+  },
+  /*
+   * A schema without a model-call column narrows the rule; a schema without
+   * `budget_outcome` reads only the session columns
+   * (openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md, D1).
+   */
+  {
+    name: 'sessions with the price or the budget outcome',
+    rows: [Row.Every, Row.Sessions, Row.SessionsUser],
+    documents: [
+      buildSessionPageQuery(MONTH, undefined, {
+        tokens: false,
+        modelCall: UsageSessionsModelCall.PricedOrOutcome,
+      }),
+      buildSessionTotalsQuery(
+        MONTH,
+        undefined,
+        UsageSessionsModelCall.PricedOrOutcome,
+      ),
+      buildSessionDailyQuery(
+        MONTH,
+        undefined,
+        UsageSessionsModelCall.PricedOrOutcome,
+      ),
+    ],
+  },
+  {
+    name: 'sessions with the price alone',
     rows: [Row.Every, Row.Sessions],
     documents: [
-      buildSessionPageQuery(MONTH, undefined, { tokens: false }),
-      buildSessionTotalsQuery(MONTH),
-      buildSessionDailyQuery(MONTH),
+      buildSessionPageQuery(MONTH, undefined, {
+        tokens: false,
+        modelCall: UsageSessionsModelCall.Priced,
+      }),
+      buildSessionTotalsQuery(MONTH, undefined, UsageSessionsModelCall.Priced),
+      buildSessionDailyQuery(MONTH, undefined, UsageSessionsModelCall.Priced),
     ],
   },
   {
     name: 'sessions token sums',
-    rows: [Row.Every, Row.Sessions, Row.SessionTokens],
-    documents: [buildSessionPageQuery(MONTH, undefined, { tokens: true })],
+    rows: [Row.Every, Row.Sessions, Row.SessionsUser, Row.SessionTokens],
+    documents: [
+      buildSessionPageQuery(MONTH, undefined, {
+        modelCall: FULL,
+        tokens: true,
+      }),
+    ],
   },
   {
     name: 'sessions mcpCalls',
@@ -245,15 +322,17 @@ const FEATURE_CASES: FeatureCase[] = [
     name: 'sessions with a budget',
     rows: [Row.Every, Row.Sessions, Row.SessionsBudget],
     documents: [
-      buildSessionPageQuery(MONTH, MODEL, { tokens: false }),
-      buildSessionTotalsQuery(MONTH, MODEL),
-      buildSessionDailyQuery(MONTH, MODEL),
+      buildSessionPageQuery(MONTH, MODEL, { modelCall: FULL, tokens: false }),
+      buildSessionTotalsQuery(MONTH, MODEL, FULL),
+      buildSessionDailyQuery(MONTH, MODEL, FULL),
     ],
   },
   {
     name: 'sessions token sums with a budget',
     rows: [Row.Every, Row.Sessions, Row.SessionTokens, Row.SessionsBudget],
-    documents: [buildSessionPageQuery(MONTH, MODEL, { tokens: true })],
+    documents: [
+      buildSessionPageQuery(MONTH, MODEL, { modelCall: FULL, tokens: true }),
+    ],
   },
   {
     name: 'budget history by instance',
@@ -264,15 +343,22 @@ const FEATURE_CASES: FeatureCase[] = [
     name: 'sessions with a budget by instance',
     rows: [Row.Every, Row.Sessions, Row.SessionsBudget, Row.Instance],
     documents: [
-      buildSessionPageQuery(MONTH, INSTANCE, { tokens: false }),
-      buildSessionTotalsQuery(MONTH, INSTANCE),
-      buildSessionDailyQuery(MONTH, INSTANCE),
+      buildSessionPageQuery(MONTH, INSTANCE, {
+        modelCall: FULL,
+        tokens: false,
+      }),
+      buildSessionTotalsQuery(MONTH, INSTANCE, FULL),
+      buildSessionDailyQuery(MONTH, INSTANCE, FULL),
     ],
   },
 ];
 
-/* Q1-Q3 and, where the rollup groups by root, Q5, as a history sends them on the rollup. */
+/*
+ * H1, and Q1-Q3 and, where the rollup groups by root, Q5, which answer for it
+ * when its page is full, as a history sends them on the rollup.
+ */
 const requiredHourlyHistory = (budget?: UsageBudget): UsageQuery[] => [
+  buildDailyGroupsQuery(MONTH, budget),
   buildDailyTotalsQuery(MONTH, budget, HOURLY_SOURCE),
   buildModelRankingQuery(MONTH, budget, HOURLY_SOURCE),
   buildDailyTopModelsQuery(MONTH, TOP_NAMES, budget, HOURLY_SOURCE),
@@ -291,7 +377,18 @@ const HOURLY_FEATURE_CASES: FeatureCase[] = [
   {
     name: 'whole history byClient on the rollup',
     rows: [HourlyRow.Every, HourlyRow.WholeHistory, HourlyRow.ByClient],
-    documents: [buildClientSplitQuery(MONTH, undefined, HOURLY_SOURCE)],
+    documents: [
+      buildDailyClientsQuery(MONTH, undefined, HOURLY_SOURCE),
+      buildClientSplitQuery(MONTH, undefined, HOURLY_SOURCE),
+    ],
+  },
+  {
+    name: 'whole history byClient by the root client on the rollup',
+    rows: [HourlyRow.Every, HourlyRow.WholeHistory, HourlyRow.ByClient],
+    documents: [
+      buildDailyClientsQuery(MONTH, undefined, HOURLY_ROOT_CLIENT_SOURCE),
+      buildClientSplitQuery(MONTH, undefined, HOURLY_ROOT_CLIENT_SOURCE),
+    ],
   },
   {
     name: 'whole history tokens on the rollup',
@@ -313,6 +410,7 @@ const HOURLY_FEATURE_CASES: FeatureCase[] = [
     rows: [HourlyRow.Every, HourlyRow.BudgetRootNested],
     documents: [
       ...requiredHourlyHistory(ROOT_NESTED),
+      buildServedModelsQuery(MONTH, ROOT_NESTED),
       buildServedByQuery(MONTH, TOP_NAMES, ROOT_NESTED, HOURLY_SOURCE),
     ],
   },
@@ -335,6 +433,57 @@ const HOURLY_FEATURE_CASES: FeatureCase[] = [
  * not add: no feature using that row reads it without another of the
  * feature's rows already listing it.
  */
+/* The rollup documents of each sessions feature, as the route sends them. */
+const requiredDailySessions = (budget?: UsageBudget): UsageQuery[] => [
+  buildDailySessionPageQuery(MONTH, budget, { tokens: false }),
+  buildDailySessionTotalsQuery(MONTH, budget),
+  buildDailySessionBoundsQuery(MONTH, budget),
+  buildDailySessionCountsQuery(MONTH, budget),
+];
+
+const DAILY_FEATURE_CASES: FeatureCase[] = [
+  {
+    name: 'sessions on the rollup',
+    rows: [DailyRow.Every, DailyRow.Sessions],
+    documents: requiredDailySessions(),
+  },
+  {
+    name: 'sessions token sums on the rollup',
+    rows: [DailyRow.Every, DailyRow.Sessions, DailyRow.SessionTokens],
+    documents: [buildDailySessionPageQuery(MONTH, undefined, { tokens: true })],
+  },
+  {
+    name: 'sessions mcpCalls on the rollup',
+    rows: [DailyRow.Every, DailyRow.Sessions, DailyRow.SessionMcp],
+    documents: [buildDailySessionMcpCallsQuery(MONTH, SESSION_IDS)],
+  },
+  {
+    name: 'sessions with a budget on the rollup',
+    rows: [DailyRow.Every, DailyRow.Sessions, DailyRow.SessionsBudget],
+    documents: requiredDailySessions(MODEL),
+  },
+  {
+    name: 'sessions token sums with a budget on the rollup',
+    rows: [
+      DailyRow.Every,
+      DailyRow.Sessions,
+      DailyRow.SessionTokens,
+      DailyRow.SessionsBudget,
+    ],
+    documents: [buildDailySessionPageQuery(MONTH, MODEL, { tokens: true })],
+  },
+  {
+    name: 'sessions with a budget by instance on the rollup',
+    rows: [
+      DailyRow.Every,
+      DailyRow.Sessions,
+      DailyRow.SessionsBudget,
+      DailyRow.Instance,
+    ],
+    documents: requiredDailySessions(INSTANCE),
+  },
+];
+
 const findDrift = (
   table: ColumnTable,
   cases: FeatureCase[],
@@ -470,5 +619,36 @@ describe('the README rollup column table', () => {
     expect(
       findDrift(narrowed, HOURLY_FEATURE_CASES, Object.values(HourlyRow)),
     ).toContain('totals on the rollup reads calls, which its rows do not list');
+  });
+});
+
+describe('the README sessions rollup column table', () => {
+  const table = parseColumnTable(
+    readFileSync(README_PATH, 'utf8'),
+    SESSIONS_DAILY_TABLE_HEADING,
+  );
+
+  it('lists exactly the rollup columns each sessions feature reads', () => {
+    expect(
+      findDrift(table, DAILY_FEATURE_CASES, Object.values(DailyRow)),
+    ).toEqual([]);
+  });
+
+  it('reports a rollup column a sessions document reads when its row omits it', () => {
+    const narrowed = new Map(table);
+    narrowed.set(
+      DailyRow.Sessions,
+      new Set(
+        [...(table.get(DailyRow.Sessions) ?? [])].filter(
+          (c) => c !== 'trace_ids',
+        ),
+      ),
+    );
+
+    expect(
+      findDrift(narrowed, DAILY_FEATURE_CASES, Object.values(DailyRow)),
+    ).toContain(
+      'sessions on the rollup reads trace_ids, which its rows do not list',
+    );
   });
 });

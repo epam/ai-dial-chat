@@ -1,8 +1,8 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Request } from 'express';
 import { CompactEncrypt, compactDecrypt } from 'jose';
 import type { EnvironmentVariables } from '../../config/environment.config';
+import type { HttpRequest } from '../../http';
 import {
   getSessionCookieName,
   readCookieValue,
@@ -48,12 +48,9 @@ export class SessionService {
     throw new UnauthorizedException('Invalid or expired session');
   }
 
-  async decryptFromRequest(req: Request): Promise<SessionPayload> {
+  async decryptFromRequest(req: HttpRequest): Promise<SessionPayload> {
     const cookieName = getSessionCookieName(this.config);
-    const token = readCookieValue(
-      req.cookies as Record<string, string> | undefined,
-      cookieName,
-    );
+    const token = readCookieValue(req.cookies, cookieName);
     if (!token) {
       throw new UnauthorizedException('No session cookie');
     }

@@ -50,8 +50,10 @@ describe('validateThemeColors', () => {
     );
   });
 
-  /* An engine treats any value with `var()` as valid at parse time, so the
-     allowlist and the function blocklist must hold whatever it answers. */
+  /*
+   * An engine treats any value with `var()` as valid at parse time, so the
+   * allowlist and the function blocklist must hold whatever it answers.
+   */
   it.each([
     ['a var() reference', 'var(--text-primary)'],
     ['a var() with a fallback', 'var(--x, #000)'],

@@ -1,5 +1,7 @@
 import type { AnalyticsComponents } from '@epam/ai-dial-typescript-sdk';
 import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
+import { UsageSessionsModelCall } from '../types/usage-sessions-model-call';
+import { UsageSessionsSort } from '../types/usage-sessions-sort';
 import type { UsageInterval } from '../usage-period';
 
 /*
@@ -39,7 +41,7 @@ import type { UsageInterval } from '../usage-period';
  * A failed call is still a request, so a budget's documents and the totals
  * count every row the budget paid for, with or without a price; DIAL Core logs
  * a failed or refused call without one (ai-dial-core#2320), and a refused call
- * has another outcome. Only Q7 and the sessions documents S1-S3 and S5 test a
+ * has another outcome. Only Q7 tests a
  * price, compared `ne` with a null literal (`IS NOT NULL`). The whole history
  * counts every root call that reached a deployment, whatever its kind
  * (openspec/changes/archive/2026-12-16-count-failed-usage-requests/design.md, D1-D3).
@@ -47,15 +49,34 @@ import type { UsageInterval } from '../usage-period';
  * (openspec/changes/archive/2026-12-10-add-daily-usage-groups/design.md, D4).
  * The sessions route sends S1-S3: the caller's sessions of the window (grouped
  * by the `usage_client_identity` session id), the window totals with and
- * without a session id, and the distinct sessions per day, all over the priced
- * rows at any depth; then S4, the MCP rows of the listed sessions, the one
- * document without a price conjunct, as MCP rows carry no price
- * (openspec/changes/archive/2026-12-03-add-usage-sessions-api/design.md, D2).
+ * without a session id, and the distinct sessions per day, all over the model
+ * calls at any depth (the rule of the ADAS sessions rollup, failed and refused
+ * calls included, plus every priced row); then S4, the MCP rows of the listed
+ * sessions, as MCP rows are no model calls
+ * (openspec/changes/archive/2026-12-03-add-usage-sessions-api/design.md, D2;
+ * openspec/changes/archive/2026-12-18-read-sessions-from-daily-rollup/design.md, D4).
  * The history and totals documents also read the per-user hourly rollup when
  * the caller's schema lists it: the same documents through HOURLY_SOURCE, with
  * the window on `hour`, `spend` in every scope, and Q7's priced-row conjunct on
  * `spend`
  * (openspec/changes/archive/2026-12-16-read-usage-from-hourly-rollup/design.md, D2-D6).
+ * Every measure of the rollup adds up over its keys, so a history reads it with
+ * three combined documents: H1 by day and group stands for Q1, Q2, Q3 and Q5, H2
+ * by day and client type for Q4 and Q8, and H3 for Q6 without its list of roots.
+ * The separate documents answer only for a combined page that is full
+ * (openspec/changes/archive/2026-12-17-reduce-usage-history-queries/design.md, D1, D4).
+ * The sessions route reads the per-user daily sessions rollup when the
+ * caller's schema lists it, with documents of its own (R1-R5): the page, the
+ * totals, the (day, session) bounds, which over the whole window also give the
+ * daily series, the per-day sessions read only after a full bounds page, and
+ * the MCP sum. Each puts the own-rows predicate first
+ * (openspec/changes/archive/2026-12-18-read-sessions-from-daily-rollup/design.md, D2, D3).
+ * The page (S1, R1) also varies by the request's sort and size: its sort key
+ * (the latest request, a numeric spend rank or the call count, then the
+ * session id), the spend rank column for a spend sort, `limit + 1` rows,
+ * and on a later page a `having` that keeps the sessions after the cursor's
+ * key and id; without them it is the document above
+ * (openspec/changes/archive/2026-12-22-add-usage-sessions-paging/design.md, D1, D5).
  */
 
 /** The ADAS entity the sessions documents and the log path read. */
@@ -72,6 +93,8 @@ export const DAILY_CLIENT_SPLIT_LIMIT =
   DAILY_TOTALS_LIMIT * DAILY_TOP_CLIENT_COUNT;
 export const DAILY_UNATTRIBUTED_LIMIT = DAILY_TOTALS_LIMIT;
 export const SERVED_BY_LIMIT = MODEL_RANKING_LIMIT;
+/** The page of a combined rollup document (H1-H3), the most rows ADAS answers; a full one is never used. */
+export const COMBINED_PAGE_LIMIT = 1000;
 /** A global aggregate answers exactly one row. */
 export const PAID_TOTALS_LIMIT = 1;
 /** Q7 is a global aggregate too. */
@@ -254,6 +277,12 @@ export const HOURLY_USER_REQUESTS_FIELD = 'requests';
 /** The rollup's calls at any depth: the budget scope's and the totals' request count. */
 export const HOURLY_PAID_CALLS_FIELD = 'calls';
 export const HOURLY_CLIENT_TYPE_FIELD = 'client_type';
+/**
+ * The client of the request that started the chain, on every row of both
+ * rollups of ai-dial-analytics#134: a root call's own client type, `scheduler`
+ * or `chat` for a nested call with such a conversation id, else its own.
+ */
+export const ROOT_CLIENT_TYPE_FIELD = 'root_client_type';
 /** The rollup's token columns the token totals sum; without any of them `tokens` is omitted. */
 export const HOURLY_TOKEN_FIELDS = [
   PROMPT_TOKENS_FIELD,
@@ -354,10 +383,30 @@ interface IntegerValue {
   value: string;
 }
 
+/* A 64-bit integer literal: a later session page's call-count key. */
+interface LongValue {
+  type: 'value';
+  value_type: 'long';
+  value: string;
+}
+
+/* An exact decimal literal: a later session page's spend key, as ADAS wrote it. */
+interface DecimalValue {
+  type: 'value';
+  value_type: 'decimal';
+  value: string;
+}
+
 interface NullValue {
   type: 'value';
   value_type: 'null';
   value: null;
+}
+
+interface BooleanValue {
+  type: 'value';
+  value_type: 'boolean';
+  value: 'true' | 'false';
 }
 
 interface ParamExpr {
@@ -377,13 +426,16 @@ export type UsageExpr =
   | StringValue
   | TimestampValue
   | IntegerValue
+  | LongValue
+  | DecimalValue
   | NullValue
+  | BooleanValue
   | ParamExpr
   | ArrayExpr;
 
 /** One comparison of a usage query filter. */
 export interface UsageComparison {
-  op: 'eq' | 'ne' | 'ge' | 'lt' | 'in';
+  op: 'eq' | 'ne' | 'ge' | 'gt' | 'le' | 'lt' | 'in';
   args: UsageExpr[];
 }
 
@@ -421,6 +473,12 @@ export interface UsageQuery extends Required<
 > {
   filter: UsageFilter;
   select: UsageColumn[];
+  /*
+   * A condition on the groups, over the select aliases; only a later session
+   * page has one, so every other document is byte-identical to one built
+   * before the key existed.
+   */
+  having?: UsageCondition;
   page: UsageOffsetPage;
 }
 
@@ -458,10 +516,28 @@ const integerValue = (value: number): IntegerValue => ({
   value: String(value),
 });
 
+const longValue = (value: string): LongValue => ({
+  type: 'value',
+  value_type: 'long',
+  value,
+});
+
+const decimalValue = (value: string): DecimalValue => ({
+  type: 'value',
+  value_type: 'decimal',
+  value,
+});
+
 const nullValue = (): NullValue => ({
   type: 'value',
   value_type: 'null',
   value: null,
+});
+
+const booleanValue = (value: boolean): BooleanValue => ({
+  type: 'value',
+  value_type: 'boolean',
+  value: value ? 'true' : 'false',
 });
 
 /* `eq` against a null literal renders `IS NULL` in ADAS. */
@@ -508,14 +584,14 @@ const isNotEmpty = (name: string): UsageComparison => ({
  */
 const instanceCondition = (
   instance: string,
-  source: UsageSource,
+  noAssignment: UsageCondition,
 ): UsageLogical => ({
   op: 'or',
   args: [
     equals(BUDGET_ASSIGNMENT_FIELD, instance),
     {
       op: 'and',
-      args: [source.noAssignment, equals(BUDGET_POLICY_FIELD, instance)],
+      args: [noAssignment, equals(BUDGET_POLICY_FIELD, instance)],
     },
   ],
 });
@@ -524,15 +600,15 @@ const instanceCondition = (
  * User scope counts each request once, on its root span. Budget scope counts
  * the model rows the budget paid for, wherever they sit in the chain, failed
  * ones included (countedScope): DIAL Core sets `paid` at the budget check,
- * before the upstream call, and a refused call has another outcome. Q7 and the
- * sessions documents add a test of the model price (pricedModelScope).
+ * before the upstream call, and a refused call has another outcome. Q7 adds a
+ * test of the model price (pricedModelScope).
  */
 const budgetPredicates = (
   budget: UsageBudgetRequest,
-  source: UsageSource,
+  noAssignment: UsageCondition,
 ): UsageCondition[] => [
   ...(isBudgetInstance(budget)
-    ? [instanceCondition(budget.budget, source)]
+    ? [instanceCondition(budget.budget, noAssignment)]
     : [
         equals(BUDGET_COST_OBJECT_FIELD, budget.costObject),
         equals(BUDGET_POLICY_FIELD, budget.policy),
@@ -577,6 +653,8 @@ export interface UsageSource {
   clientField: string;
   /** Whether the daily totals carry each day's latest request time. */
   hasLatestRequest: boolean;
+  /** Whether a history reads its rows with the combined documents (H1-H3). */
+  hasCombinedReads: boolean;
   /** One token sum of the token totals. */
   tokenSum: (column: string, as: string) => UsageColumn;
 }
@@ -602,6 +680,7 @@ export const LOG_SOURCE: UsageSource = {
   noAssignment: isNull(BUDGET_ASSIGNMENT_FIELD),
   clientField: CLIENT_TYPE_FIELD,
   hasLatestRequest: true,
+  hasCombinedReads: false,
   tokenSum: (column, as) => nonEmbeddingTokenSum(column, as),
 };
 
@@ -626,7 +705,11 @@ export const HOURLY_SOURCE: UsageSource = {
   userGrouping: UsageHistoryBudgetBreakdown.Root,
   /* The rollup stores the null root of the log as '' (seen on dev). */
   noRootValue: '',
-  /* How the rollup will store a missing assignment is open (ai-dial-analytics#133). */
+  /*
+   * The rollup stores a missing assignment as '' (ai-dial-analytics#134); the
+   * NULL test stays, so the documents are those a table created by hand before
+   * it reads correctly too.
+   */
   noAssignment: {
     op: 'or',
     args: [
@@ -636,8 +719,21 @@ export const HOURLY_SOURCE: UsageSource = {
   },
   clientField: HOURLY_CLIENT_TYPE_FIELD,
   hasLatestRequest: false,
+  hasCombinedReads: true,
   /* The rollup's token columns already leave out embedding calls. */
   tokenSum: (column, as) => ({ expr: fn('sum', field(column)), as }),
+};
+
+/**
+ * The hourly rollup when the caller's schema lists `root_client_type`: the
+ * client documents group by the client that started the request, so a nested
+ * call counts under its root's client, as on the log. Every other document is
+ * HOURLY_SOURCE's. See
+ * openspec/changes/archive/2026-12-18-read-sessions-from-daily-rollup/design.md (D7).
+ */
+export const HOURLY_ROOT_CLIENT_SOURCE: UsageSource = {
+  ...HOURLY_SOURCE,
+  clientField: ROOT_CLIENT_TYPE_FIELD,
 };
 
 /*
@@ -687,7 +783,9 @@ const countedScope = (
   budget: UsageBudget | undefined,
   source: UsageSource,
 ): UsageCondition[] =>
-  budget ? budgetPredicates(budget, source) : [...source.userScope];
+  budget
+    ? budgetPredicates(budget, source.noAssignment)
+    : [...source.userScope];
 
 /* The rows without a root: `IS NULL` on the log, `= ''` on the rollup. */
 const noRootComparison = (source: UsageSource): UsageComparison =>
@@ -949,6 +1047,39 @@ export const buildDailyClientSplitQuery = (
   };
 };
 
+/* Spend and requests by root and model, highest spend first: Q6 and H3. */
+const servedByQuery = (
+  window: UsageInterval,
+  budget: UsageBudget | undefined,
+  source: UsageSource,
+  limit: number,
+  ...extra: UsageCondition[]
+): UsageQuery => ({
+  entity: source.entity,
+  mode: 'aggregate',
+  filter: sourceWindowFilter(
+    source,
+    window,
+    countedScope(budget, source),
+    ...extra,
+  ),
+  select: [
+    { expr: field(ROOT_DEPLOYMENT_FIELD), as: ROOT_DEPLOYMENT_FIELD },
+    { expr: field(DEPLOYMENT_FIELD), as: DEPLOYMENT_FIELD },
+    spendSelect(priceField(budget, source)),
+    spendRankSelect(budget, source),
+    requestsSelect(budget, source),
+  ],
+  group_by: [ROOT_DEPLOYMENT_FIELD, DEPLOYMENT_FIELD],
+  sort: [
+    { field: SPEND_RANK_ALIAS, dir: 'desc', nulls: 'last' },
+    { field: REQUESTS_ALIAS, dir: 'desc' },
+    { field: ROOT_DEPLOYMENT_FIELD, dir: 'asc' },
+    { field: DEPLOYMENT_FIELD, dir: 'asc' },
+  ],
+  page: page(limit),
+});
+
 /*
  * Q6, root_nested only: spend and requests of every model that served one of
  * the already-ranked top roots, highest spend first, so a full page cuts the
@@ -970,32 +1101,93 @@ export const buildServedByQuery = (
       `The served-by query takes 1 to ${TOP_MODEL_COUNT} roots, got ${roots.length}`,
     );
   }
+  return servedByQuery(window, budget, source, SERVED_BY_LIMIT, {
+    op: 'in',
+    args: [
+      field(ROOT_DEPLOYMENT_FIELD),
+      { type: 'array', items: roots.map(stringValue) },
+    ],
+  });
+};
+
+/**
+ * H1, rollup only: spend and requests per UTC day and group (the root, or the
+ * deployment for a budget in `model`). The daily totals, the ranking, the
+ * per-day groups and the rows without a root all add up from its rows.
+ */
+export const buildDailyGroupsQuery = (
+  window: UsageInterval,
+  budget: UsageBudget | undefined,
+): UsageQuery => {
+  const source = HOURLY_SOURCE;
+  const group = groupField(budget, source);
   return {
     entity: source.entity,
     mode: 'aggregate',
-    filter: sourceWindowFilter(source, window, countedScope(budget, source), {
-      op: 'in',
-      args: [
-        field(ROOT_DEPLOYMENT_FIELD),
-        { type: 'array', items: roots.map(stringValue) },
-      ],
-    }),
+    filter: sourceWindowFilter(source, window, countedScope(budget, source)),
     select: [
-      { expr: field(ROOT_DEPLOYMENT_FIELD), as: ROOT_DEPLOYMENT_FIELD },
-      { expr: field(DEPLOYMENT_FIELD), as: DEPLOYMENT_FIELD },
+      daySelect(source),
+      { expr: field(group), as: group },
       spendSelect(priceField(budget, source)),
-      spendRankSelect(budget, source),
       requestsSelect(budget, source),
     ],
-    group_by: [ROOT_DEPLOYMENT_FIELD, DEPLOYMENT_FIELD],
+    group_by: [DAY_ALIAS, group],
     sort: [
-      { field: SPEND_RANK_ALIAS, dir: 'desc', nulls: 'last' },
-      { field: REQUESTS_ALIAS, dir: 'desc' },
-      { field: ROOT_DEPLOYMENT_FIELD, dir: 'asc' },
-      { field: DEPLOYMENT_FIELD, dir: 'asc' },
+      { field: DAY_ALIAS, dir: 'asc' },
+      { field: group, dir: 'asc' },
     ],
-    page: page(SERVED_BY_LIMIT),
+    page: page(COMBINED_PAGE_LIMIT),
   };
+};
+
+/**
+ * H2, rollup only: spend and requests per UTC day and client type, from which
+ * the client split and its per-day split add up. The source is required, as
+ * for Q4 and Q8: it names the client field (`client_type` or
+ * `root_client_type`), so a forgotten one cannot silently group by the wrong
+ * client.
+ */
+export const buildDailyClientsQuery = (
+  window: UsageInterval,
+  budget: UsageBudget | undefined,
+  source: UsageSource,
+): UsageQuery => {
+  if (!source.hasCombinedReads) {
+    throw new Error('The combined client document reads only a rollup');
+  }
+  return {
+    entity: source.entity,
+    mode: 'aggregate',
+    filter: sourceWindowFilter(source, window, countedScope(budget, source)),
+    select: [
+      daySelect(source),
+      { expr: field(source.clientField), as: CLIENT_ALIAS },
+      spendSelect(priceField(budget, source)),
+      requestsSelect(budget, source),
+    ],
+    group_by: [DAY_ALIAS, CLIENT_ALIAS],
+    sort: [
+      { field: DAY_ALIAS, dir: 'asc' },
+      { field: CLIENT_ALIAS, dir: 'asc' },
+    ],
+    page: page(COMBINED_PAGE_LIMIT),
+  };
+};
+
+/**
+ * H3, rollup in root_nested only: Q6 for every root, so it does not wait for
+ * the ranking. The mapper keeps the rows of the listed roots.
+ */
+export const buildServedModelsQuery = (
+  window: UsageInterval,
+  budget: UsageBudget | undefined,
+): UsageQuery => {
+  if (!isRootNestedBreakdown(budget, HOURLY_SOURCE)) {
+    throw new Error(
+      'The served models query takes a budget in the root_nested breakdown',
+    );
+  }
+  return servedByQuery(window, budget, HOURLY_SOURCE, COMBINED_PAGE_LIMIT);
 };
 
 /*
@@ -1041,7 +1233,7 @@ export const buildPaidSpendTotalsQuery = (
 });
 
 /*
- * The model calls of Q7 and of the sessions documents (S1-S3): the caller's
+ * The model calls of Q7: the caller's
  * rows at any depth, in budget scope the budget's paid ones, with a
  * `deployment_price`. Neither scope has the root-span predicate, because an
  * application's root row carries only the tokens the application reports
@@ -1056,7 +1248,7 @@ const pricedModelScope = (
   budget: UsageBudgetRequest | undefined,
   source: UsageSource,
 ): UsageCondition[] => [
-  ...(budget ? budgetPredicates(budget, source) : []),
+  ...(budget ? budgetPredicates(budget, source.noAssignment) : []),
   isNotNull(source.paidSpendField),
 ];
 
@@ -1085,7 +1277,7 @@ const nonEmbeddingTokenSum = (column: string, as: string): UsageColumn => ({
 /**
  * Q7: the window's sums of prompt, cached and cache-creation tokens over the
  * caller's priced model rows other than embedding calls, as one global
- * aggregate row. Its filter is S2's. The breakdown mode does not change it:
+ * aggregate row. Its filter is S2's narrowed to priced rows. The breakdown mode does not change it:
  * it groups nothing.
  */
 export const buildTokenTotalsQuery = (
@@ -1130,6 +1322,40 @@ export const SESSION_FIELDS = [
   DEPLOYMENT_PRICE_FIELD,
 ] as const;
 
+export const SUCCESS_FIELD = 'success';
+export const LLM_CALL_EVENT_KIND = 'llm_call';
+/* The deployment prefix of an application, whose own failed row is not a model call. */
+export const APPLICATION_DEPLOYMENT_PREFIX = 'applications/';
+/*
+ * The columns the user scope's model-call condition reads on the log, beside
+ * SESSION_FIELDS. A budget's documents do not name them: `budget_outcome =
+ * 'paid'` already selects the budget's model calls. Each is optional: without
+ * one the condition narrows (sessionModelCall).
+ */
+export const SESSION_MODEL_CALL_FIELDS = [
+  EVENT_KIND_FIELD,
+  SUCCESS_FIELD,
+  DEPLOYMENT_FIELD,
+  BUDGET_OUTCOME_FIELD,
+] as const;
+
+/**
+ * The model-call rule a user-scope log read can send, from the columns of
+ * SESSION_MODEL_CALL_FIELDS the caller's schema does not list: the whole rule
+ * when it lists them all, the price or the budget outcome when it lists
+ * `budget_outcome`, the price alone otherwise (`deployment_price` is a
+ * required session column). See
+ * openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md (D1).
+ */
+export const sessionModelCall = (
+  missing: readonly string[],
+): UsageSessionsModelCall => {
+  if (missing.length === 0) return UsageSessionsModelCall.Full;
+  return missing.includes(BUDGET_OUTCOME_FIELD)
+    ? UsageSessionsModelCall.Priced
+    : UsageSessionsModelCall.PricedOrOutcome;
+};
+
 /*
  * The columns the per-session prompt-token sums read; without any of them the
  * page is sent without those sums (design D4).
@@ -1140,14 +1366,16 @@ export const SESSION_TOKEN_FIELDS = [
   EVENT_KIND_FIELD,
 ] as const;
 
-/** Sessions listed per response; one more is read to know whether more exist. */
+/**
+ * Sessions listed per response when the request names no `limit`, and the
+ * largest `limit`; a page reads one row more to know whether more exist
+ * (openspec/changes/archive/2026-12-22-add-usage-sessions-paging/design.md, D5).
+ */
 export const SESSION_PAGE_SIZE = 100;
-export const SESSION_PAGE_LIMIT = SESSION_PAGE_SIZE + 1;
+export const SESSION_PAGE_MAX = 200;
 /** The totals group by whether a row has a session id: at most two rows. */
 export const SESSION_TOTALS_LIMIT = 2;
 export const SESSION_DAILY_LIMIT = DAILY_TOTALS_LIMIT;
-/** S4 counts the MCP tool calls of the listed sessions: one row per session. */
-export const SESSION_MCP_LIMIT = SESSION_PAGE_SIZE;
 /**
  * S5 reads the (day, session) pairs of one range of whole days per query, in
  * one page of ADAS's row limit; a range is planned below it, so a full page
@@ -1195,42 +1423,310 @@ const HAS_SESSION_ID: UsageComparison = {
 
 const SESSION_SPEND_SELECT = spendSelect(field(DEPLOYMENT_PRICE_FIELD));
 
+/*
+ * A model call on the log, by the rule of the ADAS `user_sessions_daily`
+ * pipeline's `model_calls`: a call with a budget outcome (paid or refused), or
+ * a chat-completions, Messages, Responses or embedding call that has a price
+ * or failed outside an application. Every priced row counts too, whatever its
+ * `event_kind`, so Messages and Responses rows ingested before ADAS labelled
+ * them `llm_call` (ai-dial-analytics#111) count as they did. `ne ''` also drops
+ * a NULL outcome. See
+ * openspec/changes/archive/2026-12-18-read-sessions-from-daily-rollup/design.md (D4).
+ */
+const SESSION_MODEL_CALL: UsageCondition = {
+  op: 'or',
+  args: [
+    isNotNull(DEPLOYMENT_PRICE_FIELD),
+    isNotEmpty(BUDGET_OUTCOME_FIELD),
+    {
+      op: 'and',
+      args: [
+        {
+          op: 'in',
+          args: [
+            field(EVENT_KIND_FIELD),
+            {
+              type: 'array',
+              items: [
+                stringValue(LLM_CALL_EVENT_KIND),
+                stringValue(EMBEDDING_EVENT_KIND),
+              ],
+            },
+          ],
+        },
+        { op: 'eq', args: [field(SUCCESS_FIELD), booleanValue(false)] },
+        {
+          op: 'eq',
+          args: [
+            fn(
+              'starts_with',
+              field(DEPLOYMENT_FIELD),
+              stringValue(APPLICATION_DEPLOYMENT_PREFIX),
+            ),
+            booleanValue(false),
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+/* The priced row, the first branch of every model-call rule. */
+const SESSION_PRICED: UsageComparison = isNotNull(DEPLOYMENT_PRICE_FIELD);
+
+/*
+ * The model-call rule without its failed-call branch, for a schema that does
+ * not list a column of that branch: a price or a budget outcome.
+ */
+const SESSION_PRICED_OR_OUTCOME: UsageCondition = {
+  op: 'or',
+  args: [SESSION_PRICED, isNotEmpty(BUDGET_OUTCOME_FIELD)],
+};
+
+/*
+ * The condition of each rule. `Priced` is the bare comparison, the user
+ * scope's condition before failed calls were counted.
+ */
+const SESSION_MODEL_CALL_CONDITIONS: Readonly<
+  Record<UsageSessionsModelCall, UsageCondition>
+> = {
+  [UsageSessionsModelCall.Full]: SESSION_MODEL_CALL,
+  [UsageSessionsModelCall.PricedOrOutcome]: SESSION_PRICED_OR_OUTCOME,
+  [UsageSessionsModelCall.Priced]: SESSION_PRICED,
+};
+
+/*
+ * The rows a session counts on the log: the budget's paid rows in budget
+ * scope, failed ones included as in the history; otherwise the model calls by
+ * the rule the caller's schema allows.
+ */
+const sessionScope = (
+  budget: UsageBudgetRequest | undefined,
+  modelCall: UsageSessionsModelCall,
+): UsageCondition[] =>
+  budget
+    ? budgetPredicates(budget, LOG_SOURCE.noAssignment)
+    : [SESSION_MODEL_CALL_CONDITIONS[modelCall]];
+
 const SESSION_ID_SELECT: UsageColumn = {
   expr: field(SESSION_ID_FIELD),
   as: SESSION_ID_ALIAS,
 };
 
 /*
- * A session is counted over its model rows at any depth, as the ADAS sessions
- * rollup does (pricedModelScope), so it both sums and tests `deployment_price`.
- * The per-session token sums are Q7's, without cache creation.
+ * The per-session token sums over the priced calls other than embedding
+ * calls, as Q7 and the rollup count them, although a session also counts
+ * failed calls: the inner `if` zeroes an unpriced row. The DSL's `if` needs a
+ * boolean call as its condition and has no null test, and `to_string` of NULL
+ * is NULL, which takes the `else` branch.
  */
+const pricedTokenSum = (column: string, as: string): UsageColumn => ({
+  expr: fn(
+    'sum',
+    fn(
+      'if',
+      fn('equals', field(EVENT_KIND_FIELD), stringValue(EMBEDDING_EVENT_KIND)),
+      integerValue(0),
+      fn(
+        'if',
+        fn('not_empty', fn('to_string', field(DEPLOYMENT_PRICE_FIELD))),
+        field(column),
+        integerValue(0),
+      ),
+    ),
+  ),
+  as,
+});
+
 const SESSION_TOKEN_SELECT: UsageColumn[] = [
-  nonEmbeddingTokenSum(PROMPT_TOKENS_FIELD, PROMPT_TOKENS_ALIAS),
-  nonEmbeddingTokenSum(CACHED_PROMPT_TOKENS_FIELD, CACHED_TOKENS_ALIAS),
+  pricedTokenSum(PROMPT_TOKENS_FIELD, PROMPT_TOKENS_ALIAS),
+  pricedTokenSum(CACHED_PROMPT_TOKENS_FIELD, CACHED_TOKENS_ALIAS),
 ];
 
-/** Which constant variant of S1 to send: with the token sums only when the schema lists their columns. */
+/**
+ * Which variant of the page (S1, R1) to send: with the token sums only when
+ * the schema lists their columns, in the request's sort and size; the
+ * defaults give the document of a request without paging parameters
+ * (openspec/changes/archive/2026-12-22-add-usage-sessions-paging/design.md, D1, D5).
+ */
 export interface SessionPageOptions {
   tokens: boolean;
+  sort?: UsageSessionsSort;
+  /** Sessions per page, 1 to SESSION_PAGE_MAX; one more row is read. */
+  limit?: number;
+  /** On a later page: the last session of the page before, whose followers are read. */
+  after?: SessionPageKey;
 }
 
 /**
- * S1: the caller's sessions of the window, latest first. Source and client
- * are the largest values over a session's rows, as the rollup takes them.
+ * The log page (S1) also takes the user scope's model-call rule the caller's
+ * schema allows; a budget's page ignores it, and the rollup page (R1) has none
+ * (openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md, D2).
+ */
+export interface LogSessionPageOptions extends SessionPageOptions {
+  modelCall: UsageSessionsModelCall;
+}
+
+/** The last listed session of a page: its sort key as ADAS wrote it, and its id. */
+export interface SessionPageKey {
+  key: string;
+  id: string;
+}
+
+interface SessionSortKey {
+  /** The select alias the page sorts by. */
+  field: string;
+  dir: 'asc' | 'desc';
+}
+
+/*
+ * The sort key of each sort. `latest_*` keeps today's raw rank, `spend_*` the
+ * numeric twin of the spend text, `requests_*` the call count.
+ */
+const SESSION_SORT_KEYS: Readonly<Record<UsageSessionsSort, SessionSortKey>> = {
+  [UsageSessionsSort.LatestDesc]: {
+    field: LATEST_REQUEST_RANK_ALIAS,
+    dir: 'desc',
+  },
+  [UsageSessionsSort.LatestAsc]: {
+    field: LATEST_REQUEST_RANK_ALIAS,
+    dir: 'asc',
+  },
+  [UsageSessionsSort.SpendDesc]: { field: SPEND_RANK_ALIAS, dir: 'desc' },
+  [UsageSessionsSort.SpendAsc]: { field: SPEND_RANK_ALIAS, dir: 'asc' },
+  [UsageSessionsSort.RequestsDesc]: { field: REQUESTS_ALIAS, dir: 'desc' },
+  [UsageSessionsSort.RequestsAsc]: { field: REQUESTS_ALIAS, dir: 'asc' },
+};
+
+/** Whether the sort ranks sessions by their spend, so the page needs the spend rank. */
+export const isSpendSort = (sort: UsageSessionsSort): boolean =>
+  sort === UsageSessionsSort.SpendDesc || sort === UsageSessionsSort.SpendAsc;
+
+/*
+ * The alias a later page's `having` compares, and the literal of the key: the
+ * text of the latest request (the cursor names it exactly, below a
+ * millisecond too), the numeric spend rank against the exact decimal text,
+ * and the call count (design D1).
+ */
+const sessionKeyComparand = (
+  sort: UsageSessionsSort,
+  key: string,
+): { alias: string; literal: UsageExpr } => {
+  switch (sort) {
+    case UsageSessionsSort.LatestDesc:
+    case UsageSessionsSort.LatestAsc:
+      return { alias: LATEST_REQUEST_ALIAS, literal: stringValue(key) };
+    case UsageSessionsSort.SpendDesc:
+    case UsageSessionsSort.SpendAsc:
+      return { alias: SPEND_RANK_ALIAS, literal: decimalValue(key) };
+    case UsageSessionsSort.RequestsDesc:
+    case UsageSessionsSort.RequestsAsc:
+      return { alias: REQUESTS_ALIAS, literal: longValue(key) };
+  }
+};
+
+/*
+ * The sessions after `after` in the sort's order: a key beyond its key, or the
+ * same key and a larger id, as the id breaks ties ascending in every sort. A
+ * keyset, not an offset, so a session moving in front of the cursor never
+ * shifts the others (design D1, D3).
+ */
+const sessionPageHaving = (
+  sort: UsageSessionsSort,
+  { key, id }: SessionPageKey,
+): UsageCondition => {
+  const { alias, literal } = sessionKeyComparand(sort, key);
+  return {
+    op: 'or',
+    args: [
+      {
+        op: SESSION_SORT_KEYS[sort].dir === 'desc' ? 'lt' : 'gt',
+        args: [field(alias), literal],
+      },
+      {
+        op: 'and',
+        args: [
+          { op: 'eq', args: [field(alias), literal] },
+          { op: 'gt', args: [field(SESSION_ID_ALIAS), stringValue(id)] },
+        ],
+      },
+    ],
+  };
+};
+
+/* The key, then the session id ascending in every sort. */
+const sessionPageSort = (sort: UsageSessionsSort): UsageQuery['sort'] => [
+  SESSION_SORT_KEYS[sort],
+  { field: SESSION_ID_ALIAS, dir: 'asc' },
+];
+
+/* A page of `limit` sessions and one more row to know whether more exist. */
+const sessionPage = (limit: number): UsageOffsetPage => {
+  if (!Number.isInteger(limit) || limit < 1 || limit > SESSION_PAGE_MAX) {
+    throw new Error(
+      `The session page takes 1 to ${SESSION_PAGE_MAX} sessions, got ${limit}`,
+    );
+  }
+  return page(limit + 1);
+};
+
+/*
+ * A spend rank: the sum of a nullable price column with an unpriced row as 0,
+ * so a session of unpriced calls only ranks 0 instead of NULL, which no
+ * `having` comparison would keep. `deployment_price` on the log and `spend` on
+ * the rollup are both NULL without a price. The DSL has no `coalesce`;
+ * `to_string` of NULL is NULL, which takes the `else` branch, as in
+ * pricedTokenSum.
+ */
+const sessionSpendRank = (column: string): UsageColumn => ({
+  expr: fn(
+    'sum',
+    fn(
+      'if',
+      fn('not_empty', fn('to_string', field(column))),
+      field(column),
+      integerValue(0),
+    ),
+  ),
+  as: SPEND_RANK_ALIAS,
+});
+
+/* The MCP count takes the ids of one page: 1 to `limit`, at most SESSION_PAGE_MAX. */
+const checkMcpSessionIds = (
+  sessionIds: readonly string[],
+  limit: number,
+): void => {
+  if (limit > SESSION_PAGE_MAX) {
+    throw new Error(
+      `The MCP call query takes at most ${SESSION_PAGE_MAX} session ids, got a limit of ${limit}`,
+    );
+  }
+  if (sessionIds.length === 0 || sessionIds.length > limit) {
+    throw new Error(
+      `The MCP call query takes 1 to ${limit} session ids, got ${sessionIds.length}`,
+    );
+  }
+};
+
+/**
+ * S1: the caller's sessions of the window in the request's sort, latest first
+ * by default. Source and client are the largest values over a session's rows,
+ * as the rollup takes them.
  */
 export const buildSessionPageQuery = (
   window: UsageInterval,
   budget: UsageBudgetRequest | undefined,
-  { tokens }: SessionPageOptions,
+  {
+    tokens,
+    modelCall,
+    sort = UsageSessionsSort.LatestDesc,
+    limit = SESSION_PAGE_SIZE,
+    after,
+  }: LogSessionPageOptions,
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(
-    window,
-    pricedModelScope(budget, LOG_SOURCE),
-    HAS_SESSION_ID,
-  ),
+  filter: windowFilter(window, sessionScope(budget, modelCall), HAS_SESSION_ID),
   select: [
     SESSION_ID_SELECT,
     { expr: fn('max', field(SESSION_SOURCE_FIELD)), as: SESSION_SOURCE_ALIAS },
@@ -1247,28 +1743,28 @@ export const buildSessionPageQuery = (
     { expr: countDistinct(TRACE_ID_FIELD), as: TURNS_ALIAS },
     REQUESTS_SELECT,
     SESSION_SPEND_SELECT,
+    ...(isSpendSort(sort) ? [sessionSpendRank(DEPLOYMENT_PRICE_FIELD)] : []),
     ...(tokens ? SESSION_TOKEN_SELECT : []),
   ],
   group_by: [SESSION_ID_ALIAS],
-  sort: [
-    { field: LATEST_REQUEST_RANK_ALIAS, dir: 'desc' },
-    { field: SESSION_ID_ALIAS, dir: 'asc' },
-  ],
-  page: page(SESSION_PAGE_LIMIT),
+  sort: sessionPageSort(sort),
+  ...(after && { having: sessionPageHaving(sort, after) }),
+  page: sessionPage(limit),
 });
 
 /**
  * S2: the window's totals, grouped by whether a row has a session id: the
- * `true` row gives the totals of every session, the `false` row the priced
+ * `true` row gives the totals of every session, the `false` row the counted
  * rows without one (including rows the enrichment has not reached yet).
  */
 export const buildSessionTotalsQuery = (
   window: UsageInterval,
-  budget?: UsageBudgetRequest,
+  budget: UsageBudgetRequest | undefined,
+  modelCall: UsageSessionsModelCall,
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(window, pricedModelScope(budget, LOG_SOURCE)),
+  filter: windowFilter(window, sessionScope(budget, modelCall)),
   select: [
     {
       expr: fn('not_empty', field(SESSION_ID_FIELD)),
@@ -1287,15 +1783,12 @@ export const buildSessionTotalsQuery = (
 /** S3: the distinct sessions with a counted row on each UTC day of the window. */
 export const buildSessionDailyQuery = (
   window: UsageInterval,
-  budget?: UsageBudgetRequest,
+  budget: UsageBudgetRequest | undefined,
+  modelCall: UsageSessionsModelCall,
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(
-    window,
-    pricedModelScope(budget, LOG_SOURCE),
-    HAS_SESSION_ID,
-  ),
+  filter: windowFilter(window, sessionScope(budget, modelCall), HAS_SESSION_ID),
   select: [
     DAY_SELECT,
     { expr: countDistinct(SESSION_ID_FIELD), as: SESSIONS_ALIAS },
@@ -1315,15 +1808,12 @@ export const buildSessionDailyQuery = (
  */
 export const buildSessionDayBoundsQuery = (
   range: UsageInterval,
-  budget?: UsageBudgetRequest,
+  budget: UsageBudgetRequest | undefined,
+  modelCall: UsageSessionsModelCall,
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(
-    range,
-    pricedModelScope(budget, LOG_SOURCE),
-    HAS_SESSION_ID,
-  ),
+  filter: windowFilter(range, sessionScope(budget, modelCall), HAS_SESSION_ID),
   select: [
     DAY_SELECT,
     SESSION_ID_SELECT,
@@ -1351,12 +1841,9 @@ export const buildSessionDayBoundsQuery = (
 export const buildSessionMcpCallsQuery = (
   window: UsageInterval,
   sessionIds: readonly string[],
+  limit: number = SESSION_PAGE_SIZE,
 ): UsageQuery => {
-  if (sessionIds.length === 0 || sessionIds.length > SESSION_MCP_LIMIT) {
-    throw new Error(
-      `The MCP call query takes 1 to ${SESSION_MCP_LIMIT} session ids, got ${sessionIds.length}`,
-    );
-  }
+  checkMcpSessionIds(sessionIds, limit);
   return {
     entity: USAGE_LOG_ENTITY,
     mode: 'aggregate',
@@ -1377,6 +1864,295 @@ export const buildSessionMcpCallsQuery = (
     select: [SESSION_ID_SELECT, { expr: fn('count'), as: MCP_CALLS_ALIAS }],
     group_by: [SESSION_ID_ALIAS],
     sort: [{ field: SESSION_ID_ALIAS, dir: 'asc' }],
-    page: page(SESSION_MCP_LIMIT),
+    page: page(limit),
+  };
+};
+
+/*
+ * The per-user daily sessions rollup of the recommended ADAS catalog
+ * (epam/ai-dial-analytics#134), filled every 5 minutes by its
+ * `user_sessions_rollup` pipeline: one row per user, UTC day, session, budget,
+ * session source and root client, sorted by `user_hash` first, every key
+ * column '' where the log has no value. `model_calls` counts a call with a
+ * budget outcome, or a chat-completions, Messages, Responses or embedding call
+ * that is priced or failed outside an application; `trace_ids` holds the
+ * distinct traces of those calls, `first_request_at` and `last_request_at` the
+ * first and last call of the row other than MCP calls, and `mcp_tool_calls`
+ * its `tools/call` MCP calls. The sessions route reads it when the caller's
+ * schema lists the columns of the request, with R1-R5 below
+ * (openspec/changes/archive/2026-12-18-read-sessions-from-daily-rollup/design.md, D1-D3).
+ */
+export const USAGE_SESSIONS_DAILY_ENTITY = 'user_sessions_daily';
+export const DAY_FIELD = 'day';
+export const DAILY_SESSION_ID_FIELD = 'client_session_id';
+export const DAILY_SESSION_SOURCE_FIELD = 'client_session_source';
+export const FIRST_REQUEST_AT_FIELD = 'first_request_at';
+export const LAST_REQUEST_AT_FIELD = 'last_request_at';
+export const MODEL_CALLS_FIELD = 'model_calls';
+export const TRACE_IDS_FIELD = 'trace_ids';
+export const MCP_TOOL_CALLS_FIELD = 'mcp_tool_calls';
+
+/** The rollup's token columns the page sums; without any of them the page has no token sums. */
+export const SESSIONS_DAILY_TOKEN_FIELDS = [
+  PROMPT_TOKENS_FIELD,
+  CACHED_PROMPT_TOKENS_FIELD,
+] as const;
+/** The rollup column the MCP sum reads; without it R5 is not sent. */
+export const SESSIONS_DAILY_MCP_FIELDS = [MCP_TOOL_CALLS_FIELD] as const;
+
+/**
+ * The rollup columns a sessions request requires: without any of them it
+ * reads `dial_usage_log`. A budget adds its own columns.
+ */
+export const sessionsDailyFields = (budget?: UsageBudgetRequest): string[] => [
+  OWN_ROWS_FIELD,
+  DAY_FIELD,
+  DAILY_SESSION_ID_FIELD,
+  DAILY_SESSION_SOURCE_FIELD,
+  ROOT_CLIENT_TYPE_FIELD,
+  FIRST_REQUEST_AT_FIELD,
+  LAST_REQUEST_AT_FIELD,
+  MODEL_CALLS_FIELD,
+  SPEND_FIELD,
+  TRACE_IDS_FIELD,
+  ...(budget ? budgetFields(budget) : []),
+];
+
+/* The rollup's key columns hold '' for a missing value, never NULL. */
+const SESSIONS_DAILY_NO_ASSIGNMENT = equals(BUDGET_ASSIGNMENT_FIELD, '');
+
+const SESSIONS_DAILY_HAS_SESSION_ID = isNotEmpty(DAILY_SESSION_ID_FIELD);
+
+/* A row with a model call; a row of MCP calls only has none and no times. */
+const SESSIONS_DAILY_HAS_MODEL_CALL: UsageComparison = {
+  op: 'ne',
+  args: [field(MODEL_CALLS_FIELD), integerValue(0)],
+};
+
+/*
+ * The own rows first, as the table is sorted by `user_hash` and then `day`,
+ * then the window on `day`, then the scope. Every window and planned range
+ * starts at a UTC midnight, so `day >= from` is exact, and `day < to` takes the
+ * current day's row whole.
+ */
+const sessionsDailyFilter = (
+  window: UsageInterval,
+  ...scope: UsageCondition[]
+): UsageFilter => ({
+  op: 'and',
+  args: [
+    OWN_ROWS_PREDICATE,
+    { op: 'ge', args: [field(DAY_FIELD), timestampValue(window.from)] },
+    { op: 'lt', args: [field(DAY_FIELD), timestampValue(window.to)] },
+    ...scope,
+  ],
+});
+
+/* The counted rows of a budget or of the user, with a model call. */
+const sessionsDailyScope = (
+  budget: UsageBudgetRequest | undefined,
+): UsageCondition[] => [
+  ...(budget ? budgetPredicates(budget, SESSIONS_DAILY_NO_ASSIGNMENT) : []),
+  SESSIONS_DAILY_HAS_MODEL_CALL,
+];
+
+const DAILY_SESSION_ID_SELECT: UsageColumn = {
+  expr: field(DAILY_SESSION_ID_FIELD),
+  as: SESSION_ID_ALIAS,
+};
+
+const DAILY_DAY_SELECT: UsageColumn = {
+  expr: fn('to_string', field(DAY_FIELD)),
+  as: DAY_ALIAS,
+};
+
+const DAILY_FIRST_REQUEST_SELECT: UsageColumn = {
+  expr: fn('to_string', fn('min', field(FIRST_REQUEST_AT_FIELD))),
+  as: FIRST_REQUEST_ALIAS,
+};
+
+const DAILY_LATEST_REQUEST_SELECT: UsageColumn = {
+  expr: fn('to_string', fn('max', field(LAST_REQUEST_AT_FIELD))),
+  as: LATEST_REQUEST_ALIAS,
+};
+
+/*
+ * A turn can span two days or two budgets, so `turns` is not added over rows:
+ * the rows' trace ids are merged first (the catalog's own rule).
+ */
+const DAILY_TURNS_SELECT: UsageColumn = {
+  expr: fn('array_length', fn('groupUniqArrayArray', field(TRACE_IDS_FIELD))),
+  as: TURNS_ALIAS,
+};
+
+const DAILY_REQUESTS_SELECT: UsageColumn = {
+  expr: fn('sum', field(MODEL_CALLS_FIELD)),
+  as: REQUESTS_ALIAS,
+};
+
+const DAILY_SPEND_SELECT = spendSelect(field(SPEND_FIELD));
+
+/* The rollup's token columns already hold only priced, non-embedding calls. */
+const DAILY_TOKEN_SELECT: UsageColumn[] = [
+  { expr: fn('sum', field(PROMPT_TOKENS_FIELD)), as: PROMPT_TOKENS_ALIAS },
+  {
+    expr: fn('sum', field(CACHED_PROMPT_TOKENS_FIELD)),
+    as: CACHED_TOKENS_ALIAS,
+  },
+];
+
+/**
+ * R1: the caller's sessions of the window on the rollup, latest first, S1's
+ * columns. Source and client are the largest values over a session's rows; the
+ * client is the root client, the rollup's only one.
+ */
+export const buildDailySessionPageQuery = (
+  window: UsageInterval,
+  budget: UsageBudgetRequest | undefined,
+  {
+    tokens,
+    sort = UsageSessionsSort.LatestDesc,
+    limit = SESSION_PAGE_SIZE,
+    after,
+  }: SessionPageOptions,
+): UsageQuery => ({
+  entity: USAGE_SESSIONS_DAILY_ENTITY,
+  mode: 'aggregate',
+  filter: sessionsDailyFilter(
+    window,
+    ...sessionsDailyScope(budget),
+    SESSIONS_DAILY_HAS_SESSION_ID,
+  ),
+  select: [
+    DAILY_SESSION_ID_SELECT,
+    {
+      expr: fn('max', field(DAILY_SESSION_SOURCE_FIELD)),
+      as: SESSION_SOURCE_ALIAS,
+    },
+    { expr: fn('max', field(ROOT_CLIENT_TYPE_FIELD)), as: CLIENT_ALIAS },
+    DAILY_FIRST_REQUEST_SELECT,
+    DAILY_LATEST_REQUEST_SELECT,
+    {
+      expr: fn('max', field(LAST_REQUEST_AT_FIELD)),
+      as: LATEST_REQUEST_RANK_ALIAS,
+    },
+    DAILY_TURNS_SELECT,
+    DAILY_REQUESTS_SELECT,
+    DAILY_SPEND_SELECT,
+    ...(isSpendSort(sort) ? [sessionSpendRank(SPEND_FIELD)] : []),
+    ...(tokens ? DAILY_TOKEN_SELECT : []),
+  ],
+  group_by: [SESSION_ID_ALIAS],
+  sort: sessionPageSort(sort),
+  ...(after && { having: sessionPageHaving(sort, after) }),
+  page: sessionPage(limit),
+});
+
+/** R2: S2 on the rollup, the totals with and without a session id. */
+export const buildDailySessionTotalsQuery = (
+  window: UsageInterval,
+  budget?: UsageBudgetRequest,
+): UsageQuery => ({
+  entity: USAGE_SESSIONS_DAILY_ENTITY,
+  mode: 'aggregate',
+  filter: sessionsDailyFilter(window, ...sessionsDailyScope(budget)),
+  select: [
+    {
+      expr: fn('not_empty', field(DAILY_SESSION_ID_FIELD)),
+      as: HAS_SESSION_ALIAS,
+    },
+    { expr: countDistinct(DAILY_SESSION_ID_FIELD), as: SESSIONS_ALIAS },
+    DAILY_TURNS_SELECT,
+    DAILY_REQUESTS_SELECT,
+    DAILY_SPEND_SELECT,
+  ],
+  group_by: [HAS_SESSION_ALIAS],
+  sort: [{ field: HAS_SESSION_ALIAS, dir: 'asc' }],
+  page: page(SESSION_TOTALS_LIMIT),
+});
+
+/**
+ * R3: the first and last request of each session on each UTC day of a window
+ * or of one planned range, S5's columns. Over the whole window its rows also
+ * give the daily series, so S3 is read only when this page is full (design D3).
+ */
+export const buildDailySessionBoundsQuery = (
+  window: UsageInterval,
+  budget?: UsageBudgetRequest,
+): UsageQuery => ({
+  entity: USAGE_SESSIONS_DAILY_ENTITY,
+  mode: 'aggregate',
+  filter: sessionsDailyFilter(
+    window,
+    ...sessionsDailyScope(budget),
+    SESSIONS_DAILY_HAS_SESSION_ID,
+  ),
+  select: [
+    DAILY_DAY_SELECT,
+    DAILY_SESSION_ID_SELECT,
+    DAILY_FIRST_REQUEST_SELECT,
+    DAILY_LATEST_REQUEST_SELECT,
+  ],
+  group_by: [DAY_ALIAS, SESSION_ID_ALIAS],
+  sort: [
+    { field: DAY_ALIAS, dir: 'asc' },
+    { field: SESSION_ID_ALIAS, dir: 'asc' },
+  ],
+  page: page(SESSION_DAY_BOUNDS_LIMIT),
+});
+
+/** R4: S3 on the rollup, the distinct sessions of each UTC day; read only after a full R3. */
+export const buildDailySessionCountsQuery = (
+  window: UsageInterval,
+  budget?: UsageBudgetRequest,
+): UsageQuery => ({
+  entity: USAGE_SESSIONS_DAILY_ENTITY,
+  mode: 'aggregate',
+  filter: sessionsDailyFilter(
+    window,
+    ...sessionsDailyScope(budget),
+    SESSIONS_DAILY_HAS_SESSION_ID,
+  ),
+  select: [
+    DAILY_DAY_SELECT,
+    { expr: countDistinct(DAILY_SESSION_ID_FIELD), as: SESSIONS_ALIAS },
+  ],
+  group_by: [DAY_ALIAS],
+  sort: [{ field: DAY_ALIAS, dir: 'asc' }],
+  page: page(SESSION_DAILY_LIMIT),
+});
+
+/**
+ * R5: S4 on the rollup, the MCP tool calls of the listed sessions. MCP calls
+ * carry no budget and are no model calls, so R5 has neither conjunct, and in
+ * budget scope a session counts tool calls no budget paid for.
+ */
+export const buildDailySessionMcpCallsQuery = (
+  window: UsageInterval,
+  sessionIds: readonly string[],
+  limit: number = SESSION_PAGE_SIZE,
+): UsageQuery => {
+  checkMcpSessionIds(sessionIds, limit);
+  return {
+    entity: USAGE_SESSIONS_DAILY_ENTITY,
+    mode: 'aggregate',
+    filter: sessionsDailyFilter(
+      window,
+      {
+        op: 'in',
+        args: [
+          field(DAILY_SESSION_ID_FIELD),
+          { type: 'array', items: sessionIds.map(stringValue) },
+        ],
+      },
+      { op: 'ne', args: [field(MCP_TOOL_CALLS_FIELD), integerValue(0)] },
+    ),
+    select: [
+      DAILY_SESSION_ID_SELECT,
+      { expr: fn('sum', field(MCP_TOOL_CALLS_FIELD)), as: MCP_CALLS_ALIAS },
+    ],
+    group_by: [SESSION_ID_ALIAS],
+    sort: [{ field: SESSION_ID_ALIAS, dir: 'asc' }],
+    page: page(limit),
   };
 };

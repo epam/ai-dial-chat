@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
 import { UsageHistoryUnavailableReason } from '../types/usage-history-unavailable-reason';
+import { UsageHistoryWindowKind } from '../types/usage-history-window-kind';
 
 const SPEND_DESCRIPTION =
   'Spend in USD, rounded to 6 decimal places (half away from zero). For the whole history, summed ' +
@@ -56,22 +57,34 @@ export class UsageHistoryBudgetDto {
 }
 
 export class UsageHistoryWindowDto {
-  @ApiProperty({
+  @ApiPropertyOptional({
     enum: UsageHistoryPeriod,
     enumName: 'UsageHistoryPeriod',
-    description: 'The requested period.',
+    description:
+      'The requested period; present exactly when the request named `period`.',
   })
-  name!: UsageHistoryPeriod;
+  name?: UsageHistoryPeriod;
+
+  @ApiPropertyOptional({
+    enum: UsageHistoryWindowKind,
+    enumName: 'UsageHistoryWindowKind',
+    description:
+      '`range`; present exactly when the request named `from` and `to`, instead of `name`.',
+  })
+  kind?: UsageHistoryWindowKind;
 
   @ApiProperty({
     description:
-      'Inclusive window start: 00:00:00.000Z of the current UTC day, ISO week Monday, or month 1st.',
+      'Inclusive window start: 00:00:00.000Z of the current UTC day, ISO week Monday, or month ' +
+      '1st, or of the requested `from`.',
     example: '2026-11-01T00:00:00.000Z',
   })
   from!: string;
 
   @ApiProperty({
-    description: 'Exclusive window end: the request time.',
+    description:
+      'Exclusive window end: the request time, or, for a range that ended before the current UTC ' +
+      'date, the 00:00:00.000Z after its last date (the `to` parameter, which is inclusive).',
     example: '2026-11-18T14:05:09.120Z',
   })
   to!: string;
@@ -226,8 +239,9 @@ export class UsageHistoryModelEntryDto {
       'Present only when narrowed to a budget with `breakdown` `root_nested`, on every named root (never on ' +
       '`other` or `unattributed`). The models that served the paid calls of this root in the ' +
       'window, by spend descending, then requests descending, then name. Their exact spend and ' +
-      "requests sum to this entry's, except for paid calls ingested between the two DIAL " +
-      'Analytics reads, which can make them sum slightly above it. Each spend is rounded on its ' +
+      "requests sum to this entry's, except for paid calls that become visible between the two DIAL " +
+      'Analytics reads, which can make them sum slightly above it or, on the hourly rollup, below ' +
+      'it. Each spend is rounded on its ' +
       "own, so the rounded values may differ from this entry's by up to 0.0000005 each. When the " +
       'served-by read returns its limit of 1000 (root, model) pairs, the lowest-spend pairs may be ' +
       'cut, and a final `other` entry holds what the listed models leave of this entry.',

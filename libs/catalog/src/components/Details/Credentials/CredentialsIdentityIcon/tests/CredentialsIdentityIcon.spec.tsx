@@ -14,8 +14,10 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
   DIAL_ICON_SIZE: { SM: 16, MD: 20, LG: 24 },
 }));
 
-/* The badge is decorative in production, so it has no accessible name of its
-   own — the mock renders text the queries can look for instead. */
+/*
+ * The badge is decorative in production, so it has no accessible name of its
+ * own — the mock renders text the queries can look for instead.
+ */
 vi.mock('@tabler/icons-react', () => ({
   IconCircleCheckFilled: () => <span>active badge</span>,
 }));

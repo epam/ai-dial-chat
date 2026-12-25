@@ -60,9 +60,11 @@ export const useAnchoredMessageActions = ({
   const handleSendWithAnchor = useCallback(
     async (message: string, attachments: Attachment[]) => {
       armAnchor(messages.length);
-      /* ConversationInput awaits this to know whether to restore the draft
+      /*
+       * ConversationInput awaits this to know whether to restore the draft
        * on failure — forward onSend's rejection rather than discarding it.
-       * `sendWithDraft` discards the stored draft only once onSend resolves. */
+       * `sendWithDraft` discards the stored draft only once onSend resolves.
+       */
       await sendWithDraft(message, () =>
         onSend(message, attachments, selectedSkills),
       );

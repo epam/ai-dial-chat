@@ -276,29 +276,32 @@ overlay.destroy();
 
 ### Changes to `ChatOverlayOptions`
 
-| Legacy option              | New option or required action                                                                            |
-| -------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `domain`                   | Preserved. The library now derives the target origin from this URL.                                      |
-| `hostDomain`               | Removed. The library automatically sends `window.location.origin`.                                       |
-| `theme`                    | Preserved.                                                                                               |
-| `modelId`                  | Preserved.                                                                                               |
-| `overlayConversationId`    | Preserved.                                                                                               |
-| `auth.providerUiModes`     | New optional per-provider login mode map; defaults to `External`.                                        |
-| `requestTimeout`           | Preserved; defaults to `10000` ms.                                                                       |
-| `loaderStyles`             | Preserved as `Record<string, string>`.                                                                   |
-| `loaderClass`              | Preserved.                                                                                               |
-| `loaderInnerHTML`          | Preserved. Pass trusted HTML only.                                                                       |
-| `loaderHideEvent`          | Preserved, but now use `OverlayEventType`.                                                               |
-| `enabledFeatures`          | Accepts only `OverlayFeature[]`.                                                                         |
-| `newConversationsFolderId` | Removed because the new chat does not have conversation folders.                                         |
-| `enabledFeaturesData`      | Not supported.                                                                                           |
-| `messageButtons`           | Not supported.                                                                                           |
-| `signInOptions`            | Removed. Move `autoSignIn`/`signInProvider` to `auth.autoSignInProvider` plus a `providerUiModes` entry. |
-| `signInInSameWindow`       | Removed. Map the provider to `OverlayAuthUiMode.SameWindow` in `auth.providerUiModes`.                   |
+| Legacy option              | New option or required action                                                                                  |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `domain`                   | Preserved. The library now derives the target origin from this URL.                                            |
+| `hostDomain`               | Removed. The library automatically sends `window.location.origin`.                                             |
+| `theme`                    | Preserved.                                                                                                     |
+| `appearance`               | New, optional. Colour-token and celebration-pack overrides; see [Appearance overrides](#appearance-overrides). |
+| `onAppearanceRejected`     | New, optional. Called when the app rejects the handshake's `appearance`.                                       |
+| `modelId`                  | Preserved.                                                                                                     |
+| `overlayConversationId`    | Preserved.                                                                                                     |
+| `auth.providerUiModes`     | New optional per-provider login mode map; defaults to `External`.                                              |
+| `requestTimeout`           | Preserved; defaults to `10000` ms.                                                                             |
+| `loaderStyles`             | Preserved as `Record<string, string>`.                                                                         |
+| `loaderClass`              | Preserved.                                                                                                     |
+| `loaderInnerHTML`          | Preserved. Pass trusted HTML only.                                                                             |
+| `loaderHideEvent`          | Preserved, but now use `OverlayEventType`.                                                                     |
+| `enabledFeatures`          | Accepts only `OverlayFeature[]`.                                                                               |
+| `newConversationsFolderId` | Removed because the new chat does not have conversation folders.                                               |
+| `enabledFeaturesData`      | Not supported.                                                                                                 |
+| `messageButtons`           | Not supported.                                                                                                 |
+| `signInOptions`            | Removed. Move `autoSignIn`/`signInProvider` to `auth.autoSignInProvider` plus a `providerUiModes` entry.       |
+| `signInInSameWindow`       | Removed. Map the provider to `OverlayAuthUiMode.SameWindow` in `auth.providerUiModes`.                         |
 
 `setOverlayOptions()` now accepts only fields that can be changed dynamically:
-`theme`, `modelId`, `overlayConversationId`, `enabledFeatures`, and `auth`. Do
-not pass `domain`, `hostDomain`, the request timeout, or loader settings to it.
+`theme`, `modelId`, `overlayConversationId`, `enabledFeatures`, `auth`, and
+`appearance`. Do not pass `domain`, `hostDomain`, the request timeout, loader
+settings, or `onAppearanceRejected` to it.
 
 `modelId` takes a deployment id or a deployment reference. It is applied to the
 current selection as soon as the deployment list loads, and it stays the
@@ -373,17 +376,80 @@ loaderHideEvent: OverlayEventType.ReadyToInteract;
 
 The default `loaderHideEvent` is `OverlayEventType.Ready`.
 
+### Appearance overrides
+
+`theme` still selects a catalog theme by id and stays the way to choose one.
+The optional `appearance` option is a second channel next to it. It overrides
+colour tokens in the `bg-`, `text-` and `stroke-` families and names registered
+celebration packs per event. It carries no URL, script or free-form CSS. Limits:
+256 tokens, values of at most 128 characters, 16 pack references, 32 KiB in
+all. The library checks the shape before it sends anything; the
+[library README](../libs/chat-overlay/README.md#appearance-overrides) lists every
+rule.
+
+- Omitting `appearance` keeps the current overrides, `null` clears them, and an
+  object replaces them all at once.
+- An app that supports appearance applies `theme` and `appearance` from one
+  `SET_OVERLAY_OPTIONS` together, or rejects the whole update with
+  `INVALID_PAYLOAD` and `issues` (see below). It never applies part of an
+  update and never stores the overrides as the user's preference.
+- That app advertises its support in the options response, so the capability
+  handshake looks like this:
+
+```text
+host   -> iframe: SET_OVERLAY_OPTIONS { hostDomain, theme: 'light',
+                                        appearance: { tokens: { 'bg-layer-base': '#f7f9fc' } } }
+iframe -> host:   SET_OVERLAY_OPTIONS/RESPONSE { applied: true, capabilities: { appearance: 1 } }
+```
+
+`overlay.getCapabilities()` returns those capabilities: `undefined` before the
+first response, `{ appearance: 1 }` from an app that supports this contract,
+and `{}` from an older app.
+
+| Host library | Embedded app | Result                                                                                  |
+| ------------ | ------------ | --------------------------------------------------------------------------------------- |
+| older        | older        | Unchanged.                                                                              |
+| older        | newer        | `appearance` is never sent; `theme` applies; the extra `capabilities` field is ignored. |
+| newer        | older        | `appearance` is ignored; `theme` applies; `getCapabilities()` returns `{}`.             |
+| newer        | newer        | `theme` and `appearance` apply together, or the whole update is rejected with `issues`. |
+
+If the app rejects only the appearance of the handshake's update, the library
+sends the update once more without it and calls `onAppearanceRejected`, so
+`ready()` still resolves. A `setOverlayOptions()` call made while the
+handshake was in flight takes precedence, and the library then does neither.
+A rejected `setOverlayOptions()` call restores the
+options it changed in the library, so the next update does not repeat them.
+
+`appearance` styles the chat inside the iframe. The `--dial-overlay-*` custom
+properties style the loader and the `ChatOverlayManager` chrome on the host
+page, outside the iframe.
+
 ### Request-level error codes
 
 `ChatOverlayRequestError.code` is one of the four values exported as
 `OverlayRequestErrorCode`:
 
-| Code                              | Raised when                                                                                                                       |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `ACTIVE_CONVERSATION_UNAVAILABLE` | An active-conversation method was called while the empty composer is open. Raised immediately instead of waiting out the timeout. |
-| `CONVERSATION_LIST_UNAVAILABLE`   | A conversation-list method was called on a screen that does not mount the conversation list.                                      |
-| `INVALID_PAYLOAD`                 | The request payload does not match the method contract, for example a missing or non-string conversation id.                      |
-| `REQUEST_EXECUTION_FAILED`        | The embedded chat accepted the request and then failed while executing it.                                                        |
+| Code                              | Raised when                                                                                                                             |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `ACTIVE_CONVERSATION_UNAVAILABLE` | An active-conversation method was called while the empty composer is open. Raised immediately instead of waiting out the timeout.       |
+| `CONVERSATION_LIST_UNAVAILABLE`   | A conversation-list method was called on a screen that does not mount the conversation list.                                            |
+| `INVALID_PAYLOAD`                 | The request payload does not match the method contract, for example a missing or non-string conversation id or a rejected `appearance`. |
+| `REQUEST_EXECUTION_FAILED`        | The embedded chat accepted the request and then failed while executing it.                                                              |
+
+An `INVALID_PAYLOAD` rejection of an appearance carries `issues` (also on
+`ChatOverlayRequestError.issues`). Each issue is `{ path, reason }`, for example
+`{ path: 'appearance.tokens.bg-layer-base', reason: 'INVALID_COLOR' }`. It
+never repeats the rejected value. Every other error has `issues: []`.
+
+| `reason`            | Meaning                                                                |
+| ------------------- | ---------------------------------------------------------------------- |
+| `NOT_AN_OBJECT`     | A value that must be a plain object is something else.                 |
+| `UNKNOWN_FIELD`     | A key the contract does not define, such as a URL field.               |
+| `TOO_LARGE`         | The appearance is over 32 KiB of UTF-8 JSON.                           |
+| `TOO_MANY_ENTRIES`  | More than 256 tokens or 16 pack references.                            |
+| `TOKEN_NOT_ALLOWED` | A token name outside the `bg-`, `text-` and `stroke-` families.        |
+| `INVALID_COLOR`     | A token value that is not an accepted colour.                          |
+| `INVALID_PACK_REF`  | A pack reference that breaks the event id, pack id or version grammar. |
 
 Before `READY_TO_INTERACT`, a request whose integration is not mounted yet is
 queued rather than rejected; the two `*_UNAVAILABLE` codes are only produced
@@ -415,6 +481,7 @@ The following methods are available on the new `ChatOverlay`:
 | `deleteConversation(id)`                | Now returns a payload that may contain an error.                             |
 | `renameConversation(id, newName)`       | Now returns a payload that may contain an error.                             |
 | `setOverlayOptions(options)`            | Accepts only the mutable subset of options.                                  |
+| `getCapabilities()`                     | New. Returns the features the embedded app advertised, such as `appearance`. |
 | `subscribe(eventType, callback)`        | Uses `OverlayEventType` and returns an unsubscribe function.                 |
 | `allowFullscreen()`, `openFullscreen()` | Preserved.                                                                   |
 | `destroy()`                             | Idempotently releases resources.                                             |
@@ -714,7 +781,7 @@ integrations from typos and removed keys.
 
 ### Supported flags and defaults
 
-The new chat supports 52 flags.
+The new chat supports 59 flags.
 
 Enabled by default:
 
@@ -1154,8 +1221,10 @@ when `allowFullscreen` is set — the fullscreen button, and re-lays them out on
 `resize` and `orientationchange`. Below a 1280px viewport the panel ignores
 `position`, `width`, and `height` and covers the full screen.
 
-One asymmetry to plan around: `ChatOverlayManager.setOverlayOptions()`
-accepts only `theme`, `modelId`, `overlayConversationId`, and
-`enabledFeatures` — not `auth`. Per-provider login modes can therefore only be
-set through `createOverlay()` for manager-created overlays; changing them at
-runtime requires a directly constructed `ChatOverlay`.
+`ChatOverlayManager.setOverlayOptions(overlayId, options)` accepts the same
+mutable subset as `ChatOverlay.setOverlayOptions()` — `theme`, `modelId`,
+`overlayConversationId`, `enabledFeatures`, `auth` and `appearance` — and
+forwards it to that overlay, so per-provider login modes and appearance
+overrides can be changed at runtime on a manager-created overlay too.
+`ChatOverlayManager.getCapabilities(overlayId)` returns that overlay's
+`getCapabilities()`.

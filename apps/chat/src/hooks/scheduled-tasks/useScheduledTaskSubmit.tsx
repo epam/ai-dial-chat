@@ -27,7 +27,7 @@ import { mapScheduledTaskApiError } from '../../utils/scheduled-task-form-valida
 import { useScheduledTaskAuthAutoLogin } from './useScheduledTaskAuthAutoLogin';
 
 /** Options the scheduled-task create/edit pages pass into the shared submit flow. */
-export interface UseScheduledTaskSubmitOptions<B> {
+export interface UseScheduledTaskSubmitOptions<B, R = unknown> {
   /**
    * Re-prepares the body from the form's current values; `null` when validation
    * fails (the page surfaces its own field errors). Re-run for every attempt,
@@ -35,10 +35,10 @@ export interface UseScheduledTaskSubmitOptions<B> {
    * open.
    */
   prepare: () => B | null;
-  /** Performs the save request; resolves on success, rejects on failure. */
-  save: (body: B) => Promise<unknown>;
-  /** Runs the normal success path (success toast + navigation). */
-  onSuccess: () => void;
+  /** Performs the save request; resolves with the saved task on success, rejects on failure. */
+  save: (body: B) => Promise<R>;
+  /** Runs the normal success path (success toast + navigation), given what `save` resolved with. */
+  onSuccess: (result: R) => void;
   /** Applies server-mapped field errors to the form. */
   onFieldErrors: (errors: ScheduledTaskCreateFormErrors) => void;
   /** i18n key of the generic failure toast shown when no specific branch applies. */
@@ -80,7 +80,7 @@ export interface UseScheduledTaskSubmitResult {
  * generic failure key, the login-and-retry action's rendering, and (edit
  * only) its not-found branch.
  */
-export const useScheduledTaskSubmit = <B,>({
+export const useScheduledTaskSubmit = <B, R = unknown>({
   prepare,
   save,
   onSuccess,
@@ -88,7 +88,7 @@ export const useScheduledTaskSubmit = <B,>({
   errorKey,
   handleExtraError,
   renderLoginAndRetryAction,
-}: UseScheduledTaskSubmitOptions<B>): UseScheduledTaskSubmitResult => {
+}: UseScheduledTaskSubmitOptions<B, R>): UseScheduledTaskSubmitResult => {
   const { t } = useTranslation();
   const { showErrorNotification, dismissNotification } = useNotification();
   const { autoLogin } = useScheduledTaskAuthAutoLogin();
@@ -230,14 +230,18 @@ export const useScheduledTaskSubmit = <B,>({
         }
 
         showErrorNotification({
-          /* DIAL Scheduler's own reason when it sent one; never the BFF's
-           * generic English-only `message`. */
+          /*
+           * DIAL Scheduler's own reason when it sent one; never the BFF's
+           * generic English-only `message`.
+           */
           message: resolveScheduledTaskErrorMessage(details, errorKey, t),
           requestId: traceId,
         });
       } catch {
-        /* The error handler itself must never surface as an unhandled
-           rejection on top of a failed save. */
+        /*
+         * The error handler itself must never surface as an unhandled
+         * rejection on top of a failed save.
+         */
         showErrorNotification({
           message: t(errorKey),
         });
@@ -265,17 +269,16 @@ export const useScheduledTaskSubmit = <B,>({
       const body = prepare();
       if (body == null) return;
 
-      let isSaved = false;
+      let saved: { result: R } | undefined;
       setIsSubmitting(true);
       try {
         try {
-          await save(body);
-          isSaved = true;
+          saved = { result: await save(body) };
         } catch (error) {
           await handleSubmitError(error, isLoginRetry);
         }
-        if (isSaved) {
-          onSuccess();
+        if (saved) {
+          onSuccess(saved.result);
         }
       } finally {
         setIsSubmitting(false);
@@ -284,8 +287,10 @@ export const useScheduledTaskSubmit = <B,>({
     [prepare, save, onSuccess, handleSubmitError],
   );
 
-  /* The ref only re-targets between renders — the toast's action is
-   * clickable strictly after commit, so an effect is always early enough. */
+  /*
+   * The ref only re-targets between renders — the toast's action is
+   * clickable strictly after commit, so an effect is always early enough.
+   */
   useEffect(() => {
     submitRef.current = handleSubmit;
   }, [handleSubmit]);

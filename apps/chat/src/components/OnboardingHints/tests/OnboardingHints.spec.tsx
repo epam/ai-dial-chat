@@ -65,8 +65,10 @@ const hint = (
   pages,
 });
 
-/* A catalog that, like the real one, renders its controls only once its
- * data has loaded. */
+/*
+ * A catalog that, like the real one, renders its controls only once its
+ * data has loaded.
+ */
 const CATALOG_LOAD_MS = 2000;
 const CatalogPage = () => {
   const [isLoaded, setIsLoaded] = useState(false);
@@ -83,9 +85,11 @@ const CatalogPage = () => {
   );
 };
 
-/* The page the tour runs over: a New chat button, the composer on the root
+/*
+ * The page the tour runs over: a New chat button, the composer on the root
  * route and a catalog route. There is no navigation landmark, so a
- * `navigation` hint has nothing to point at. */
+ * `navigation` hint has nothing to point at.
+ */
 const startTour = async (initialPath = '/') => {
   const view = render(
     <MemoryRouter initialEntries={[initialPath]}>
@@ -107,8 +111,10 @@ const startTour = async (initialPath = '/') => {
   return view;
 };
 
-/* Two steps, because React commits the catalog's loaded state only when an
- * act() ends: the tour's next retry has to come after that commit. */
+/*
+ * Two steps, because React commits the catalog's loaded state only when an
+ * act() ends: the tour's next retry has to come after that commit.
+ */
 const waitForCatalogThenRetry = async () => {
   await act(async () => {
     vi.advanceTimersByTime(CATALOG_LOAD_MS);

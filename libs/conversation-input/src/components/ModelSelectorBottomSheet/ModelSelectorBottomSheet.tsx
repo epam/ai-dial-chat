@@ -104,8 +104,10 @@ const ModelRow = ({
     <div style={style} {...ariaAttributes}>
       <Button
         type="button"
-        /* The check icon alone is invisible to assistive tech, so the row that
-           holds the applied deployment reports itself as the current one. */
+        /*
+         * The check icon alone is invisible to assistive tech, so the row that
+         * holds the applied deployment reports itself as the current one.
+         */
         aria-current={isSelected ? 'true' : undefined}
         className={mergeClasses(
           styles.item,
@@ -224,8 +226,10 @@ export const ModelSelectorBottomSheet: FC<ModelSelectorBottomSheetProps> = ({
     contentClassName,
   } = useSkeletonTiming(isLoading);
 
-  /* The state label waits for the skeleton to leave: a list still loading, or
-     held for its minimum time, is unknown, not empty. */
+  /*
+   * The state label waits for the skeleton to leave: a list still loading, or
+   * held for its minimum time, is unknown, not empty.
+   */
   const stateLabel =
     !hasDeployments && !showPlaceholder
       ? (errorLabel ?? emptyLabel)

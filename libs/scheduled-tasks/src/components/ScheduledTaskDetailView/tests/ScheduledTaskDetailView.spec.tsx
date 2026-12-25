@@ -45,8 +45,10 @@ vi.mock('@epam/ai-dial-chat-shared', async (importOriginal) => {
 });
 
 vi.mock('@epam/ai-dial-ui-kit', async () => ({
-  /* The real skeleton primitives and timing, so the bars, delay, minimum
-   * display time and shimmer status region are the kit's own. */
+  /*
+   * The real skeleton primitives and timing, so the bars, delay, minimum
+   * display time and shimmer status region are the kit's own.
+   */
   ...(await vi
     .importActual<typeof import('@epam/ai-dial-ui-kit')>('@epam/ai-dial-ui-kit')
     .then(
@@ -148,8 +150,10 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
   Spinner: ({ ariaLabel }: { ariaLabel?: string }) => (
     <div role="progressbar" aria-label={ariaLabel} />
   ),
-  /* Mirrors the surface the view exercises: the span that carries the title
-   * text, truncation, and the overflow tooltip in the real kit. */
+  /*
+   * Mirrors the surface the view exercises: the span that carries the title
+   * text, truncation, and the overflow tooltip in the real kit.
+   */
   EllipsisTooltip: ({
     text,
     className,
@@ -396,14 +400,16 @@ describe('ScheduledTaskDetailView', () => {
       />,
     );
 
-    /* Both title copies (desktop header, mobile/tablet row) wrap their text
+    /*
+     * Both title copies (desktop header, mobile/tablet row) wrap their text
      * in the kit's EllipsisTooltip — the same truncation + tooltip-on-clip
      * mechanism as the card title — and carry the same width contract:
      * min-w-0 to let the title shrink below its nowrap min-content width,
      * and the 600px cap so a long line never sprawls (the desktop header
      * copy keeps the action buttons in place, the tablet copy stops a
      * single line from running the full row width). The contract sits on
-     * the title slot that also holds the title's loading placeholder. */
+     * the title slot that also holds the title's loading placeholder.
+     */
     const titles = screen.getAllByRole('heading', { level: 1 });
     expect(titles).toHaveLength(2);
     for (const title of titles) {
@@ -427,9 +433,11 @@ describe('ScheduledTaskDetailView', () => {
       />,
     );
 
-    /* CSS custom property on the view root, which carries no accessible
+    /*
+     * CSS custom property on the view root, which carries no accessible
      * role of its own; the Details section's stylesheet reads it as the
-     * description ink (default #161b2d). */
+     * description ink (default #161b2d).
+     */
     // eslint-disable-next-line testing-library/no-node-access -- asserting a CSS custom property on the root element
     const root = container.firstElementChild as HTMLElement;
     expect(root.style.getPropertyValue('--stdv-description-text')).toBe(
@@ -724,6 +732,42 @@ describe('ScheduledTaskDetailView', () => {
         // eslint-disable-next-line testing-library/no-node-access -- the reveal fade is a CSS class with no accessible equivalent
         document.body.querySelector(`[class*="${revealClassName}"]`),
       ).toBeNull();
+    });
+
+    /* Placeholder fields are inert and aria-hidden, so they are counted from the inert wrapper of each busy region. */
+    const readSkeletonFieldCounts = () =>
+      /* eslint-disable testing-library/no-node-access -- see above */
+      Array.from(document.body.querySelectorAll('[aria-busy="true"]')).map(
+        (region) =>
+          region.querySelector(':scope > [aria-hidden="true"]')?.children
+            .length,
+      );
+    /* eslint-enable testing-library/no-node-access */
+
+    it('holds four placeholder fields when the host shows no budget row', () => {
+      renderLoading();
+
+      expect(readSkeletonFieldCounts()).toContain(4);
+      expect(readSkeletonFieldCounts()).not.toContain(5);
+    });
+
+    it('holds a fifth placeholder field when the host announces the budget row', () => {
+      renderLoading({ showBudgetRow: true });
+
+      expect(readSkeletonFieldCounts()).toContain(5);
+      expect(readSkeletonFieldCounts()).not.toContain(4);
+    });
+
+    it('shows the budget row with its value once the task has loaded', () => {
+      render(
+        buildLoaded({
+          labels: { ...labels, budgetLabel: 'Budget' },
+          budget: { title: 'Personal', costObject: 'ORG' },
+        }),
+      );
+
+      expect(screen.getByText('Budget')).toBeTruthy();
+      expect(screen.getByText('Personal')).toBeTruthy();
     });
 
     it('renders the header actions disabled, and the Active switch disabled and off, while loading', () => {
@@ -1086,8 +1130,10 @@ describe('ScheduledTaskDetailView', () => {
       />,
     );
 
-    /* A long unbreakable field value must wrap inside the column, not push
-     * the three-column row past the viewport. */
+    /*
+     * A long unbreakable field value must wrap inside the column, not push
+     * the three-column row past the viewport.
+     */
     expect(screen.getByRole('group', { name: 'Details' }).className).toContain(
       'min-w-0',
     );
@@ -1685,8 +1731,10 @@ describe('ScheduledTaskDetailView', () => {
       expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
       expect(screen.queryByRole('switch')).toBeNull();
-      // Both title copies (header + standalone mobile/tablet row) carry the
-      // chip — see the "renders the back control and title" test.
+      /*
+       * Both title copies (header + standalone mobile/tablet row) carry the
+       * chip — see the "renders the back control and title" test.
+       */
       expect(screen.getAllByText('Deleted')).toHaveLength(2);
     });
 
@@ -1850,8 +1898,10 @@ describe('ScheduledTaskDetailView', () => {
 
       const showMore = screen.getByRole('button', { name: 'Show more' });
       expect(showMore).toBeTruthy();
-      // The flow variant must not pin the footer inside a self-scrolling
-      // card — a CSS-level check, so direct node access is appropriate here.
+      /*
+       * The flow variant must not pin the footer inside a self-scrolling
+       * card — a CSS-level check, so direct node access is appropriate here.
+       */
       // eslint-disable-next-line testing-library/no-node-access
       expect(showMore.closest('li')?.className).not.toContain('sticky');
     });

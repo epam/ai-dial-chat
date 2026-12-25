@@ -1,10 +1,10 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   context,
   isSpanContextValid,
   propagation,
   trace,
 } from '@opentelemetry/api';
-import type { NextFunction, Request, Response } from 'express';
 
 /*
  * Reads the active OpenTelemetry span and returns its `traceparent` string, or `undefined` when
@@ -28,14 +28,14 @@ export const getActiveTraceparent = (): string | undefined => {
 
 /*
  * Reflects the active trace context back to the caller as a `traceparent` response header, on
- * both success and error responses (registered early in main.ts, before routing, so it runs
+ * both success and error responses (registered early in bootstrap.ts, before routing, so it runs
  * inside the same active span Nest's exception filters write the final response through).
  * No-op when no valid span is active.
  */
 export const traceparentMiddleware = (
-  _req: Request,
-  res: Response,
-  next: NextFunction,
+  _req: IncomingMessage,
+  res: ServerResponse,
+  next: () => void,
 ): void => {
   const traceparent = getActiveTraceparent();
 

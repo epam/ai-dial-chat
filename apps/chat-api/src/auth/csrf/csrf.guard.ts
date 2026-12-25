@@ -6,9 +6,9 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
-import type { Request } from 'express';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
 import type { EnvironmentVariables } from '../../config/environment.config';
+import type { HttpRequest } from '../../http';
 import { AuthSource } from '../auth-source.enum';
 import type { SessionUser } from '../session/session.types';
 import { parseOrigin } from '../utils/public-base-url.util';
@@ -27,7 +27,7 @@ export class CsrfGuard implements CanActivate {
   ) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const req = context.switchToHttp().getRequest<Request>();
+    const req = context.switchToHttp().getRequest<HttpRequest>();
 
     if (SAFE_METHODS.has(req.method)) {
       return true;
@@ -48,8 +48,7 @@ export class CsrfGuard implements CanActivate {
      * so there is no ambient-credential forgery for CSRF to defend against.
      * Non-browser callers also have no Origin/Referer and no prior CSRF
      * handshake, so enforcing the checks below would make every mutating
-     * header-authenticated request fail unconditionally. See `openspec/changes/archive/2026-08-07-bff-header-token-auth/design.md`
-     * Decision 5 (bff-header-token-auth) for the full reasoning.
+     * header-authenticated request fail unconditionally.
      */
     if (req.authSource === AuthSource.Header) {
       return true;
@@ -69,7 +68,7 @@ export class CsrfGuard implements CanActivate {
     return true;
   }
 
-  private validateOrigin(req: Request): void {
+  private validateOrigin(req: HttpRequest): void {
     const corsOrigin = this.config.get('CORS_ORIGIN', { infer: true });
     /*
      * The SPA is also served on each AUTH_ADDITIONAL_CALLBACK_BASE_URLS
@@ -101,7 +100,7 @@ export class CsrfGuard implements CanActivate {
     }
   }
 
-  private validateToken(req: Request): void {
+  private validateToken(req: HttpRequest): void {
     const user = req.user as SessionUser | undefined;
     if (!user) {
       throw new ForbiddenException('No session for CSRF check');

@@ -18,6 +18,9 @@ import type {
   CreatedScheduledTaskDto,
   ListScheduledTaskRunsResponseDto,
   ListScheduledTasksResponseDto,
+  SaveScheduledTaskBudgetsRequestDto,
+  SaveScheduledTaskBudgetsResponseDto,
+  ScheduledTaskBudgetListDto,
   ScheduledTaskDto,
   ScheduledTaskRunDto,
   ScheduledTaskValidationErrorDto,
@@ -65,6 +68,10 @@ export interface ResumeScheduledTaskRequest {
   scheduleId: string;
 }
 
+export interface SaveScheduledTaskBudgetsRequest {
+  saveScheduledTaskBudgetsRequestDto: SaveScheduledTaskBudgetsRequestDto;
+}
+
 export interface StartScheduledTaskRequest {
   scheduleId: string;
 }
@@ -80,7 +87,7 @@ export interface UpdateScheduledTaskRequest {
  */
 export class ScheduledTasksApi extends runtime.BaseAPI {
   /**
-   * Creates a DIAL Scheduler schedule that runs a chat completion on the given model and prompt or skill, using the OAuth external-service id configured via SCHEDULER_SERVICE_ID. Invalidates the scheduled tasks list cache on success.
+   * Creates a DIAL Scheduler schedule that runs a chat completion on the given model and prompt or skill, using the OAuth external-service id configured via SCHEDULER_SERVICE_ID. With `features.scheduledTaskBudgetsEnabled` on, the body `dial.budget` (`null` follows the Scheduled tasks default) is stored in `properties.dial.budget`, and for an explicit budget also in the `X-DIAL-BUDGET` extra header; an incoming `X-DIAL-BUDGET` request header is ignored. With it off, the body `dial.budget` is ignored and a valid `X-DIAL-BUDGET` request header is stored as the `X-DIAL-BUDGET` extra header. Invalidates the scheduled tasks list cache on success.
    * Create a scheduled task
    */
   async createScheduledTaskRaw(
@@ -132,7 +139,7 @@ export class ScheduledTasksApi extends runtime.BaseAPI {
   }
 
   /**
-   * Creates a DIAL Scheduler schedule that runs a chat completion on the given model and prompt or skill, using the OAuth external-service id configured via SCHEDULER_SERVICE_ID. Invalidates the scheduled tasks list cache on success.
+   * Creates a DIAL Scheduler schedule that runs a chat completion on the given model and prompt or skill, using the OAuth external-service id configured via SCHEDULER_SERVICE_ID. With `features.scheduledTaskBudgetsEnabled` on, the body `dial.budget` (`null` follows the Scheduled tasks default) is stored in `properties.dial.budget`, and for an explicit budget also in the `X-DIAL-BUDGET` extra header; an incoming `X-DIAL-BUDGET` request header is ignored. With it off, the body `dial.budget` is ignored and a valid `X-DIAL-BUDGET` request header is stored as the `X-DIAL-BUDGET` extra header. Invalidates the scheduled tasks list cache on success.
    * Create a scheduled task
    */
   async createScheduledTask(
@@ -336,6 +343,52 @@ export class ScheduledTasksApi extends runtime.BaseAPI {
       requestParameters,
       initOverrides,
     );
+    return await response.value();
+  }
+
+  /**
+   * Returns one entry per live schedule (not deleted, not finished) with its explicit budget, or `null` when it follows the Scheduled tasks default. A schedule that cannot be read fails the whole request; no partial list is returned. Not cached.
+   * List the budget of every live scheduled task
+   */
+  async listScheduledTaskBudgetsRaw(
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<ScheduledTaskBudgetListDto>> {
+    const queryParameters: runtime.HTTPQuery = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('bearer', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/scheduled-tasks/budgets/tasks`;
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'GET',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse<ScheduledTaskBudgetListDto>(response);
+  }
+
+  /**
+   * Returns one entry per live schedule (not deleted, not finished) with its explicit budget, or `null` when it follows the Scheduled tasks default. A schedule that cannot be read fails the whole request; no partial list is returned. Not cached.
+   * List the budget of every live scheduled task
+   */
+  async listScheduledTaskBudgets(
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<ScheduledTaskBudgetListDto> {
+    const response = await this.listScheduledTaskBudgetsRaw(initOverrides);
     return await response.value();
   }
 
@@ -607,6 +660,69 @@ export class ScheduledTasksApi extends runtime.BaseAPI {
   }
 
   /**
+   * Rewrites only the live schedules named in `tasks` with the given budget (`null` follows the Scheduled tasks default). Paused tasks stay paused; one that could not be paused again is in `updated` and `repauseFailed`. A partial failure answers 200 with the schedules in `failed`.
+   * Save the budget of the named scheduled tasks
+   */
+  async saveScheduledTaskBudgetsRaw(
+    requestParameters: SaveScheduledTaskBudgetsRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<SaveScheduledTaskBudgetsResponseDto>> {
+    if (requestParameters['saveScheduledTaskBudgetsRequestDto'] == null) {
+      throw new runtime.RequiredError(
+        'saveScheduledTaskBudgetsRequestDto',
+        'Required parameter "saveScheduledTaskBudgetsRequestDto" was null or undefined when calling saveScheduledTaskBudgets().',
+      );
+    }
+
+    const queryParameters: runtime.HTTPQuery = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    headerParameters['Content-Type'] = 'application/json';
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('bearer', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/scheduled-tasks/budgets`;
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'PUT',
+        headers: headerParameters,
+        query: queryParameters,
+        body: requestParameters['saveScheduledTaskBudgetsRequestDto'],
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse<SaveScheduledTaskBudgetsResponseDto>(
+      response,
+    );
+  }
+
+  /**
+   * Rewrites only the live schedules named in `tasks` with the given budget (`null` follows the Scheduled tasks default). Paused tasks stay paused; one that could not be paused again is in `updated` and `repauseFailed`. A partial failure answers 200 with the schedules in `failed`.
+   * Save the budget of the named scheduled tasks
+   */
+  async saveScheduledTaskBudgets(
+    requestParameters: SaveScheduledTaskBudgetsRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<SaveScheduledTaskBudgetsResponseDto> {
+    const response = await this.saveScheduledTaskBudgetsRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
    * Starts the saved DIAL Scheduler definition immediately for the authenticated session user. The request has no body, does not wait for completion, and does not change the schedule.
    * Start a scheduled task immediately
    */
@@ -669,7 +785,7 @@ export class ScheduledTasksApi extends runtime.BaseAPI {
   }
 
   /**
-   * Updates an existing DIAL Scheduler schedule for the authenticated session user. Omitting skillUrls preserves saved references; [] removes them. Invalidates the scheduled tasks list cache on success.
+   * Updates an existing DIAL Scheduler schedule for the authenticated session user. Omitting skillUrls preserves saved references; [] removes them. With `features.scheduledTaskBudgetsEnabled` on, omitting `dial.budget` keeps the stored budget; with it off, `dial.budget` is ignored and a valid `X-DIAL-BUDGET` request header replaces the stored header (an update without it keeps the stored one). A task that was paused stays paused; when the BFF cannot pause it again the response carries `repauseFailed: true`. Invalidates the scheduled tasks list cache on success.
    * Update a scheduled task
    */
   async updateScheduledTaskRaw(
@@ -732,7 +848,7 @@ export class ScheduledTasksApi extends runtime.BaseAPI {
   }
 
   /**
-   * Updates an existing DIAL Scheduler schedule for the authenticated session user. Omitting skillUrls preserves saved references; [] removes them. Invalidates the scheduled tasks list cache on success.
+   * Updates an existing DIAL Scheduler schedule for the authenticated session user. Omitting skillUrls preserves saved references; [] removes them. With `features.scheduledTaskBudgetsEnabled` on, omitting `dial.budget` keeps the stored budget; with it off, `dial.budget` is ignored and a valid `X-DIAL-BUDGET` request header replaces the stored header (an update without it keeps the stored one). A task that was paused stays paused; when the BFF cannot pause it again the response carries `repauseFailed: true`. Invalidates the scheduled tasks list cache on success.
    * Update a scheduled task
    */
   async updateScheduledTask(

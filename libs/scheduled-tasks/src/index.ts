@@ -1,5 +1,7 @@
-/* The scheduler is a composed surface: its documented stylesheet includes the
- * structural styles supplied by its builder-form dependency. */
+/*
+ * The scheduler is a composed surface: its documented stylesheet includes the
+ * structural styles supplied by its builder-form dependency.
+ */
 import '@epam/ai-dial-builder-form/styles.css';
 
 export { ScheduledTasks } from './components/ScheduledTasks/ScheduledTasks';
@@ -80,6 +82,14 @@ export {
 } from './utils/calendar-value';
 export { hasScheduledTaskFormChanges } from './utils/scheduled-task-form-values';
 export { ScheduledTaskRepeat } from './types/scheduled-task-schedule';
+export type {
+  ScheduledTaskBudgetClassNames,
+  ScheduledTaskBudgetColors,
+  ScheduledTaskBudgetDisplay,
+  ScheduledTaskBudgetLabels,
+  ScheduledTaskBudgetOption,
+  ScheduledTaskCreateFormBudget,
+} from './models/scheduled-task-budget-props';
 export { ScheduledTaskDetailView } from './components/ScheduledTaskDetailView/ScheduledTaskDetailView';
 export type {
   ScheduledTaskDetailViewProps,

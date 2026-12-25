@@ -67,8 +67,10 @@ describe('AppConfigService', () => {
   });
 
   describe('deployment role gate', () => {
-    /* The provider chain selects `true` for every key; only the gate,
-     * applied after selection, can turn a feature off. */
+    /*
+     * The provider chain selects `true` for every key; only the gate,
+     * applied after selection, can turn a feature off.
+     */
     const makeGatedService = (held: Record<string, unknown>) => {
       const compositeProvider = {
         resolve: vi.fn(async () => true),

@@ -11,6 +11,10 @@ import {
   getConversationTitleFromName,
   isApplicationDeploymentPath,
 } from '../../conversations/utils/conversation.utils';
+import {
+  encodeDialFilePath,
+  toPlainDialPath,
+} from '../../files/dial-resource-path.util';
 import { isPromptResourceUrl } from '../../prompts/utils/prompt-mapper.util';
 import { normalizeResourceUrl } from '../../publish/dependencies/publish-dependency.util';
 
@@ -257,8 +261,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
 /**
- * Collects unique DIAL file resources referenced by messages, stages, and citations.
- * Each reference is normalized first (legacy `metadata/` prefix, query and fragment dropped), so a legacy `metadata/files/...` attachment is collected as `files/...` and collapses with the same file written without the prefix.
+ * Collects unique DIAL file resources referenced by messages, stages, and
+ * citations, each in DIAL Core's encoded form.
  * @param conversation - a stored conversation body
  */
 export const collectConversationResourceUrls = (
@@ -268,7 +272,13 @@ export const collectConversationResourceUrls = (
   for (const value of collectConversationAttachmentUrls(conversation)) {
     const resourceUrl = normalizeResourceUrl(value);
     if (resourceUrl.startsWith(FILE_RESOURCE_PREFIX)) {
-      resourceUrls.add(resourceUrl);
+      /*
+       * A generated file can be referenced raw (`files/b/my report.pdf`), and
+       * DIAL Core rejects a share whose url holds a raw space. Decoding each
+       * segment once and encoding it once gives one canonical url, so raw and
+       * encoded spellings of the same file also collapse to one entry.
+       */
+      resourceUrls.add(encodeDialFilePath(toPlainDialPath(resourceUrl)));
     }
   }
   return [...resourceUrls];
@@ -326,10 +336,12 @@ export const collectApplicationPromptResourceUrls = (
     // Normalize before dedup so encoded/decoded variants collapse to one entry.
     const normalizedUrl = toShareResourceUrl(resourceUrl);
 
-    // Drop `..` traversal segments. Decode the full url before splitting so a
-    // `%2F`-encoded slash (e.g. `..%2F..%2Fother`) can't hide a `..` segment
-    // from the check — `encodeDialResourcePath` decodes each segment but splits
-    // on `/` first, so `%2F` inside a segment survives as a literal.
+    /*
+     * Drop `..` traversal segments. Decode the full url before splitting so a
+     * `%2F`-encoded slash (e.g. `..%2F..%2Fother`) can't hide a `..` segment
+     * from the check — `encodeDialResourcePath` decodes each segment but splits
+     * on `/` first, so `%2F` inside a segment survives as a literal.
+     */
     if (safeDecodeURIComponent(normalizedUrl).split('/').includes('..'))
       continue;
 

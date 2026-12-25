@@ -68,8 +68,10 @@ export const withResourceCreateGuard = (
   return {
     ...adapter,
     createIn: async (folderPath) => {
-      /* The panel may stay open across a permission change, so the check
-       * runs on Save, not when the adapter is built. */
+      /*
+       * The panel may stay open across a permission change, so the check
+       * runs on Save, not when the adapter is built.
+       */
       const message = getCreateBlockedMessage();
       if (message != null) throw new ResourceSaveError(message);
       return createIn(folderPath);

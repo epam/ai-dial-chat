@@ -1,22 +1,17 @@
-import {
-  Controller,
-  Module,
-  Post,
-  UploadedFiles,
-  UseInterceptors,
-} from '@nestjs/common';
+import { Controller, Module, Post, UseInterceptors } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
+import { type UploadedMemoryFile, UploadedMemoryFiles } from '../../http';
 import { ProjectContextUploadInterceptor } from '../project-context-upload.interceptor';
 
 @Controller()
 class TestController {
   @Post('upload')
   @UseInterceptors(ProjectContextUploadInterceptor)
-  upload(@UploadedFiles() files: Express.Multer.File[] | undefined): {
+  upload(@UploadedMemoryFiles() files: UploadedMemoryFile[] | undefined): {
     sizes: number[];
   } {
     return { sizes: (files ?? []).map((file) => file.buffer.length) };
@@ -32,17 +27,19 @@ class TestModule {}
 describe('ProjectContextUploadInterceptor', () => {
   let app: INestApplication;
 
-  const createApp = async (maxFiles = 2) => {
+  const createApp = async (
+    maxFiles = 2,
+    limits: Record<string, number> = {
+      PROJECT_CONTEXT_FILE_MAX_BYTES: 8,
+      PROJECT_CONTEXT_TOTAL_MAX_BYTES: 11,
+    },
+  ) => {
     const moduleRef = await Test.createTestingModule({
       imports: [TestModule],
     })
       .overrideProvider(ConfigService)
       .useValue(
-        new ConfigService({
-          PROJECT_CONTEXT_MAX_FILES: maxFiles,
-          PROJECT_CONTEXT_FILE_MAX_BYTES: 8,
-          PROJECT_CONTEXT_TOTAL_MAX_BYTES: 11,
-        }),
+        new ConfigService({ PROJECT_CONTEXT_MAX_FILES: maxFiles, ...limits }),
       )
       .compile();
     app = moduleRef.createNestApplication();
@@ -111,6 +108,22 @@ describe('ProjectContextUploadInterceptor', () => {
       statusCode: 413,
       code: 'file-too-large',
     });
+  });
+
+  it('accepts a file of exactly 5 MiB and rejects one byte more by default', async () => {
+    await createApp(2, {});
+    const fiveMib = 5 * 1024 * 1024;
+
+    await request(app.getHttpServer())
+      .post('/upload')
+      .attach('files', Buffer.alloc(fiveMib), 'report.pdf')
+      .expect(201);
+    const res = await request(app.getHttpServer())
+      .post('/upload')
+      .attach('files', Buffer.alloc(fiveMib + 1), 'report.pdf')
+      .expect(413);
+
+    expect(res.body.code).toBe('file-too-large');
   });
 
   it('rejects files that together exceed the request byte budget', async () => {

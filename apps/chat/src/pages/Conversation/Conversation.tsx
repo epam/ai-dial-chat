@@ -27,13 +27,13 @@ import {
 import { IconTelescope } from '@tabler/icons-react';
 import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import ConversationView from '../../components/ConversationView/ConversationView';
 import ConversationViewSkeleton from '../../components/ConversationView/ConversationViewSkeleton';
 import NegativeFeedbackModal from '../../components/ConversationView/Rate/NegativeFeedbackModal';
 import CustomViewerFrame from '../../components/CustomViewer/CustomViewerFrame';
 import ScheduledTaskConversationBanner from '../../components/ScheduledTaskConversationBanner/ScheduledTaskConversationBanner';
-import { normalizeConversationId } from '../../constants/routes';
+import { getRouteConversationId } from '../../constants/routes';
 import {
   ButtonsI18nKeys,
   ChatI18nKeys,
@@ -58,10 +58,11 @@ import { useAudioTranscription } from '../../hooks/conversation/useAudioTranscri
 import { useConversationDisplayNameWatch } from '../../hooks/conversation/useConversationDisplayNameWatch';
 import { useConversationHandlers } from '../../hooks/conversation/useConversationHandlers';
 import { useConversationLoader } from '../../hooks/conversation/useConversationLoader';
-import { useFormSchemaToolSync } from '../../hooks/conversation/useFormSchemaToolSync';
+import { useCustomFieldsToolSync } from '../../hooks/conversation/useCustomFieldsToolSync';
 import { useMarkOpenChatViewed } from '../../hooks/conversation/useMarkOpenChatViewed';
 import { useOverlayConversationLoadedNotice } from '../../hooks/conversation/useOverlayConversationLoadedNotice';
 import { usePendingComposerInput } from '../../hooks/conversation/usePendingComposerInput';
+import { useProjectDeploymentEligibility } from '../../hooks/conversation/useProjectDeploymentEligibility';
 import { useSourcesSidebarConversationSync } from '../../hooks/conversation/useSourcesSidebarConversationSync';
 import { useVisualizerMessageSendHandler } from '../../hooks/conversation/useVisualizerMessageSendHandler';
 import { useCustomViewer } from '../../hooks/custom-viewer/useCustomViewer';
@@ -69,6 +70,7 @@ import { useLanguage } from '../../hooks/language/useLanguage';
 import { useDeploymentChangeEffect } from '../../hooks/useDeploymentChangeEffect';
 import { ROUTES } from '../../types/routes';
 import { buildNetworkUploadErrorNotification } from '../../utils/attachment-network-error-notification';
+import { conversationIdsMatch } from '../../utils/conversation-id-match';
 
 interface Props {
   onDuplicateReadonly?: () => void;
@@ -87,11 +89,15 @@ export const ConversationPage: FC<Props> = ({
   conversationId: conversationIdProp,
   isHostLoading = false,
 }) => {
-  const { '*': routeConversationId } = useParams<{ '*': string }>();
+  const { state, pathname, search } = useLocation();
+  /* Encoded like a list id; the router splat would decode it and turn %2F into /. */
+  const routeConversationId = useMemo(
+    () => getRouteConversationId(pathname) ?? undefined,
+    [pathname],
+  );
   const conversationId = isHostLoading
     ? undefined
     : (conversationIdProp ?? routeConversationId);
-  const { state, pathname, search } = useLocation();
   const prefetchedConversation =
     (state as { conversation?: Conversation } | null)?.conversation ?? null;
   const [conversation, setConversation] = useState<Conversation | null>(
@@ -246,9 +252,11 @@ export const ConversationPage: FC<Props> = ({
     [conversationId, saveConversation],
   );
 
-  /* A copy would hand the operator-hidden model a fresh conversation, so a chat
-     whose model was hidden via HIDDEN_ENTITY_TAGS can't be duplicated
-     ([#9183](https://github.com/epam/ai-dial-chat/issues/9183)). */
+  /*
+   * A copy would hand the operator-hidden model a fresh conversation, so a chat
+   * whose model was hidden via HIDDEN_ENTITY_TAGS can't be duplicated
+   * ([#9183](https://github.com/epam/ai-dial-chat/issues/9183)).
+   */
   const conversationModelId =
     conversation?.assistantModelId || conversation?.model.id;
   const { viewer: customViewer, isResolving: isCustomViewerResolving } =
@@ -293,7 +301,7 @@ export const ConversationPage: FC<Props> = ({
 
   useSourcesSidebarConversationSync({ conversation });
 
-  const restoreToolsForLoadedConversation = useFormSchemaToolSync({
+  const restoreToolsForLoadedConversation = useCustomFieldsToolSync({
     conversationId,
     conversation,
     toolIds,
@@ -458,6 +466,9 @@ export const ConversationPage: FC<Props> = ({
     () => currentSelectedItemId ?? conversation?.model.id ?? '',
     [currentSelectedItemId, conversation?.model.id],
   );
+  const { isGenerationDisabled } = useProjectDeploymentEligibility({
+    conversationId,
+  });
 
   const handleConversationDeleted = useCallback(() => {
     if (conversationId) removeConversationFromList(conversationId);
@@ -482,6 +493,7 @@ export const ConversationPage: FC<Props> = ({
     pendingStarterContext,
     setPendingStarterContext,
   } = useConversationHandlers({
+    isGenerationDisabled,
     conversation,
     conversationId,
     bucket,
@@ -650,11 +662,13 @@ export const ConversationPage: FC<Props> = ({
       const isOpenConversation =
         !!conversationId &&
         (updatedId === conversationRef.current?.id ||
-          normalizeConversationId(updatedId) === conversationId);
+          conversationIdsMatch(updatedId, conversationId));
       if (!isOpenConversation) return;
       try {
-        /* Reloaded in place: going through loadConversation would show the
-         * page's loading skeleton and remount the viewer iframe. */
+        /*
+         * Reloaded in place: going through loadConversation would show the
+         * page's loading skeleton and remount the viewer iframe.
+         */
         const reloaded = (await apiGetConversation(
           conversationId,
         )) as Conversation;
@@ -742,6 +756,7 @@ export const ConversationPage: FC<Props> = ({
                 isVoiceRecordingSupported={isVoiceRecordingSupported}
                 onTranscribeAudio={handleTranscribeAudio}
                 conversation={conversation}
+                draftConversationId={conversationId}
                 onConversationChange={handleConversationChange}
                 inputContent={
                   pendingInputContent.isPending ? pendingInputContent.value : ''
@@ -793,6 +808,7 @@ export const ConversationPage: FC<Props> = ({
             }
             confirmLabel={t(ButtonsI18nKeys.Confirm)}
             cancelLabel={t(ButtonsI18nKeys.Cancel)}
+            disableConfirmButton={isGenerationDisabled}
             onConfirm={handleConfirmStarter}
             onClose={() => setPendingStarterContext(null)}
           />

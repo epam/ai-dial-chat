@@ -1,3 +1,4 @@
+import { encodePlainDialResourcePath } from '../../common/utils/encode-dial-path';
 import { generateUUID } from '../../common/utils/generate-uuid';
 import { buildProjectIdHeaders } from '../../common/utils/header-value';
 import { StringUtils } from '../../common/utils/string-utils';
@@ -361,6 +362,16 @@ export const buildRenamedConversationPath = (
     : renamedFilename;
 };
 
+/**
+ * Percent-encodes a conversation path received from the front-end for a DIAL
+ * Core request. That path is plain text: the front-end already decoded the
+ * listed (encoded) id exactly once. It is therefore encoded without decoding
+ * first, unlike `encodeDialResourcePath`, so a file name that literally
+ * contains `%2F` or `%25` reaches DIAL Core unchanged (`conversation-path-forms`).
+ */
+export const toConversationRequestPath = (plainPath: string): string =>
+  encodePlainDialResourcePath(plainPath);
+
 /** Builds the full DIAL Core resource URL for a conversation: `conversations/<bucket>/<path>` */
 export const buildConversationUrl = (
   bucket: string,
@@ -486,7 +497,8 @@ export const resolveListDisplayTitle = (
     return storedName;
   }
 
-  /* `llmNamingDone` marks `name` as authoritative — set by LLM naming and by
+  /*
+   * `llmNamingDone` marks `name` as authoritative — set by LLM naming and by
    * manual rename, both of which update `name` at the same storage path, so
    * the filename-derived title may legitimately diverge from it.
    */

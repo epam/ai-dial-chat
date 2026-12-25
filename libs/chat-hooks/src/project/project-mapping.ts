@@ -18,10 +18,12 @@ import {
   type StoredProjectContextFile,
 } from '@epam/ai-dial-projects';
 
-/* Left empty rather than `application/octet-stream` when the name's
+/*
+ * Left empty rather than `application/octet-stream` when the name's
  * extension has no known MIME type (e.g. `.xlsx`): the attachment card derives
  * its extension label from the content type first, so octet-stream would show
- * every such file as `.bin` instead of its own extension. */
+ * every such file as `.bin` instead of its own extension.
+ */
 const UNKNOWN_CONTENT_TYPE = '';
 
 const PROJECT_SOURCES: Record<ProjectSourceDto, ProjectSource> = {
@@ -84,11 +86,12 @@ export const mapStoredContextFiles = (
     };
   });
 
-/** Maps a project's BFF artifact listing to the output cards the project view renders, keeping its order; content types come from the file names. */
+/** Maps BFF artifacts to basename output cards with full-path identities, preserving order and legacy name-only responses. */
 export const mapProjectArtifactsToOutputs = (
   items: ProjectArtifactItemDto[],
 ): ProjectOutputItem[] =>
-  items.map(({ name }) => ({
-    name,
-    contentType: inferMimeTypeFromPath(name) ?? UNKNOWN_CONTENT_TYPE,
+  items.map(({ name, path }) => ({
+    id: path ?? name,
+    name: name.slice(name.lastIndexOf('/') + 1),
+    contentType: inferMimeTypeFromPath(path ?? name) ?? UNKNOWN_CONTENT_TYPE,
   }));

@@ -98,8 +98,10 @@ describe('configureProxyAgents', () => {
           ],
         }).compile();
 
-        /* Exercise real openid-client methods, stopping at the HTTP boundary
-         * so no request can reach a live identity provider or proxy. */
+        /*
+         * Exercise real openid-client methods, stopping at the HTTP boundary
+         * so no request can reach a live identity provider or proxy.
+         */
         const intercepted = new Error('HTTP request intercepted');
         const requestSpy = vi.spyOn(https, 'request').mockImplementation(() => {
           throw intercepted;

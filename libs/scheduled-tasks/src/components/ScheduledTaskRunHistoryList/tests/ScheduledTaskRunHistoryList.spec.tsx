@@ -25,8 +25,10 @@ import { ScheduledTaskRunStatus } from '../../../types/scheduled-task-run-status
 import { ScheduledTaskRunHistoryList } from '../ScheduledTaskRunHistoryList';
 
 vi.mock('@epam/ai-dial-ui-kit', async () => ({
-  /* The real skeleton primitives and timing, so the bars, delay, minimum
-   * display time and shimmer status region are the kit's own. */
+  /*
+   * The real skeleton primitives and timing, so the bars, delay, minimum
+   * display time and shimmer status region are the kit's own.
+   */
   ...(await vi
     .importActual<typeof import('@epam/ai-dial-ui-kit')>('@epam/ai-dial-ui-kit')
     .then(

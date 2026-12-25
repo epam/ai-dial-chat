@@ -103,8 +103,10 @@ export const triggerAnchorDownload = (href: string, filename: string): void => {
   anchor.download = filename;
   anchor.rel = 'noopener';
   anchor.style.display = 'none';
-  /* The anchor must be in the document: a detached one is ignored by Firefox
-   * and Safari, which drops the download without any error. */
+  /*
+   * The anchor must be in the document: a detached one is ignored by Firefox
+   * and Safari, which drops the download without any error.
+   */
   document.body.appendChild(anchor);
   anchor.click();
   setTimeout(() => anchor.remove(), DOWNLOAD_CLEANUP_DELAY_MS);

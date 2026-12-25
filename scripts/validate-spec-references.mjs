@@ -41,7 +41,7 @@
  * openspec/changes/** is historical and never scanned.
  *
  * Usage: node scripts/validate-spec-references.mjs [--json] [--no-identifiers]
- * Tests: scripts/validate-spec-references.spec.mjs (`npm run validate:specs:test`)
+ * Tests: scripts/validate-spec-references.spec.mjs (`node --test scripts/validate-spec-references.spec.mjs`)
  */
 import { existsSync, globSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

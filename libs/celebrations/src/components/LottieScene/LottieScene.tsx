@@ -98,8 +98,10 @@ export const LottieScene: FC<LottieSceneProps> = ({
     ) ??
       false);
   const [isAdapterAvailable] = useState(() => adapter?.isAvailable() ?? true);
-  /* The variant and its placement are chosen together; a variant that changes
-     the template makes the scene unsupported. */
+  /*
+   * The variant and its placement are chosen together; a variant that changes
+   * the template makes the scene unsupported.
+   */
   const [selected] = useState(() => {
     if (!isCelebrationSceneSupported(scene) || !isAdapterAvailable)
       return undefined;

@@ -266,8 +266,9 @@ vi.mock('@epam/ai-dial-chat-hooks/viewport-layout', async (importOriginal) => {
   };
 });
 
-vi.mock('../../../hooks/useLocalStorage', () => ({
-  default: () => [360, vi.fn()],
+vi.mock('../../../hooks/sources-sidebar/useSourcesPanelWidth', () => ({
+  useSourcesPanelWidth: () => [undefined, vi.fn()],
+  useSourcesPanelMaxWidth: () => 800,
 }));
 
 vi.mock('../../../utils/dial-file', async (importOriginal) => ({
@@ -376,8 +377,10 @@ describe('ConversationSourcesPanelContainer — download all', () => {
     expect(screen.queryByRole('button', { name: 'Download all' })).toBeNull();
   });
 
-  /* Regression: the lib predicate accepts any project file id, so a file no
-   * BFF route serves showed a button whose click downloaded nothing. */
+  /*
+   * Regression: the lib predicate accepts any project file id, so a file no
+   * BFF route serves showed a button whose click downloaded nothing.
+   */
   it('hides the download-all button when the only project file has no download route', () => {
     mockUploaded = [
       makeAttachment('notes.pdf', {
@@ -892,8 +895,10 @@ describe('ConversationSourcesPanelContainer — scheduled-task sections', () => 
       wrapper: CanvasTestWrapper,
     });
 
-    /* The Accordion keeps collapsed content mounted, so keyboard reachability
-       is governed by the inert wrapper rather than by unmounting. */
+    /*
+     * The Accordion keeps collapsed content mounted, so keyboard reachability
+     * is governed by the inert wrapper rather than by unmounting.
+     */
     const collapsedContent = screen.getByText('Do the thing');
     // eslint-disable-next-line testing-library/no-node-access -- `inert` has no Testing Library query
     expect(collapsedContent.closest('[inert]')).toBeTruthy();

@@ -222,6 +222,44 @@ describe('ConversationPanelView', () => {
     });
   });
 
+  describe('ConversationPanelView — delete of a name with a literal escape', () => {
+    it('navigates to root after deleting the open conversation', async () => {
+      const listId = 'conversations/bucket/gpt-4__50%2525%20done%252FQ1__r1';
+      vi.mocked(useConversations).mockReturnValue({
+        ...baseContextValue,
+        conversations: [
+          {
+            id: listId,
+            title: '50%25 done%2FQ1',
+            isPinned: false,
+            updatedAt: 0,
+            sharedWithMe: false,
+            publishedWithMe: false,
+          },
+        ],
+      } as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+
+      render(
+        <ConversationPanelView
+          {...defaultProps}
+          activeConversationId="conversations/bucket/gpt-4__50%2525%20done%252FQ1__r1"
+        />,
+      );
+
+      fireEvent.click(
+        screen.getByRole('button', { name: DELETE_CONFIRM_BUTTON }),
+      );
+      const dialog = screen.getByRole('dialog');
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: DELETE_CONFIRM_BUTTON }),
+      );
+
+      await waitFor(() => {
+        expect(mockNavigate).toHaveBeenCalledWith('/');
+      });
+    });
+  });
+
   describe('ConversationPanelView — rename', () => {
     const RENAME_LABEL = 'buttons.rename';
 
@@ -239,8 +277,10 @@ describe('ConversationPanelView', () => {
         screen.getByRole('button', { name: 'buttons.duplicate' }),
       );
 
-      /* getConversationRoute is mocked in this file as a plain `/conversations/`
-       * prefix, so the duplicate's id shows up verbatim after it. */
+      /*
+       * getConversationRoute is mocked in this file as a plain `/conversations/`
+       * prefix, so the duplicate's id shows up verbatim after it.
+       */
       await waitFor(() => {
         expect(mockNavigate).toHaveBeenCalledWith(
           '/conversations/conversations/bucket/conv1-copy',

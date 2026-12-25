@@ -1,11 +1,11 @@
 import { Controller, Get, Header, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import { OptionalSessionGuard } from '../auth/session/optional-session.guard';
 import type { SessionUser } from '../auth/session/session.types';
 import { UserRolesService } from '../auth/user-roles.service';
 import { Public } from '../common/decorators/public.decorator';
 import { canonicalAppId } from '../config/env/app-ids';
+import { type HttpRequest } from '../http';
 import { AppConfigService } from './app-config.service';
 import type { AppConfigEvalContext } from './app-config.types';
 import type { ClientConfigResponseDto } from './dto/client-config-response.dto';
@@ -26,11 +26,13 @@ export class AppConfigController {
 
   @Get()
   @Public()
-  /* The response carries role-restricted values and operator copy that changes
-     on redeploy, so it must never be reused from a browser or intermediary
-     cache: a stale hit keeps serving the previous deployment's announcements
-     and feature flags. Freshness is bounded by the service's own per-user
-     cache instead. */
+  /*
+   * The response carries role-restricted values and operator copy that changes
+   * on redeploy, so it must never be reused from a browser or intermediary
+   * cache: a stale hit keeps serving the previous deployment's announcements
+   * and feature flags. Freshness is bounded by the service's own per-user
+   * cache instead.
+   */
   @Header('Cache-Control', 'private, no-store')
   @UseGuards(OptionalSessionGuard)
   @ApiOperation({
@@ -43,7 +45,7 @@ export class AppConfigController {
   })
   async getClientConfig(
     @Query() query: GetClientConfigDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<ClientConfigResponseDto> {
     const sessionUser = req.user as SessionUser | undefined;
     const context: AppConfigEvalContext = {

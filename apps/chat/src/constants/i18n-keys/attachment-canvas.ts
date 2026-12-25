@@ -1,6 +1,8 @@
 export enum AttachmentCanvasI18nKeys {
   AriaLabel = 'attachmentCanvas.ariaLabel',
   CloseLabel = 'attachmentCanvas.closeLabel',
+  FullWidthLabel = 'attachmentCanvas.fullWidthLabel',
+  ExitFullWidthLabel = 'attachmentCanvas.exitFullWidthLabel',
   DownloadLabel = 'attachmentCanvas.downloadLabel',
   UnsupportedLabel = 'attachmentCanvas.unsupportedLabel',
   LoadErrorLabel = 'attachmentCanvas.loadErrorLabel',

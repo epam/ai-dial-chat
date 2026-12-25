@@ -275,8 +275,10 @@ describe('ConversationMessageItem', () => {
           screen.getAllByRole('button', {
             name: CitationsI18nKeys.MarkerAriaLabelWithPage,
           });
-        /* The single-citation marker previews directly; the grouped one keeps
-         the card so its second citation stays reachable through Next. */
+        /*
+         * The single-citation marker previews directly; the grouped one keeps
+         * the card so its second citation stays reachable through Next.
+         */
         await userEvent.click(markers()[0]);
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(mockOpenCanvas).toHaveBeenLastCalledWith(
@@ -462,9 +464,11 @@ describe('ConversationMessageItem', () => {
         screen.getByRole('button', { name: CitationsI18nKeys.MarkerAriaLabel }),
       );
 
-      /* The single annotation carries no `index`, so its highlight id is
-       derived from its own identity (cit id + selector digest) rather than
-       a fixed position — assert the shape, not a pinned literal (#8907). */
+      /*
+       * The single annotation carries no `index`, so its highlight id is
+       * derived from its own identity (cit id + selector digest) rather than
+       * a fixed position — assert the shape, not a pinned literal (#8907).
+       */
       expect(mockOpenCanvas).toHaveBeenCalledWith(
         expect.objectContaining({
           type: AttachmentContentType.Ooxml,

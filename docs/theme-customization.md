@@ -262,33 +262,91 @@ Embedded applications get the scheme next to the theme id:
 | Application and custom visualizers (`layout`)         | `themeId` as before, plus `colorScheme`                                  |
 | The application editor iframe (URL)                   | `theme` as before, plus `colorScheme`                                    |
 
+Before `/api/v1/themes` answers, `ThemeContext` reports the theme and scheme
+[first paint](#first-paint-on-reload) painted from the cached record, so a
+custom default or system pair is already right; when first paint painted
+nothing, it falls back to the stored ID and guesses the scheme from that ID.
 The custom viewer and application editor iframes, and the celebration pack
-request, wait for `/api/v1/themes`: before it answers, a stored custom theme's
-scheme is only guessed from its ID, and correcting it afterwards would load the
-iframe twice or fetch a pack the theme's binding replaces.
+request, still wait for `/api/v1/themes`: the catalog can still correct a
+cached value, and correcting it afterwards would load the iframe twice or fetch
+a pack the theme's binding replaces.
 
 ### First paint on reload
 
 The configuration arrives only after the bundle has loaded and `/api/v1/themes`
 has answered, so painting from it alone flashed the built-in light palette on
-every reload for a user on a dark theme. To avoid that, the app keeps the
-palette of every configured theme in local storage (`themeColors`, written each
-time the configuration loads). Each entry is the composed palette the app
-paints — the scheme's base theme with the theme's own valid colours on top — so
-a sparse custom theme reloads with the same colours it ended with, not its few
-raw tokens over the light defaults. Then `apps/chat/public/theme-init.js` — a
-synchronous classic script in the `index.html` head — writes the stored theme's
-colours onto `<html>` before the bundle runs, resolving `system` against
-`prefers-color-scheme` itself. It lists the properties it wrote in
-`data-theme-preload`; `ThemeContext` removes them before applying the fetched
-configuration, so a key the cached theme had and the current one lacks does not
-linger. A production build inlines it into the head
-(`tools/vite/inline-public-script.mjs`), so first paint never waits on a
-request for it. The app-shell CSP still allows no inline scripts in general:
-chat-api hashes every inline script of the built `index.html` once at startup
-(`collectInlineScriptHashes` in `apps/chat-api/src/app/static-assets.ts`) and
-adds exactly those `'sha256-…'` sources to `script-src`. The dev server loads
-the script from `public/`.
+every reload for a user on a dark theme. To avoid that, every successful catalog
+load replaces a record of how that catalog resolves in local storage
+(`themeColors`, `cacheThemePreload` in `apps/chat/src/utils/theme-preload.ts`). A
+failed load leaves it as it was. The record is version 2:
+
+```jsonc
+{
+  "version": 2,
+  "fallbackThemeId": "acme-night",
+  "systemThemeIds": { "light": "acme-day", "dark": "acme-night" },
+  "themes": {
+    "acme-day": {
+      "colorScheme": "light",
+      "colors": { "bg-layer-0": "#FFFFFF" },
+    },
+    "acme-night": {
+      "colorScheme": "dark",
+      "colors": { "bg-layer-0": "#090D13" },
+    },
+  },
+}
+```
+
+Every field comes from the same rules the app applies after load
+(`apps/chat/src/utils/theme-resolution.ts`):
+
+| Field             | Value                                                                                                             |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `fallbackThemeId` | What a missing or unserved stored ID resolves to: `defaultThemeId`, else `light`                                  |
+| `systemThemeIds`  | The pair `system` follows (the catalog's own, else the served `light`/`dark` pair), or `null` when there is none  |
+| `colorScheme`     | The theme's scheme as [Light or dark](#light-or-dark) decides it                                                  |
+| `colors`          | The composed palette the app paints: the scheme's base theme with the theme's own valid colours on top, unchanged |
+
+Then `apps/chat/public/theme-init.js`, a synchronous classic script in the
+`index.html` head, resolves the stored preference against that record before
+the bundle runs, in the order the app uses after load:
+
+1. `system`, when the record has a pair: the pair member for
+   `prefers-color-scheme`, so a custom pair follows an OS flip between loads;
+2. a theme ID the record holds: that theme;
+3. anything else, nothing stored included: `fallbackThemeId`, so a deployment
+   with a custom default paints it, not `light`.
+
+It writes that theme's colours onto `<html>`, sets its CSS `color-scheme`, and
+records the theme ID and scheme in `data-theme-preload-theme` and
+`data-theme-preload-scheme`. When the resolved theme is not in the record (the
+fallback `light` on a deployment that serves no `light` theme), it writes
+nothing. A test runs the script against those helpers for every combination of
+fixture catalog, stored value and OS scheme, so the two orders cannot drift
+apart.
+
+Until the catalog answers, `ThemeContext` reports the theme and scheme those
+markers name (`readPreloadedTheme`), not a guess from the stored ID. A
+`setTheme` that changes the selection before then replaces them; an overlay
+host re-sending the stored `theme` on its handshake keeps them. The script also
+lists the properties it wrote in `data-theme-preload`. `ThemeContext` removes
+them, and the two markers, before applying the fetched configuration, so a key
+the cached theme had and the current one lacks does not linger, and a cached
+theme the catalog no longer serves gives way to the catalog's default. The
+stored preference itself is never rewritten. A production build inlines the
+script into the head (`tools/vite/inline-public-script.mjs`), so first paint
+never waits on a request for it. The app-shell CSP still allows no inline
+scripts in general: chat-api hashes every inline script of the built
+`index.html` once at startup (`collectInlineScriptHashes` in
+`apps/chat-api/src/app/static-assets.ts`) and adds exactly those `'sha256-…'`
+sources to `script-src`. The dev server loads the script from `public/`.
+
+The script reads version 2 only. Anything else under `themeColors` (the
+unversioned map of palettes earlier builds wrote, another version, malformed
+JSON) or blocked storage paints nothing, and the next successful catalog load
+replaces it. After an upgrade, each device therefore reloads once in the
+built-in palette before the new record exists.
 
 The cache is per device. On the very first visit, or after the storage is
 cleared, there is nothing to paint and the page starts in the built-in palette
@@ -400,6 +458,24 @@ await overlay.setOverlayOptions({ theme: 'light' });
 
 The id must exist in the deployment's configuration file. See the
 [Chat Overlay Migration Guide](chat-overlay-migration-guide.md).
+
+A host can also send `appearance` overrides next to the theme id:
+
+```ts
+await overlay.setOverlayOptions({
+  theme: 'light',
+  appearance: { tokens: { 'bg-layer-base': '#f7f9fc' } },
+});
+```
+
+Overrides cover colour tokens in the `bg-`, `text-` and `stroke-` families and
+celebration pack references, and are painted over the selected theme. They are
+not stored as the user's preference: they last as long as the embedded page,
+and `null` clears them. Only an app that advertises the `appearance` capability
+in its `SET_OVERLAY_OPTIONS` response applies them. An app that does not
+advertises nothing and applies `theme` alone. The library's
+[Appearance overrides](../libs/chat-overlay/README.md#appearance-overrides)
+section lists the limits and the rejection format.
 
 ### Fonts are not themeable
 
@@ -543,8 +619,9 @@ the content.
 
 The control tokens were renamed for the role they fill instead of their opacity
 or their literal hue. **The old variable names are not honored anywhere** —
-neither `tools/tailwind/theme.css` nor the chains in `libs/*` (see
-[Styling libraries](#styling-libraries)) carry them as a fallback, so a theme
+neither `tools/tailwind/theme.css`, the chains in `libs/*` (see
+[Styling libraries](#styling-libraries)) nor `@epam/ai-dial-ui-kit`'s own
+stylesheet (since 0.15) carry them as a fallback, so a theme
 still on the old names renders the built-in light hex for every renamed token.
 Rename them.
 
@@ -565,10 +642,10 @@ Rename them.
 as `stroke-accent-alpha`. Move the value there.
 
 The focus ring variable is `stroke-focus` again. ui-kit 0.13 renamed it to
-`stroke-focus-black`; the kit now reads `--stroke-focus` first and keeps
-`--stroke-focus-black` only as its own fallback. `tools/tailwind/theme.css` and the
-`libs/*` chains read `--stroke-focus` alone, so a theme still setting
-`stroke-focus-black` recolors only the kit's focus rings. Rename it. The
+`stroke-focus-black`. The kit, `tools/tailwind/theme.css` and the `libs/*`
+chains all read `--stroke-focus` alone — the kit dropped its
+`--stroke-focus-black` fallback in 0.15 — so a theme still setting
+`stroke-focus-black` recolors no focus ring at all. Rename it. The
 Tailwind class moved back with it (`outline-focus-black` → `outline-focus`).
 
 ### `stroke-focus-blue` → `stroke-accent-focus`

@@ -56,11 +56,11 @@ export interface ProjectSnapshot {
   hasOversizedManifest: boolean;
   /** Direct children of `context/`, sorted by name. */
   contextFiles: ProjectSnapshotFile[];
-  /** Direct children of `conversations/` (project conversations), sorted by name; never inflated by a read. */
+  /** Direct children of `.conversations/` (project conversations), sorted by name; never inflated by a read. */
   conversationEntries: ProjectSnapshotFile[];
   /** Every path under `artifacts/`, nested ones included, sorted; agents write them, and a save keeps their bytes and path. */
   artifactEntries: string[];
-  /** Every other file path (nested `context/` and `conversations/` paths included); a save keeps its bytes and path. */
+  /** Every other file path (nested `context/` and `.conversations/` paths included); a save keeps its bytes and path. */
   otherEntries: string[];
   /** Inflates one entry by its archive path. */
   readEntry: (path: string) => Promise<Buffer>;
@@ -103,13 +103,17 @@ const tooLarge = (maxBytes: number): HttpException =>
     `The project exceeds the ${maxBytes}-byte read limit`,
   );
 
-/* `openapi-fetch` resolves an empty-bodied error with `error: undefined`, so
- * the status decides (as in `SkillsDownloadService`). */
+/*
+ * `openapi-fetch` resolves an empty-bodied error with `error: undefined`, so
+ * the status decides (as in `SkillsDownloadService`).
+ */
 const isFailedResponse = (error: unknown, response: Response): boolean =>
   error != null || response.status >= 400;
 
-/* Core's archive paths are relative; anything absolute, with a backslash or
- * a `.`/`..` segment could address a path outside the project on rebuild. */
+/*
+ * Core's archive paths are relative; anything absolute, with a backslash or
+ * a `.`/`..` segment could address a path outside the project on rebuild.
+ */
 const isSafeEntryPath = (path: string): boolean =>
   path.length > 0 &&
   !path.startsWith('/') &&
@@ -158,8 +162,10 @@ class ArchiveReadLimiter {
     });
   }
 
-  /* A released slot passes straight to the next waiter, so `active` only
-   * drops when nobody is queued. */
+  /*
+   * A released slot passes straight to the next waiter, so `active` only
+   * drops when nobody is queued.
+   */
   private releaser(): ReleaseSlot {
     let isReleased = false;
     return () => {
@@ -332,9 +338,11 @@ export class ProjectsSnapshotService {
     let zipfile: yauzl.ZipFile;
     const entries = new Map<string, yauzl.Entry>();
     try {
-      /* autoClose: false keeps the archive readable after the central
+      /*
+       * autoClose: false keeps the archive readable after the central
        * directory walk, so `readEntry` can inflate entries later; a
-       * buffer-backed archive holds no file descriptor. */
+       * buffer-backed archive holds no file descriptor.
+       */
       zipfile = await yauzl.fromBufferPromise(buffer, {
         lazyEntries: true,
         autoClose: false,
@@ -411,8 +419,10 @@ export class ProjectsSnapshotService {
 
     const manifestEntry = entries.get(PROJECT_MANIFEST_FILE);
     const manifest = await this.readManifest(manifestEntry, readEntry);
-    /* Debug only (LOG_LEVEL=debug): what Core's archive held — paths and
-     * sizes, never file content. */
+    /*
+     * Debug only (LOG_LEVEL=debug): what Core's archive held — paths and
+     * sizes, never file content.
+     */
     this.logger.debug(
       `DIAL Core project archive: etag=${etag}, bytes=${buffer.length}, ` +
         `manifest=${describeManifest(manifest)}, ` +

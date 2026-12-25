@@ -20,7 +20,7 @@ export const PROJECT_CONVERSATION_TITLES_MAX_NAMES = 100;
 export class ProjectConversationTitlesBodyDto {
   @ApiProperty({
     description:
-      'File names under the project `conversations/` folder, as listed in `name`. Duplicates are resolved once; names the project does not hold are omitted.',
+      'File names under the project `.conversations/` folder, as listed in `name`. Duplicates are resolved once; names the project does not hold are omitted.',
     type: [String],
     minItems: 1,
     maxItems: PROJECT_CONVERSATION_TITLES_MAX_NAMES,

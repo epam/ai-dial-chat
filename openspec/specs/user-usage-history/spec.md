@@ -2,7 +2,7 @@
 
 ## Purpose
 The authenticated BFF route that returns the signed-in user's own spend and request history for the current UTC day,
-week or month. The data is read from DIAL Analytics (ADAS) with the user's own token, and every query is confined to that
+week or month, or for a range of UTC dates. The data is read from DIAL Analytics (ADAS) with the user's own token, and every query is confined to that
 user's own rows by ADAS row policies and an own-rows caller value that ADAS resolves from the token. When ADAS cannot
 answer, the route reports why. A second, light route of the same domain returns only the caller's budget-paid spend
 for the current period and for the same elapsed time of the previous one, under the same rules. A third route lists
@@ -12,9 +12,9 @@ recommended ADAS catalog's client-identity enrichment), with window totals and a
 ### Requirement: Usage history endpoint
 
 The BFF SHALL expose `GET /api/v1/user/usage/history` behind the same session authentication as
-`GET /api/v1/user/limits`. A request without a valid session SHALL be rejected with `401`. An authenticated request
-with a valid `period` SHALL always return `200` with a JSON body. The body is either the available variant or the
-unavailable variant. The route has no request body and no path parameters.
+`GET /api/v1/user/limits`. A request without a valid session SHALL be rejected with `401`. An authenticated request with
+a valid `period` or a valid date range SHALL always return `200` with a JSON body. The body is either the available
+variant or the unavailable variant. The route has no request body and no path parameters.
 
 #### Scenario: Authenticated request returns 200
 
@@ -30,13 +30,15 @@ unavailable variant. The route has no request body and no path parameters.
 
 ### Requirement: Period parameter
 
-The `period` query parameter SHALL be required. Its values SHALL be exactly `today`, `week` and `month`. A missing,
-empty, repeated or unknown value SHALL be rejected with `400` before any call to ADAS. The BFF SHALL accept no other
-query parameter (`400` for an unknown one), and no input that shapes an ADAS query.
+A request SHALL name its window by exactly one of `period` and a date range (Date range parameters). The values of
+`period` SHALL be exactly `today`, `week` and `month`. Neither, both, or an empty, repeated or unknown `period` SHALL be
+rejected with `400` before any call to ADAS. Beside these and the budget parameters the BFF SHALL accept no query
+parameter (`400` for an unknown one), and no input that shapes an ADAS query.
 
 #### Scenario: Missing period is rejected
 
-- **WHEN** an authenticated client sends `GET /api/v1/user/usage/history`
+- **WHEN** an authenticated client sends `GET /api/v1/user/usage/history`, with neither `period` nor a
+  date range
 - **THEN** the response status is `400` and no call to ADAS is made
 
 #### Scenario: Unknown period is rejected
@@ -49,12 +51,88 @@ query parameter (`400` for an unknown one), and no input that shapes an ADAS que
 - **WHEN** an authenticated client sends `GET /api/v1/user/usage/history?period=today&filter=user_hash%3D%27x%27`
 - **THEN** the response status is `400` and no call to ADAS is made
 
+### Requirement: Date range parameters
+
+In place of `period`, `GET /api/v1/user/usage/history` SHALL accept `from` and `to`, two UTC calendar dates written
+`YYYY-MM-DD`, both inclusive and always together. `from` SHALL be no earlier than the first day of the previous UTC
+month and no later than `to`, `to` no later than the current UTC date, and the range at most 31 dates, as of the request
+instant. Any other range SHALL be rejected with `400`, in the global validation error shape, before any call to ADAS.
+
+#### Scenario: Seven days across a month boundary
+
+- **GIVEN** the request instant is `2026-12-03T10:00:00.000Z`
+- **WHEN** an authenticated client sends `GET /api/v1/user/usage/history?from=2026-11-27&to=2026-12-03`
+- **THEN** the response status is `200`
+
+#### Scenario: A range with a budget
+
+- **GIVEN** the same instant
+- **WHEN** the client adds `costObject=engineering&policy=policies/company/pro`, or `budget=engineering/alice`, to that
+  range
+- **THEN** each response status is `200`, and every query carries that budget's conditions
+
+#### Scenario: A range together with a period
+
+- **WHEN** an authenticated client sends `period=week&from=2026-11-27&to=2026-12-03`, or `period=week` with only one of
+  `from` and `to`
+- **THEN** each response status is `400` and no call to ADAS is made
+
+#### Scenario: Only one end
+
+- **WHEN** an authenticated client sends only `from=2026-11-27`, or only `to=2026-12-03`
+- **THEN** each response status is `400` and no call to ADAS is made
+
+#### Scenario: A malformed or impossible date
+
+- **WHEN** an authenticated client sends, as `from` or as `to`, `2026-12-3`, `20261203`, `2026-12-03T00:00:00Z`,
+  ` 2026-12-03`, `2026-02-30`, `2026-13-01`, an empty value, or two values
+- **THEN** each response status is `400` and no call to ADAS is made
+
+#### Scenario: The ends in the wrong order
+
+- **WHEN** an authenticated client sends `from=2026-12-03&to=2026-12-02`
+- **THEN** the response status is `400` and no call to ADAS is made
+
+#### Scenario: An end after today
+
+- **GIVEN** the request instant is `2026-12-03T23:59:59.999Z`
+- **WHEN** an authenticated client sends `from=2026-11-28&to=2026-12-04`
+- **THEN** the response status is `400` and no call to ADAS is made
+
+#### Scenario: The earliest start
+
+- **GIVEN** the request instant is `2026-12-03T10:00:00.000Z`
+- **WHEN** an authenticated client sends `from=2026-11-01&to=2026-11-07`, and then `from=2026-10-31&to=2026-11-06`
+- **THEN** the first response status is `200`, and the second is `400` with no call to ADAS
+
+#### Scenario: The earliest start across a year boundary
+
+- **GIVEN** the request instant is `2027-01-01T00:00:00.000Z`
+- **WHEN** an authenticated client sends `from=2026-12-01&to=2026-12-31`, and then `from=2026-11-30&to=2026-12-06`
+- **THEN** the first response status is `200`, and the second is `400` with no call to ADAS
+
+#### Scenario: The longest range
+
+- **GIVEN** the request instant is `2026-12-03T10:00:00.000Z`
+- **WHEN** an authenticated client sends `from=2026-11-01&to=2026-12-01` (31 dates), and then
+  `from=2026-11-01&to=2026-12-02` (32 dates)
+- **THEN** the first response status is `200`, and the second is `400` with no call to ADAS
+
+#### Scenario: A rejected range is told apart from a rejected budget
+
+- **GIVEN** the request instant is `2026-12-03T10:00:00.000Z`
+- **WHEN** an authenticated client sends `from=2026-12-03&to=2026-12-02&budget=engineering/alice`, and then
+  `from=2026-11-27&to=2026-12-03` with an empty `budget`
+- **THEN** both bodies are `{ "statusCode": 400, "message": [<one or more messages>], "error": "Bad Request" }`; every
+  message of the first names `from` or `to` and none names a budget parameter, and every message of the second names
+  `budget` and none names `from` or `to`
+
 ### Requirement: UTC calendar windows
 
-The window SHALL run from the start of the current UTC calendar period to the request instant (`to`), half-open
-`[from, to)`. `today` starts at today's 00:00:00.000Z. `week` starts at 00:00:00.000Z on the Monday of the current ISO
-week. `month` starts at 00:00:00.000Z on the 1st of the current month. These match the windows of DIAL Core's day, week
-and month stats.
+With `period`, the window SHALL run from the start of the current UTC calendar period to the request instant (`to`),
+half-open `[from, to)`. `today` starts at today's 00:00:00.000Z. `week` starts at 00:00:00.000Z on the Monday of the
+current ISO week. `month` starts at 00:00:00.000Z on the 1st of the current month. These match the windows of DIAL
+Core's day, week and month stats.
 
 #### Scenario: Month window on a mid-month day
 
@@ -93,13 +171,64 @@ and month stats.
 - **WHEN** the client requests `period=week`
 - **THEN** `period.from` is `2026-11-30T00:00:00.000Z` and `daily` lists `2026-11-30`, `2026-12-01` and `2026-12-02`
 
+### Requirement: Date range window
+
+With `from` and `to`, the window SHALL be half-open, from 00:00:00.000Z of `from` to 00:00:00.000Z of the date after
+`to`, or to the request instant when `to` is the current UTC date. Every figure of the response SHALL cover only the
+rows of that window.
+
+#### Scenario: A range that ends today
+
+- **GIVEN** the request instant is `2026-12-03T10:00:00.000Z`
+- **WHEN** the client requests `from=2026-11-27&to=2026-12-03`
+- **THEN** the window is `2026-11-27T00:00:00.000Z` to `2026-12-03T10:00:00.000Z`, and `daily` lists the seven dates
+  from `2026-11-27` to `2026-12-03`
+
+#### Scenario: A range that ended before today
+
+- **GIVEN** the request instant is `2026-12-03T10:00:00.000Z`
+- **WHEN** the client requests `from=2026-11-10&to=2026-11-12`
+- **THEN** the window is `2026-11-10T00:00:00.000Z` to `2026-11-13T00:00:00.000Z`, and `daily` lists `2026-11-10`,
+  `2026-11-11` and `2026-11-12`, and not `2026-11-13`
+
+#### Scenario: A single date
+
+- **GIVEN** the request instant is `2026-12-03T10:00:00.000Z`
+- **WHEN** the client requests `from=2026-12-03&to=2026-12-03`
+- **THEN** every figure and the `daily` list equal those of `period=today` at the same instant
+
+#### Scenario: Across a year end
+
+- **GIVEN** the request instant is `2027-01-02T08:00:00.000Z`
+- **WHEN** the client requests `from=2026-12-27&to=2027-01-02`
+- **THEN** `daily` lists seven dates, from `2026-12-27` through `2026-12-31` to `2027-01-01` and `2027-01-02`
+
+#### Scenario: Across a leap day
+
+- **GIVEN** the request instant is `2028-03-02T08:00:00.000Z`
+- **WHEN** the client requests `from=2028-02-25&to=2028-03-02`
+- **THEN** `daily` lists seven dates, `2028-02-29` among them
+
+#### Scenario: A range that ends today, at midnight
+
+- **GIVEN** the request instant is `2026-12-03T00:00:00.000Z`
+- **WHEN** the client requests `from=2026-11-27&to=2026-12-03`
+- **THEN** the window ends at `2026-12-03T00:00:00.000Z`, and `daily` still lists `2026-12-03`, with zeros
+
+#### Scenario: Calls at the edges, on both sources
+
+- **GIVEN** calls of the caller at `2026-11-09T23:59:59.999Z`, `2026-11-10T00:00:00.000Z`,
+  `2026-11-12T23:59:59.999Z` and `2026-11-13T00:00:00.000Z`
+- **WHEN** the client requests `from=2026-11-10&to=2026-11-12`, once from the hourly rollup and once from the usage log
+- **THEN** each answer counts exactly the second and the third call
+
 ### Requirement: Available response shape
 
-When ADAS answers, the body SHALL have `available: true`, `period` `{ name, from, to }` (ISO-8601 UTC with
-milliseconds), `currency: "USD"`, `totals` `{ spend, requests }`, `daily` and `byModel`. `byClient` is optional, and
-so is `budget`, present only in budget scope, and so are `latestRequestAt` and `tokens`. Every `spend` SHALL be a
-JSON number rounded to 6 decimal places, half away from zero. Every `requests` and `tokens` figure SHALL be a
-non-negative integer.
+When ADAS answers, the body SHALL have `available: true`, `period` `{ name, from, to }` (ISO-8601 UTC with milliseconds;
+for a date range see Date range response), `currency: "USD"`, `totals` `{ spend, requests }`, `daily` and `byModel`.
+`byClient` is optional, and so is `budget`, present only in budget scope, and so are `latestRequestAt` and `tokens`.
+Every `spend` SHALL be a JSON number rounded to 6 decimal places, half away from zero. Every `requests` and `tokens`
+figure SHALL be a non-negative integer.
 
 #### Scenario: Example available response
 
@@ -199,6 +328,61 @@ non-negative integer.
 - **WHEN** any available response is returned
 - **THEN** `currency` is `"USD"`. ADAS prices carry no currency, and DIAL Core prices are configured in USD.
 
+### Requirement: Date range response
+
+An available response to a range SHALL have the shape and the rules of a `period` response, except for its `period`
+object, which SHALL be `{ "kind": "range", "from", "to" }`: the bounds of the window as ISO-8601 UTC with milliseconds,
+and no `name`. `kind` SHALL be absent from every `period` response. An unavailable response SHALL be the same as for a
+`period`.
+
+#### Scenario: Example range response
+
+- **GIVEN** the request instant `2026-12-03T10:00:00.000Z`, and a caller who reads the usage log, whose schema lists
+  neither the client-identity enrichment nor the token columns
+- **WHEN** the client sends `GET /api/v1/user/usage/history?from=2026-11-27&to=2026-12-03`
+- **THEN** the response is `200` with a body of this shape:
+
+```json
+{
+  "available": true,
+  "period": { "kind": "range", "from": "2026-11-27T00:00:00.000Z", "to": "2026-12-03T10:00:00.000Z" },
+  "latestRequestAt": "2026-12-03T09:52:17.204Z",
+  "currency": "USD",
+  "totals": { "spend": 2.6, "requests": 45 },
+  "daily": [
+    { "date": "2026-11-27", "spend": 0.5, "requests": 10, "byModel": { "gpt-4o": 0.5 } },
+    { "date": "2026-11-28", "spend": 0, "requests": 0, "byModel": {} },
+    { "date": "2026-11-29", "spend": 0, "requests": 0, "byModel": {} },
+    { "date": "2026-11-30", "spend": 1.25, "requests": 20, "byModel": { "gpt-4o": 1.0, "my-app": 0.25 } },
+    { "date": "2026-12-01", "spend": 0, "requests": 0, "byModel": {} },
+    { "date": "2026-12-02", "spend": 0.75, "requests": 12, "byModel": { "gpt-4o": 0.75 } },
+    { "date": "2026-12-03", "spend": 0.1, "requests": 3, "byModel": { "my-app": 0.1 } }
+  ],
+  "byModel": [
+    { "deployment": "gpt-4o", "spend": 2.25, "requests": 37 },
+    { "deployment": "my-app", "spend": 0.35, "requests": 8 }
+  ]
+}
+```
+
+#### Scenario: A past range ends at the next midnight
+
+- **GIVEN** the request instant is `2026-12-03T10:00:00.000Z`
+- **WHEN** the client requests `from=2026-11-10&to=2026-11-12`
+- **THEN** `period` is
+  `{ "kind": "range", "from": "2026-11-10T00:00:00.000Z", "to": "2026-11-13T00:00:00.000Z" }`: its `to` is exclusive,
+  while the `to` parameter is inclusive
+
+#### Scenario: A period response is unchanged
+
+- **WHEN** the client requests `period=week`
+- **THEN** `period` is `{ "name": "week", "from", "to" }`, with no `kind`
+
+#### Scenario: A range with a budget
+
+- **WHEN** the client requests a range with `budget=engineering/alice`
+- **THEN** an available body holds both `period.kind` and the `budget` object of a `period` request for that budget
+
 ### Requirement: Root request counting
 
 Each user request SHALL be counted once, whether it succeeded or failed. On the log path (Usage read source), every
@@ -273,8 +457,9 @@ null and whose `deployment` is not empty, with or without a price. Spend SHALL b
 
 ### Requirement: Daily usage series
 
-`daily` SHALL have exactly one entry per UTC calendar date from the date of `period.from` to the date of `period.to`
-inclusive, ascending, with `date` as `YYYY-MM-DD`. A date without counted rows SHALL read spend `0`, requests `0` and
+`daily` SHALL have exactly one entry per UTC calendar date, ascending, with `date` as `YYYY-MM-DD`: with `period` from
+the date of `period.from` to the date of `period.to` inclusive, with a date range from the parameter `from` to the
+parameter `to` inclusive. A date without counted rows SHALL read spend `0`, requests `0` and
 an empty `byModel`. Each entry's `byModel` SHALL use only the keys of the top-level `byModel`, `other` and
 `unattributed` included, and SHALL omit keys with zero spend and zero requests on that date.
 
@@ -291,6 +476,14 @@ an empty `byModel`. Each entry's `byModel` SHALL use only the keys of the top-le
 - **GIVEN** the same window and usage, and a caller schema with the client-identity enrichment
 - **WHEN** the history is returned
 - **THEN** Monday, Wednesday and Thursday each read `{ "spend": 0, "requests": 0, "byModel": {}, "byClient": {} }`
+
+#### Scenario: Days of a range without usage are zero-filled
+
+- **GIVEN** the range `2026-11-27` to `2026-12-03`, with usage only on `2026-11-30`, and a caller schema without the
+  client-identity enrichment
+- **WHEN** the history is returned
+- **THEN** `daily` has seven entries in date order, and each of them except `2026-11-30` reads
+  `{ "spend": 0, "requests": 0, "byModel": {} }`
 
 #### Scenario: A day with only failed calls has requests and no spend
 
@@ -395,10 +588,10 @@ and SHALL NOT take one of the 10 named places from an entry with spend.
 ### Requirement: Client usage breakdown
 
 `byClient` SHALL be present only when the caller's view of ADAS exposes the client-identity enrichment
-(`usage_client_identity.client_type`) and the client split and per-day client split were both read. Otherwise it SHALL
-be absent, not an empty list, on the body and every `daily` entry. It SHALL list `{ client, spend, requests }` per
-client type, by spend descending, from the counted rows only. Counted rows without an enrichment value SHALL be client
-`unknown`.
+(`usage_client_identity.client_type`) and its rows were read: the client split and the per-day client split, or on the
+rollup the combined query by day and client type. Otherwise it SHALL be absent, not an empty list, on the body and every
+`daily` entry. It SHALL list `{ client, spend, requests }` per client type, by spend descending, from the counted rows
+only. Counted rows without an enrichment value SHALL be client `unknown`.
 
 #### Scenario: Enrichment available
 
@@ -411,8 +604,8 @@ client type, by spend descending, from the counted rows only. Counted rows witho
 
 - **GIVEN** ADAS exposes the enrichment, and both root calls of client `dialcli` in the window failed on Tuesday
 - **WHEN** the history is returned
-- **THEN** `byClient` has a `dialcli` entry with spend `0` and requests `2`, after every client with spend, and Tuesday's
-  `byClient` has `dialcli` with the value `0`
+- **THEN** `byClient` has a `dialcli` entry with spend `0` and requests `2`, after every client with spend, and
+  Tuesday's `byClient` has `dialcli` with the value `0`
 
 #### Scenario: Enrichment missing
 
@@ -702,10 +895,11 @@ A failure of the token totals query (any ADAS status, a timeout, a network error
 ### Requirement: Unavailable states
 
 When ADAS cannot answer, the body SHALL be `{ "available": false, "reason": <reason> }` with status `200`. The reason
-SHALL be `not_configured` when `ANALYTICS_URL` is unset. It SHALL be `forbidden` when ADAS answers `401`, `403` or
-`404` to a required usage query, or `400` to the daily totals or model ranking query (an ADAS that cannot run the
-own-rows filter). It SHALL be `unavailable` for a timeout, a network error, an ADAS `5xx`, or any other unexpected ADAS
-response, including a `400` to a later query, and for a root breakdown without the `root_deployment` column.
+SHALL be `not_configured` when `ANALYTICS_URL` is unset. It SHALL be `forbidden` when ADAS answers `401`, `403` or `404`
+to a required usage query, or `400` to a first required query (an ADAS that cannot run the own-rows filter): the daily
+totals or model ranking on the log path, the combined query by day and group on the rollup. It SHALL be `unavailable`
+for a timeout, a network error, an ADAS `5xx`, or any other unexpected ADAS response, including a `400` to a later
+query, and for a root breakdown without the `root_deployment` column.
 
 #### Scenario: Not configured
 
@@ -740,7 +934,8 @@ response, including a `400` to a later query, and for a root breakdown without t
 
 #### Scenario: ADAS rejects the query
 
-- **GIVEN** ADAS answers `400` to the daily totals query
+- **GIVEN** ADAS answers `400` to the daily totals query on the log path, or to the combined query by day and group on
+  the rollup
 - **WHEN** an authenticated client requests `period=today`
 - **THEN** the body is `{ "available": false, "reason": "forbidden" }`
 
@@ -790,8 +985,9 @@ and the own-rows predicate every usage query carries, which ADAS resolves from t
 
 Every ADAS query document SHALL be a constant defined in the BFF. Only bound values SHALL vary, as typed literals: the
 window bounds; the ranked names of the per-day model and served-by queries; the client names of the per-day client
-query; the session ids of the sessions MCP count; and in budget scope the validated `costObject` and `policy`, or `budget`. The
-breakdown mode, the read source and the caller's schema SHALL only select among the documents.
+query; the session ids of the sessions MCP count; and in budget scope the validated `costObject` and `policy`, or
+`budget`. The breakdown mode, the read source, the caller's schema and a full combined page SHALL only select among the
+documents.
 
 #### Scenario: Only bound values vary
 
@@ -810,9 +1006,11 @@ breakdown mode, the read source and the caller's schema SHALL only select among 
 #### Scenario: Rows without a root are read by a constant query
 
 - **GIVEN** a root mode
-- **WHEN** the BFF reads the per-day spend of rows without a root
+- **WHEN** the per-day query for rows without a root is sent
 - **THEN** its document compares `root_deployment` with a null literal on the log path and with `''` on the rollup
-  path, holds no name, and no query uses a function to replace a null root
+  path, and holds no name
+- **AND** the combined query by day and group returns these rows as the group whose `root_deployment` is `''`, and no query
+  uses a function to replace a missing root
 
 #### Scenario: Only root modes name the root column
 
@@ -847,8 +1045,10 @@ Fixed usage queries.
 
 ### Requirement: Row conditions of the log documents
 
-Of the `dial_usage_log` documents, only the token totals and the sessions documents other than the MCP count SHALL
-carry the priced-row condition, `deployment_price` `ne` a null literal. The whole history's other documents SHALL
+Of the `dial_usage_log` documents, only the token totals SHALL carry the priced-row condition, `deployment_price` `ne`
+a null literal, as a conjunct of their own; the user-scope sessions documents other than the MCP count carry it as the
+first branch of their model-call condition (Rows a session counts), or alone when the schema does not list
+`budget_outcome` (Sessions without the model-call columns). The whole history's other documents SHALL
 instead test `deployment` `ne` `''`. A budget's other documents and the spend totals SHALL carry neither. The rollup
 documents follow Fixed rollup documents.
 
@@ -875,30 +1075,37 @@ documents follow Fixed rollup documents.
 
 - **WHEN** the session page, totals, daily and day-bounds documents of a user-scope and a budget-scope sessions
   request are inspected
-- **THEN** each filter holds, after the window bounds, the own-rows predicate and the scope conjuncts (none in user
-  scope, the three budget predicates in budget scope), exactly one priced-row condition on `deployment_price`, and no
-  root-span predicate; the MCP count holds `event_kind = 'mcp'`, `mcp_method = 'tools/call'` and the `in` list of
-  session ids instead
+- **THEN** each filter holds, after the window bounds and the own-rows predicate, in user scope the model-call `or`
+  whose first branch is the priced-row condition on `deployment_price`, and in budget scope the three budget predicates
+  with no price conjunct; none holds a root-span predicate; the MCP count holds `event_kind = 'mcp'`,
+  `mcp_method = 'tools/call'` and the `in` list of session ids instead
+
+#### Scenario: The reduced sessions documents still price on deployment_price
+
+- **GIVEN** a user-scope sessions request on the log whose schema lists neither `success` nor `budget_outcome`
+- **WHEN** its page, totals, daily and day-bounds documents are inspected
+- **THEN** each holds, after the window bounds and the own-rows predicate, the priced-row condition on
+  `deployment_price` as a conjunct of its own, in place of the model-call `or`
 
 ### Requirement: Bounded upstream work
 
-Each ADAS call SHALL be aborted after `ANALYTICS_TIMEOUT_MS` (default `25000`). A user request SHALL make no retries.
-On the rollup path it SHALL make at most seven ADAS calls (eight in user scope or with `root`, nine with
-`root_nested`) in at most three sequential steps, the rollup schema read first. On the log path the rollup schema read
-SHALL be followed by at most seven calls (eight with `root`, nine with `root_nested`) in at most three further steps.
-Each query SHALL request a bounded page: at most 31 daily rows, at most 310 per-day model rows, at most 1000 model rows, at
-most 100 client rows, at most 310 per-day client rows, at most 31 per-day rows without a root, at most 1000 served-by
-rows, one token totals row.
+Each ADAS call SHALL be aborted after `ANALYTICS_TIMEOUT_MS` (default `25000`). A user request SHALL make no retries. On
+the rollup path it SHALL make at most four ADAS calls (five with `root_nested`) in two sequential steps, the rollup
+schema read first, unless a combined page is full (A full combined page is never used). On the log path the rollup
+schema read SHALL be followed by at most seven calls (eight with `root`, nine with `root_nested`) in at most three
+further steps. Each query SHALL request a bounded page: at most 1000 rows of a combined query, at most 31 daily rows, at
+most 310 per-day model rows, at most 1000 model rows, at most 100 client rows, at most 310 per-day client rows, at most
+31 per-day rows without a root, at most 1000 served-by rows, one token totals row.
 
 #### Scenario: Per-day model rows are bounded
 
-- **GIVEN** a `month` window and a caller with 40 root deployments
+- **GIVEN** a `month` window on the log path and a caller with 40 root deployments
 - **WHEN** the history is built
 - **THEN** the per-day model query asks only for the 10 top-ranked deployments, at most 310 rows
 
 #### Scenario: Per-day client rows are bounded
 
-- **GIVEN** a `month` window and a client split that lists 40 client types
+- **GIVEN** a `month` window on the log path and a client split that lists 40 client types
 - **WHEN** the history is built
 - **THEN** the per-day client query asks only for the 10 top-ranked client types, at most 310 rows
 
@@ -907,11 +1114,11 @@ rows, one token totals row.
 - **GIVEN** `root_nested`, a `month` window, a caller schema with the client-identity enrichment, and a budget with
   40 roots and rows without a root
 - **WHEN** the history is built
-- **THEN** on the rollup path the request makes at most nine ADAS calls in three sequential steps: the rollup schema
-  read; the daily totals, ranking, client split and token totals; then the per-day split of the 10 top roots, the
-  per-day rows without a root, the served-by rows of the 10 top roots and the per-day client split. On the log path
-  the same steps follow the rollup schema read, with the `dial_usage_log` schema read in place of the rollup's: at
-  most ten calls in four steps
+- **THEN** on the rollup path the request makes at most five ADAS calls in two sequential steps: the rollup schema read;
+  then the three combined queries and the token totals. On the log path it makes at most ten calls in four steps: the
+  rollup schema read; the `dial_usage_log` schema read; the daily totals, ranking, client split and token totals; then
+  the per-day split of the 10 top roots, the per-day rows without a root, the served-by rows of the 10 top roots and the
+  per-day client split
 
 #### Scenario: User scope work is bounded
 
@@ -924,12 +1131,11 @@ rows, one token totals row.
 
 #### Scenario: User scope work on the rollup is bounded
 
-- **GIVEN** a caller's schema of `user_usage_hourly` that lists every column, usage in the window, and a ranking that
-  lists no row without a root and returns fewer than 1000 rows
+- **GIVEN** a caller's schema of `user_usage_hourly` that lists every column, and usage in the window that fills no
+  combined page
 - **WHEN** the caller requests `period=month` without a budget
-- **THEN** the request makes exactly seven ADAS calls in three sequential steps: the rollup schema read; the daily
-  totals, ranking, client split and token totals; then the per-day model split and the per-day client split. A ranking
-  that lists a row without a root adds the per-day query without a root to the third step
+- **THEN** the request makes exactly four ADAS calls in two sequential steps: the rollup schema read; then the combined
+  query by day and root, the combined query by day and client type and the token totals. Rows without a root add no call
 
 #### Scenario: Root work is bounded
 
@@ -944,25 +1150,59 @@ rows, one token totals row.
 - **GIVEN** a caller's schema of the source it reads without `cached_prompt_tokens`
 - **WHEN** the caller requests `period=month` without a budget
 - **THEN** no token totals query is sent, and the request makes at most seven ADAS calls on the log path, and at most
-  seven on the rollup path (six when its ranking lists no row without a root)
+  three on the rollup path
 
 #### Scenario: No per-day client query without client usage
 
-- **GIVEN** a caller's schema with the client-identity enrichment and a client split that returns no row
+- **GIVEN** a caller's schema with the client-identity enrichment and no counted row in the window
 - **WHEN** the history is built
-- **THEN** the per-day client query is not sent, `byClient` is `[]` and every `daily[].byClient` is `{}`
+- **THEN** no per-day client query is sent, `byClient` is `[]` and every `daily[].byClient` is `{}`
 
 #### Scenario: No query for rows without a root when the ranking shows none
 
-- **GIVEN** a root mode and a ranking that lists no row without a root and returns fewer than 1000 rows
+- **GIVEN** a root mode on the log path and a ranking that lists no row without a root and returns fewer than 1000 rows
 - **WHEN** the history is built
 - **THEN** the per-day query for rows without a root is not sent and `byModel` has no `unattributed`
 
 #### Scenario: A full ranking page still reads the rows without a root
 
-- **GIVEN** a root mode and a ranking that returns its full page of 1000 rows, none without a root
+- **GIVEN** a root mode on the log path and a ranking that returns its full page of 1000 rows, none without a root
 - **WHEN** the history is built
 - **THEN** the per-day query for rows without a root is sent, so such rows beyond the page are not counted in `other`
+
+### Requirement: Date range queries
+
+A range request SHALL send the constant documents of a `period` request for the same scope and source, which differ only
+in the timestamp literals of the window, in the same steps and with the same number of ADAS calls at most. It SHALL
+read the hourly rollup or the usage log by the rules of "Usage read source".
+
+#### Scenario: The documents of a range
+
+- **GIVEN** the instant `2026-11-18T14:05:09.120Z` and the range `2026-10-29` to `2026-11-04`
+- **WHEN** its documents are compared with those of `period=month` at that instant, on the rollup and on the log, for
+  the whole history and for a budget in every breakdown mode
+- **THEN** each is the month's document with the lower bound `1793232000000` and the upper bound `1793836800000` in
+  place of the month's, and is otherwise byte-identical, page limits included
+
+#### Scenario: The own rows come right after the window
+
+- **WHEN** any document of a range is inspected
+- **THEN** the conjuncts of its filter are the two window bounds, then `user_hash` `eq` the caller value
+  `caller.user_hash`, then the scope's conditions
+
+#### Scenario: A range of 31 dates
+
+- **GIVEN** a caller with usage on each of 31 dates, in more than ten deployments and from more than ten client types
+- **WHEN** the client requests those 31 dates
+- **THEN** no per-day page is cut: on the log path the daily totals have 31 rows, and the per-day model and client
+  queries return at most 310 rows each; on the rollup a combined query that returns 1000 rows is replaced by the
+  separate queries
+
+#### Scenario: A range without a rollup
+
+- **GIVEN** a caller whose catalog has no `user_usage_hourly`
+- **WHEN** the client requests a range
+- **THEN** every query names `dial_usage_log`, and an available body has `latestRequestAt` when a row is counted
 
 ### Requirement: Server-only analytics configuration
 
@@ -1014,46 +1254,75 @@ SHALL keep no server-side cache of history results across requests. No cache key
 
 ### Requirement: OpenAPI and generated client contract
 
-The route SHALL have OpenAPI operationId `getUserUsageHistory`, tag `user`, a query DTO with an enum `period`, and one
-response DTO in which `available` is required and the other fields are documented as variant-dependent. The reason
-values SHALL be a named enum schema. The route SHALL appear in `libs/chat-api-client/openapi.json` and in the generated
-`@epam/ai-dial-chat-api-client` as `getUserUsageHistory({ period })`.
+The route SHALL have OpenAPI operationId `getUserUsageHistory`, tag `user`, a query DTO with an optional enum `period`
+beside the date range (Date range in the API contract), and one response DTO in which `available` is required and the
+other fields are documented as variant-dependent. The reason values SHALL be a named enum schema. The route SHALL appear
+in `libs/chat-api-client/openapi.json` and in the generated `@epam/ai-dial-chat-api-client` as
+`getUserUsageHistory({ period })` and `getUserUsageHistory({ from, to })`.
 
 #### Scenario: Generated client exposes the operation
 
 - **WHEN** `npm run openapi` regenerates the client
-- **THEN** the generated `UserApi` (or the tag's API class) has `getUserUsageHistory` taking a `period` enum and
-  returning a typed `UserUsageHistoryResponseDto`, with no `any` in the endpoint signature
+- **THEN** the generated `UserApi` (or the tag's API class) has `getUserUsageHistory` taking an optional
+  `period` enum and returning a typed `UserUsageHistoryResponseDto`, with no `any` in the endpoint signature
 
 #### Scenario: Documented status codes
 
 - **WHEN** the OpenAPI document is generated
-- **THEN** the operation documents `200` (both variants), `400` (invalid `period`) and `401` (no session)
+- **THEN** the operation documents `200` (both variants), `400` (an invalid `period`, date range or
+  budget) and `401` (no session)
 
 #### Scenario: Generated client types the freshness and token fields
 
 - **WHEN** `npm run openapi` regenerates the client
 - **THEN** `UserUsageHistoryResponseDto` has an optional string `latestRequestAt` and an optional `tokens` of a new
-  `UsageHistoryTokensDto` whose `prompt`, `cached` and `cacheCreation` are required numbers, `getUserUsageHistory`
-  keeps its parameters and return type, and `available` stays the only required field of the response
+  `UsageHistoryTokensDto` whose `prompt`, `cached` and `cacheCreation` are required numbers, these fields change neither
+  the parameters nor the return type of `getUserUsageHistory`, and `available` stays the only required field of the
+  response
+
+### Requirement: Date range in the API contract
+
+`getUserUsageHistory` SHALL document `from` and `to` as optional string parameters with the pattern
+`^\d{4}-\d{2}-\d{2}$`, an example and no `format`, and `period` as optional, each with the rule that joins them.
+`UsageHistoryWindowDto` SHALL have an optional `name`, an optional `kind` of the named enum `UsageHistoryWindowKind`
+(`range`), and required `from` and `to`. The descriptions SHALL say that the parameter `to` is inclusive and the
+response's `to` exclusive.
+
+#### Scenario: Generated client
+
+- **WHEN** `npm run openapi` regenerates the client
+- **THEN** `getUserUsageHistory` takes optional `period`, `from`, `to` (typed `string`, not `Date`), `costObject`,
+  `policy` and `budget`, and returns the same response type as before
+
+#### Scenario: The other usage operations keep their contract
+
+- **WHEN** the OpenAPI document is generated
+- **THEN** `getUserUsageSessions` and `getUserUsageTotals` take neither `from` nor `to`, none of their DTO schemas
+  references `UsageHistoryWindowKind`, and `UsageHistoryPeriod` lists exactly `today`, `week` and `month`
 
 ### Requirement: Feature exposure and observability
 
-The route SHALL NOT be gated by `ENABLED_FEATURES` or `ENABLED_FEATURES_ROLES`. Only `ANALYTICS_URL` enables it. The
-BFF SHALL log each unavailable outcome once per request: `warn` for `forbidden`, for a degraded `byClient` or
-`tokens` and for a root breakdown without the `root_deployment` column, `error` for every other
-`unavailable`. Logs SHALL carry the period
-and the ADAS outcome, never the token or response rows. The outcome SHALL be the raw ADAS status when ADAS answered
-(`DIAL Analytics answered 503`), and otherwise what happened: `timed out`, `aborted by the caller`, `unreachable`,
-`an unreadable body`, or, for an answer chat-api cannot map, `chat-api could not read the DIAL Analytics answer`
-with the error's class. A line SHALL NOT name a status ADAS did not send, nor a mapped exception
-class or its status. No new metric is added. The existing HTTP metrics interceptor covers the route.
+The route SHALL NOT be gated by `ENABLED_FEATURES` or `ENABLED_FEATURES_ROLES`. Only `ANALYTICS_URL` enables it. The BFF
+SHALL log each unavailable outcome once per request: `warn` for `forbidden`, for a degraded `byClient` or `tokens` and
+for a root breakdown without the `root_deployment` column, `error` for every other `unavailable`. Logs SHALL carry the
+period (or the two dates of a date range) and the ADAS outcome, never the token or response rows. The outcome SHALL be
+the raw ADAS status when ADAS answered (`DIAL Analytics answered 503`), and otherwise what happened: `timed out`,
+`aborted by the caller`, `unreachable`, `an unreadable body`, or, for an answer chat-api cannot map,
+`chat-api could not read the DIAL Analytics answer` with the error's class. A line SHALL NOT name a status ADAS did not
+send, nor a mapped exception class or its status. No new metric is added. The existing HTTP metrics interceptor covers
+the route.
 
 #### Scenario: Unavailable outcome is logged
 
 - **GIVEN** ADAS answers `502`
 - **WHEN** a history request completes
 - **THEN** one `error` log line names the ADAS status and the period, and contains neither the token nor any row data
+
+#### Scenario: A range request names its dates
+
+- **GIVEN** ADAS answers `502`
+- **WHEN** a request with `from=2026-11-27&to=2026-12-03` completes
+- **THEN** its one `error` log line names the ADAS status, `2026-11-27` and `2026-12-03`
 
 #### Scenario: A failure without an ADAS status is not logged as 503
 
@@ -1254,7 +1523,8 @@ instance id, as `budget` of a `GET /api/v1/user/budgets` entry. Every figure SHA
 Where other requirements name a budget's three predicates, a document for `budget` SHALL hold two conjuncts in the same
 place: first the instance condition, an `or` of `budget_assignment` `eq` the id and of an `and` of an empty
 `budget_assignment` and `budget_policy` `eq` the id; then `budget_outcome` `eq` `paid`. It SHALL NOT name
-`budget_cost_object`. Empty SHALL be a null comparison on `dial_usage_log`, and null or `''` on `user_usage_hourly`.
+`budget_cost_object`. Empty SHALL be a null comparison on `dial_usage_log`, null or `''` on `user_usage_hourly`, and
+`''` on `user_sessions_daily`, whose key columns are never null.
 
 #### Scenario: The conditions on the usage log
 
@@ -1289,8 +1559,8 @@ place: first the instance condition, an `or` of `budget_assignment` `eq` the id 
 
 #### Scenario: Other requests keep their documents
 
-- **WHEN** the documents of a request without `budget` are compared with those sent before this parameter existed
-- **THEN** they are byte-identical on both sources and on the sessions route, and none names `budget_assignment`
+- **WHEN** the documents of a request without `budget` are inspected, on every source and on the sessions route
+- **THEN** none names `budget_assignment`
 
 ### Requirement: Budget instance parameter is validated
 
@@ -1322,8 +1592,9 @@ or when it is present together with `costObject`, `policy` or both.
 
 A history for `budget` SHALL require the rollup columns of a budget history (Rollup columns) with `budget_assignment` in
 place of `budget_cost_object`. The choice between `user_usage_hourly` and `dial_usage_log` SHALL otherwise follow "Usage
-read source", except that a rollup hiding only `budget_assignment` is logged at `debug`, not `warn`. No request without
-`budget` SHALL require `budget_assignment`.
+read source", except that a rollup hiding only `budget_assignment` is logged at `debug`, not `warn`. The sessions route
+SHALL choose between `user_sessions_daily` and `dial_usage_log` by "Usage sessions read source", logging a hidden
+`budget_assignment` at `warn`. No request without `budget` SHALL require `budget_assignment`.
 
 #### Scenario: The rollup lists the assignment
 
@@ -1349,7 +1620,8 @@ read source", except that a rollup hiding only `budget_assignment` is logged at 
 
 #### Scenario: The sessions route reads only the log
 
-- **GIVEN** the caller's schema of `dial_usage_log` lists the session columns but not `budget_assignment`
+- **GIVEN** no `user_sessions_daily` for the caller, and the caller's schema of `dial_usage_log` lists the session
+  columns but not `budget_assignment`
 - **WHEN** the caller requests `GET /api/v1/user/usage/sessions?period=week&budget=engineering/alice`
 - **THEN** the body is `{ "available": false, "reason": "budget_unsupported" }`, no query is executed, the `warn` line
   names `budget_assignment`, and no request is made about `user_usage_hourly`
@@ -1536,10 +1808,11 @@ SHALL NOT be capped per root.
 
 ### Requirement: Served-by sums and remainder
 
-A root's `servedBy` SHALL sum exactly to the root's figures, except for paid calls ingested between the ranking and
-the served-by read, which MAY make it sum above them. A `servedBy` entry `other` SHALL appear only when the served-by
-read returned its limit of 1000 rows. It SHALL then hold what the listed models leave of the root's figures, and a
-real model named `other` of that root SHALL be folded into it.
+A root's `servedBy` SHALL sum exactly to the root's figures, except for paid calls ingested between the read of those
+figures and the served-by read: they MAY make it sum above them, or on the rollup, which sends both reads together,
+below them. A `servedBy` entry `other` SHALL appear only when the served-by read of the listed roots returned its limit
+of 1000 rows. It SHALL then hold what the listed models leave of the root's figures, and a real model named `other` of
+that root SHALL be folded into it.
 
 #### Scenario: The served-by rows reach their limit
 
@@ -1556,6 +1829,14 @@ real model named `other` of that root SHALL be folded into it.
 - **WHEN** the history is returned
 - **THEN** `pro-tier` keeps the ranking's figures, its `servedBy` lists every model with the served-by read's figures,
   which sum slightly above the root, and has no entry `other`
+
+#### Scenario: The rollup is refreshed between two reads of one step
+
+- **GIVEN** `root_nested` on the rollup, and a refresh that adds paid calls of `pro-tier` after the query by root and
+  deployment has read its rows and before the query by day and group has
+- **WHEN** the history is returned
+- **THEN** `pro-tier` has the figures of the query by day and group, its `servedBy` sums slightly below them, and it has
+  no entry `other`
 
 ### Requirement: Root column required for a root breakdown
 
@@ -1661,10 +1942,10 @@ usage query SHALL answer `forbidden`.
 
 ### Requirement: ADAS that cannot run the own-rows filter is refused
 
-When ADAS answers `400` to the daily totals or model ranking query, the BFF SHALL answer `forbidden` and log one `warn`
-line, without the token, naming both causes: an ADAS older than 0.23.3, without query caller values
-(epam/ai-dial-analytics#86, #94), and a column policy hiding `user_hash` or another column the query reads. It SHALL
-NOT send any usage query without the own-rows predicate, as a retry or as a fallback.
+When ADAS answers `400` to a first required query (Unavailable states), the BFF SHALL answer `forbidden` and log one
+`warn` line, without the token, naming both causes: an ADAS older than 0.23.3, without query caller values
+(epam/ai-dial-analytics#86, #94), and a column policy hiding `user_hash` or another column the query reads. It SHALL NOT
+send any usage query without the own-rows predicate, as a retry or as a fallback.
 
 #### Scenario: ADAS older than caller values
 
@@ -1687,13 +1968,14 @@ NOT send any usage query without the own-rows predicate, as a retry or as a fall
 
 #### Scenario: A rejected per-day query is a BFF defect
 
-- **GIVEN** the daily totals and model ranking queries succeed and ADAS answers `400` to the per-day model query
+- **GIVEN** the first required queries succeed and ADAS answers `400` to a later one, such as the per-day model query
 - **WHEN** the history request completes
 - **THEN** the body is `{ "available": false, "reason": "unavailable" }`, logged at `error`
 
 #### Scenario: The optional client split alone is rejected
 
-- **GIVEN** the required queries succeed and ADAS answers `400` to the client split query
+- **GIVEN** the required queries succeed and ADAS answers `400` to the client split query, or to the combined query by
+  day and client type
 - **WHEN** the history is returned
 - **THEN** `available` is `true`, `byClient` is absent, and the failure is logged at `warn`
 
@@ -2107,7 +2389,7 @@ document `200`, `400` and `401`.
 
 - **WHEN** `npm run openapi` regenerates the client
 - **THEN** the generated `UserApi` has `getUserUsageTotals` taking a `period` enum and returning a typed
-  `UserUsageTotalsResponseDto`, with no `any` in the endpoint signature, and `getUserUsageHistory` is unchanged
+  `UserUsageTotalsResponseDto`, with no `any` in the endpoint signature
 
 #### Scenario: No frontend caller
 
@@ -2163,7 +2445,8 @@ variant. The route has no request body and no path parameters, and lists only th
 The route SHALL take exactly one of `period` (`today`, `week` or `month`) and `date` (a UTC calendar date written
 `YYYY-MM-DD`, from the first day of the previous UTC month through the current UTC date, both read at the request
 instant), and optionally one budget, as `budget` alone or as `costObject` with `policy`, each non-empty and at most
-1024 characters, the budget rules of the history route. Both or neither of `period` and `date`, a missing, empty, repeated, unknown,
+1024 characters, the budget rules of the history route, and optionally the paging parameters `cursor`, `limit` and
+`sort` (Usage sessions paging parameters). Both or neither of `period` and `date`, a missing, empty, repeated, unknown,
 malformed or out-of-range value, `costObject` or `policy` alone, `budget` with either of them, or any other parameter SHALL be rejected with `400`, in
 the global validation error shape, before any call to ADAS.
 
@@ -2237,8 +2520,14 @@ the global validation error shape, before any call to ADAS.
 
 #### Scenario: Smuggled query input is rejected
 
-- **WHEN** an authenticated client sends `GET /api/v1/user/usage/sessions?period=week&search=abc` (or `offset=100`)
+- **WHEN** an authenticated client sends `GET /api/v1/user/usage/sessions?period=week&search=abc` (or `offset=100`, or
+  `q=report`)
 - **THEN** the response status is `400` and no call to ADAS is made
+
+#### Scenario: The paging parameters are accepted
+
+- **WHEN** an authenticated client sends `GET /api/v1/user/usage/sessions?period=month&limit=50&sort=spend_desc`
+- **THEN** the response status is `200`
 
 #### Scenario: A repeated period is rejected
 
@@ -2262,7 +2551,9 @@ With `period`, the route SHALL use the window of "UTC calendar windows": from th
 week or month to the request instant, half-open, with one `daily` entry per UTC date from the date of `period.from` to
 the date of `period.to`. With `date`, the window SHALL run from that date's 00:00:00.000Z to the next 00:00:00.000Z, or
 to the request instant when `date` is the current UTC date, half-open, with exactly one `daily` entry, that date. Every
-figure SHALL cover only the rows of that window.
+figure SHALL cover only the rows of that window. A request with `cursor` SHALL end its window at the end the cursor
+carries, the end of the first page's window, instead of at the request instant, or at the request instant when the
+cursor's end is later (a replica whose clock runs a little ahead stamped it) (Usage sessions cursor).
 
 #### Scenario: Week across a month boundary
 
@@ -2307,11 +2598,20 @@ figure SHALL cover only the rows of that window.
 - **THEN** the session is listed with `firstRequestAt` and `lastRequestAt` both `2026-12-02T00:10:00.000Z`, and its
   figures count only the row of `2026-12-02`
 
+#### Scenario: A later page keeps the first page's window
+
+- **GIVEN** a first page of `period=month` requested at `2026-12-21T10:00:00.000Z`, whose `period.to` is
+  `2026-12-21T10:00:00.000Z`
+- **WHEN** the client requests the next page with its `nextCursor` at `2026-12-21T10:05:00.000Z`
+- **THEN** that page's `period.to` is `2026-12-21T10:00:00.000Z`, and its documents bound the window by that instant
+
 ### Requirement: Usage sessions available response shape
 
 An available body SHALL have `available: true`, `period` (`{ name, from, to }` for a `period` request, `{ date, from,
-to }` for a `date` request, never both `name` and `date`), `currency: "USD"`, `totals`,
-`withoutSession`, `daily`, `sessions` and `truncated`; `budget` only in budget scope, `{ costObject, policy }` or `{ budget }` as the
+to }` for a `date` request, never both `name` and `date`), `currency: "USD"`, `sessions` and `truncated`;
+`totals`, `withoutSession` and `daily` only on a first page (a request without `cursor`); `nextCursor` when
+`truncated` is `true`, unless the last listed session's id is too long for a cursor (Usage sessions cursor); `budget`
+only in budget scope, `{ costObject, policy }` or `{ budget }` as the
 request named it.
 Instants SHALL be ISO-8601 UTC with milliseconds. Each `spend` SHALL be a JSON number rounded on its own to 6 decimal
 places, half away from zero; every count and every `durationMs` a non-negative integer.
@@ -2440,19 +2740,66 @@ places, half away from zero; every count and every `durationMs` a non-negative i
 - **WHEN** the client sends `GET /api/v1/user/usage/sessions?period=week&budget=engineering/alice`
 - **THEN** an available body has `budget: { "budget": "engineering/alice" }`, with no `costObject` and no `policy`
 
+#### Scenario: Example later page
+
+- **GIVEN** a first page of `period=month&limit=2` requested at `2026-12-21T10:00:00.000Z` that returned `truncated: true`
+  and a `nextCursor`
+- **WHEN** the client sends `GET /api/v1/user/usage/sessions?period=month&limit=2&cursor=<that nextCursor>`
+- **THEN** the response is `200` with a body of this shape, with no `totals`, `withoutSession` or `daily`:
+
+```json
+{
+  "available": true,
+  "period": { "name": "month", "from": "2026-12-01T00:00:00.000Z", "to": "2026-12-21T10:00:00.000Z" },
+  "currency": "USD",
+  "sessions": [
+    {
+      "id": "7c1e9a20-4b3d-4f6e-8a1c-2d5e7f9a0b1c",
+      "source": "chat_id",
+      "client": "chat",
+      "firstRequestAt": "2026-12-03T09:12:44.018Z",
+      "lastRequestAt": "2026-12-03T09:40:02.731Z",
+      "turns": 4,
+      "requests": 6,
+      "spend": 0.0841
+    },
+    {
+      "id": "0f4b8d16-2e7a-4c95-b3d1-6a8c0e2f4b7d",
+      "source": "x-claude-code-session-id",
+      "client": "claudecode",
+      "firstRequestAt": "2026-12-02T14:01:10.500Z",
+      "lastRequestAt": "2026-12-02T16:22:57.004Z",
+      "turns": 19,
+      "requests": 71,
+      "spend": 2.31077
+    }
+  ],
+  "truncated": true,
+  "nextCursor": "eyJ2IjoxLCJoIjoi..."
+}
+```
+
+#### Scenario: The last page has no cursor
+
+- **GIVEN** a later page after which the window has no more sessions in the requested order
+- **WHEN** it is returned
+- **THEN** `truncated` is `false` and the body has no `nextCursor`
+
 ### Requirement: Rows a session counts
 
-The route SHALL count the caller's own rows of the window, at any depth of the call chain, that have a
-`deployment_price` and a non-empty `usage_client_identity.client_session_id`. With a budget it SHALL also require
-`budget_outcome = 'paid'` and that budget's `budget_cost_object` and `budget_policy` or, for `budget`, the rows of that
-instance (Rows of one budget instance). It SHALL NOT select rows by
-`event_kind`, so Messages and Responses calls count while ADAS labels them `''`.
+The route SHALL count the caller's own rows of the window, at any depth of the call chain, with a non-empty session id
+that are model calls: on the log a row with a `deployment_price`, or a `budget_outcome`, or a failed `llm_call` or
+`embedding` call outside `applications/`, narrowed as Sessions without the model-call columns states when the caller's
+schema lacks a column of that rule; on the rollup the rows with `model_calls` above zero. With a budget it SHALL
+also require `budget_outcome = 'paid'` and that budget's `budget_cost_object` and `budget_policy` or, for `budget`, the
+rows of that instance (Rows of one budget instance). A Messages or Responses call SHALL count whatever its `event_kind`
+when it is priced or paid by a budget.
 
 #### Scenario: A Claude Code session on the Messages API is counted
 
-- **GIVEN** a Claude Code session whose priced `/anthropic/v1/messages` rows have `event_kind` `''`
-  (epam/ai-dial-analytics#12) and a non-empty session id
-- **WHEN** the sessions are returned
+- **GIVEN** a Claude Code session whose priced `/anthropic/v1/messages` rows have `event_kind` `llm_call`, or `''`
+  (epam/ai-dial-analytics#12) with a budget outcome, and a non-empty session id
+- **WHEN** the sessions are returned from either source
 - **THEN** the session is listed and its rows count in `requests`, `spend` and `turns`
 
 #### Scenario: An application chain counts its model calls
@@ -2463,13 +2810,20 @@ instance (Rows of one budget instance). It SHALL NOT select rows by
 - **THEN** that turn adds `1` to the session's `turns`, `2` to its `requests` and `0.15` to its `spend`, while the
   history counts it as one root request
 
+#### Scenario: Failed and refused model calls are counted
+
+- **GIVEN** a session with a failed `gpt-4o` call (`success = false`, no price) and, in user scope, a call its budget
+  refused (`budget_outcome` `exhausted`), and a caller's schema that lists `event_kind`, `success`, `deployment` and
+  `budget_outcome`
+- **WHEN** the user-scope sessions are returned from either source
+- **THEN** both add `1` to `requests` and their traces count in `turns`, and neither adds spend
+
 #### Scenario: Rows without a price are not counted
 
-- **GIVEN** a session whose rows include a failed call, a refused call, an MCP call, a route call and a
-  `count_tokens` call, none with a `deployment_price`
+- **GIVEN** a session whose rows without a price and without a budget outcome include an application's own row, a failed call to an application, an MCP call, a route
+  call and a `count_tokens` call, none with a `deployment_price` or a budget outcome
 - **WHEN** the sessions are returned
-- **THEN** none of them adds to `turns`, `requests`, `spend`, `firstRequestAt` or `lastRequestAt`, and a session with
-  only such rows is not listed
+- **THEN** none of them adds to `turns` or `requests`, and a session with only such rows is not listed
 
 #### Scenario: Embedding calls count in spend
 
@@ -2480,15 +2834,15 @@ instance (Rows of one budget instance). It SHALL NOT select rows by
 
 #### Scenario: Budget scope
 
-- **WHEN** a caller requests `period=week&costObject=engineering&policy=policies/company/pro`
+- **WHEN** a caller requests `period=week&costObject=engineering&policy=policies/company/pro` on the log path
 - **THEN** the session page, totals and daily queries filter on the window, the own-rows predicate, the three budget
-  predicates, the priced-row condition on `deployment_price` and, except the totals, the non-empty session id, and
-  no root-span predicate
+  predicates and, except the totals, the non-empty session id, with no price conjunct and no root-span predicate, so a
+  failed call the budget paid for counts
 
 #### Scenario: A row the enrichment has not reached
 
 - **GIVEN** a priced row ingested seconds ago, for which `usage_client_identity` has no row yet
-- **WHEN** the sessions are returned
+- **WHEN** the sessions are returned from the log
 - **THEN** the row counts in `withoutSession` and in no session until the enrichment runs
 
 #### Scenario: Budget instance scope
@@ -2496,27 +2850,35 @@ instance (Rows of one budget instance). It SHALL NOT select rows by
 - **GIVEN** assignment `engineering/alice` paid for a priced call of session `a` under policy `policies/company/pro` and,
   after the assignment was pointed at `policies/company/max`, for a priced call of session `b`, and assignment
   `engineering/bob` paid for a priced call of session `c`
-- **WHEN** the caller requests `period=month&budget=engineering/alice`
+- **WHEN** the caller requests `period=month&budget=engineering/alice` from either source
 - **THEN** the counted sessions are `a` and `b`
+
+#### Scenario: A budget without an assignment
+
+- **GIVEN** the self-applying policy `policies/company/pro` paid for a call of session `a`, and an assignment of that
+  policy paid for a call of session `b`
+- **WHEN** the caller requests `period=month&budget=policies/company/pro` from either source
+- **THEN** the counted session is `a`
 
 ### Requirement: What a session is
 
-A session SHALL be the counted rows of the window that share one `client_session_id`. Its `id` SHALL be that value,
-its `source` the largest `client_session_source` and its `client` the largest `client_type` over those rows, as the
-ADAS `sessions` rollup takes them. An empty `client_type` SHALL read `unknown`. No personal-data column SHALL be read.
-The only sensitive column a sessions query reads SHALL be `budget_policy`, in budget scope.
+A session SHALL be the counted rows of the window that share one session id. Its `id` SHALL be that value, its
+`source` the largest session source, and its `client` the largest client type over those rows:
+`usage_client_identity.client_type` on the log, `root_client_type` on the rollup. An empty client type SHALL read
+`unknown`. No personal-data column SHALL be read. The only sensitive columns a sessions query reads SHALL be the budget
+columns of the request, in budget scope.
 
 #### Scenario: A chat conversation and a harness session are told apart
 
-- **GIVEN** one session with `client_session_source` `chat_id` and one with `x-claude-code-session-id`
+- **GIVEN** one session with session source `chat_id` and one with `x-claude-code-session-id`
 - **WHEN** the sessions are returned
 - **THEN** their `source` values are `chat_id` and `x-claude-code-session-id`, and their `client` values are ADAS's
   labels (for example `chat` and `claudecode`)
 
 #### Scenario: Hops labelled two ways
 
-- **GIVEN** one session id whose rows are labelled `chat` and `claudecode`
-- **WHEN** the sessions are returned
+- **GIVEN** one session id whose rows on the log are labelled `chat` and `claudecode`
+- **WHEN** the sessions are returned from the log
 - **THEN** the session is listed once with `client` `claudecode`
 
 #### Scenario: No personal data is read
@@ -2527,13 +2889,16 @@ The only sensitive column a sessions query reads SHALL be `budget_policy`, in bu
 #### Scenario: Only the budget policy is sensitive
 
 - **WHEN** any sessions query is sent
-- **THEN** the only column it names that ADAS marks sensitive is `budget_policy`, and only in budget scope
+- **THEN** every column it names that ADAS marks sensitive is a budget column of the request (`budget_policy`, and
+  `budget_cost_object` or `budget_assignment` where ADAS marks them sensitive, as on `user_sessions_daily`), and only in
+  budget scope
 
 ### Requirement: Session figures
 
-Each session SHALL carry `firstRequestAt` and `lastRequestAt` (the earliest and latest `request_time` of its counted
-rows in the window, truncated to milliseconds), `turns` (distinct `trace_id`), `requests` (counted rows) and `spend`
-(sum of `deployment_price`). The route SHALL NOT compute a duration.
+Each session SHALL carry `firstRequestAt` and `lastRequestAt`, `turns` (distinct trace ids of its counted rows),
+`requests` (its counted model calls) and `spend` (the sum of their prices). On the log the instants SHALL be the earliest
+and latest `request_time` of its counted rows; on the rollup, of every non-MCP call of its counted rows (Sessions rollup
+figures). Instants SHALL be truncated to milliseconds. The route SHALL NOT compute a duration.
 
 #### Scenario: Figures of one session
 
@@ -2552,10 +2917,11 @@ rows in the window, truncated to milliseconds), `turns` (distinct `trace_id`), `
 
 ### Requirement: Session prompt tokens
 
-When the caller's schema lists `prompt_tokens`, `cached_prompt_tokens` and `event_kind`, each session SHALL carry
-`promptTokens` and `cachedPromptTokens`: the sums of those columns over its counted rows other than
-`event_kind = 'embedding'`, a NULL counter as zero. Otherwise both SHALL be absent on every session, and the one
-`warn` line of the omitted optional fields SHALL name each missing column once.
+When the caller's schema lists the token columns (`prompt_tokens`, `cached_prompt_tokens` and `event_kind` on the log;
+`prompt_tokens` and `cached_prompt_tokens` on the rollup), each session SHALL carry `promptTokens` and
+`cachedPromptTokens`: the sums over its priced calls other than `event_kind = 'embedding'`, a NULL counter as zero.
+Otherwise both SHALL be absent on every session, and the one `warn` line of the omitted optional fields SHALL name each
+missing column once.
 
 #### Scenario: Cache hit rate of a harness session
 
@@ -2571,23 +2937,31 @@ When the caller's schema lists `prompt_tokens`, `cached_prompt_tokens` and `even
 - **WHEN** the sessions are returned
 - **THEN** the session's `promptTokens` adds `1200` once
 
+#### Scenario: A failed call's tokens are not added
+
+- **GIVEN** a counted failed call without a price that reports `prompt_tokens` 300
+- **WHEN** the sessions are returned from either source
+- **THEN** the session's `promptTokens` does not include them
+
 #### Scenario: Token columns hidden by an allowlist
 
-- **GIVEN** the caller's `*` grant on `dial_usage_log` has a `columns` allowlist without `cached_prompt_tokens`
+- **GIVEN** the caller's `*` grant on `dial_usage_log` has a `columns` allowlist without `cached_prompt_tokens`, and the
+  request reads the log
 - **WHEN** the caller requests `period=week`
 - **THEN** no query names a token column, no session has `promptTokens` or `cachedPromptTokens`, every other field
   is unchanged, and one `warn` line names `cached_prompt_tokens` and the period
 
 ### Requirement: Session MCP calls
 
-When the schema lists `event_kind` and `mcp_method`, each listed session SHALL carry `mcpCalls`: the caller's own
-tool calls of the window with that session id (`event_kind = 'mcp'`, `mcp_method = 'tools/call'`), whatever their
-budget or price. A failed or malformed MCP query SHALL omit `mcpCalls`, with one `warn`, and change nothing else.
+When the schema lists the MCP columns (`event_kind` and `mcp_method` on the log, `mcp_tool_calls` on the rollup), each
+listed session SHALL carry `mcpCalls`: the caller's own `tools/call` MCP calls of the window with that session id,
+whatever their budget or price. A failed or malformed MCP query SHALL omit `mcpCalls`, with one `warn`, and change
+nothing else.
 
 #### Scenario: Tool calls of a listed session
 
 - **GIVEN** a listed session with 14 MCP tool calls in the window and another listed session with none
-- **WHEN** the sessions are returned
+- **WHEN** the sessions are returned from either source
 - **THEN** they read `mcpCalls: 14` and `mcpCalls: 0`
 
 #### Scenario: Protocol requests are not tool calls
@@ -2599,8 +2973,8 @@ budget or price. A failed or malformed MCP query SHALL omit `mcpCalls`, with one
 
 #### Scenario: Tool calls in budget scope are not narrowed
 
-- **GIVEN** a budget request, and a listed session with 3 MCP rows, which carry no budget
-- **WHEN** the sessions are returned
+- **GIVEN** a budget request, and a listed session with 3 MCP calls, which carry no budget
+- **WHEN** the sessions are returned from either source
 - **THEN** the session reads `mcpCalls: 3`, and the MCP query has no budget predicate
 
 #### Scenario: The MCP query fails
@@ -2618,42 +2992,338 @@ budget or price. A failed or malformed MCP query SHALL omit `mcpCalls`, with one
 
 #### Scenario: event_kind hidden
 
-- **GIVEN** the caller's schema does not list `event_kind`
+- **GIVEN** sessions read from the log, with or without a budget, and a caller's schema that does not list
+  `event_kind`
 - **WHEN** the sessions are returned
 - **THEN** no MCP query is sent, no session has `mcpCalls` or the token fields, and one `warn` line names
-  `event_kind` once
+  `event_kind` once; without a budget the sessions are also counted by the reduced rule (Sessions without the
+  model-call columns), and that same line says so
 
 #### Scenario: mcp_method hidden
 
-- **GIVEN** the caller's schema lists the token columns and `event_kind` but not `mcp_method`
+- **GIVEN** the request reads the log, and the caller's schema lists the token columns and `event_kind` but not
+  `mcp_method`
 - **WHEN** the sessions are returned
 - **THEN** no MCP query is sent, no session has `mcpCalls`, every session keeps `promptTokens`, and one `warn` line
   names `mcp_method`
 
 ### Requirement: Session page and truncation
 
-`sessions` SHALL hold at most the 100 sessions with the latest `lastRequestAt`, ordered by `lastRequestAt`
-descending, then by `id` ascending. `truncated` SHALL be `true` exactly when the window has more sessions than the
-page holds. The route SHALL take no search, sort or offset input.
+`sessions` SHALL hold at most `limit` sessions (100 by default) of the whole window in the requested sort (Usage sessions
+sort), from the first session in that order, or from the first session after the cursor. Without `sort` the order SHALL
+be `lastRequestAt` descending, then `id` ascending. `truncated` SHALL be `true` exactly when the window has more
+sessions after the page. The route SHALL take no search, title filter or offset input.
 
 #### Scenario: More sessions than the page
 
 - **GIVEN** 140 sessions in the window
-- **WHEN** the sessions are returned
-- **THEN** `sessions` has the 100 with the latest `lastRequestAt`, `truncated` is `true`, and `totals.sessions` is
-  `140`
+- **WHEN** the sessions are returned without paging parameters
+- **THEN** `sessions` has the 100 with the latest `lastRequestAt`, `truncated` is `true`, `nextCursor` is present, and
+  `totals.sessions` is `140`
 
 #### Scenario: Exactly a page
 
 - **GIVEN** 100 sessions in the window
 - **WHEN** the sessions are returned
-- **THEN** `sessions` has 100 entries and `truncated` is `false`
+- **THEN** `sessions` has 100 entries, `truncated` is `false` and there is no `nextCursor`
 
 #### Scenario: Equal last request times
 
 - **GIVEN** two sessions whose `lastRequestAt` is the same instant, with ids `b` and `a`
 - **WHEN** the sessions are returned
 - **THEN** `a` is listed before `b`
+
+#### Scenario: The rest of the window on the next page
+
+- **GIVEN** 140 sessions in the window
+- **WHEN** the client requests the first page and then the page of its `nextCursor`
+- **THEN** the second page lists the 40 sessions with the earliest `lastRequestAt`, latest first, `truncated` is
+  `false`, and no session is on both pages
+
+#### Scenario: A smaller page
+
+- **GIVEN** 140 sessions in the window
+- **WHEN** the client requests `limit=60`
+- **THEN** `sessions` has the 60 with the latest `lastRequestAt` and `truncated` is `true`
+
+### Requirement: Usage sessions paging parameters
+
+The sessions route SHALL take three optional parameters: `cursor`, a `nextCursor` of this route; `limit`, an integer
+from 1 to 200, default 100; and `sort`, one of `latest_desc` (default), `latest_asc`, `spend_desc`, `spend_asc`,
+`requests_desc` and `requests_asc`. A malformed, empty or repeated value SHALL be a `400` with a reason, in the global
+validation error shape, before any call to ADAS.
+
+#### Scenario: A limit out of range
+
+- **WHEN** an authenticated client sends `period=week` with `limit=0`, `limit=201`, `limit=1.5`, `limit=abc`, an empty
+  `limit`, or `limit=10&limit=20`
+- **THEN** each response status is `400`, its `message` names `limit`, and no call to ADAS is made
+
+#### Scenario: An unknown sort
+
+- **WHEN** an authenticated client sends `period=week&sort=duration_desc` (or `sort=title_asc`, or `sort=` empty)
+- **THEN** the response status is `400`, its `message` names `sort` and its allowed values, and no call to ADAS is made
+
+#### Scenario: A malformed cursor
+
+- **WHEN** an authenticated client sends `period=week` with a `cursor` that is not base64url, does not decode to a
+  cursor of this route, has another version, or is longer than 8192 characters
+- **THEN** the response status is `400` with the message `cursor must be a value of nextCursor from this route`, and no
+  call to ADAS is made
+
+#### Scenario: Validation comes before the configuration check
+
+- **GIVEN** `ANALYTICS_URL` is unset
+- **WHEN** an authenticated client sends `period=week&limit=500`
+- **THEN** the response status is `400`, not `200` with `not_configured`
+
+### Requirement: Usage sessions sort
+
+`sort` SHALL order the sessions of the whole window, before the page is cut: by `lastRequestAt` (`latest_*`), by
+`spend` (`spend_*`) or by `requests` (`requests_*`), descending (`*_desc`) or ascending (`*_asc`). Sessions with equal
+keys SHALL be ordered by `id` ascending in every sort. A session without a priced call SHALL rank with spend `0`.
+
+#### Scenario: Most expensive first
+
+- **GIVEN** 150 sessions in the month, the most expensive of which has the oldest `lastRequestAt`
+- **WHEN** the client requests `period=month&sort=spend_desc`
+- **THEN** that session is listed first, and the page holds the 100 sessions with the highest `spend`
+
+#### Scenario: Oldest first
+
+- **GIVEN** a month of 130 sessions
+- **WHEN** the client requests `period=month&sort=latest_asc`
+- **THEN** the page starts with the session whose `lastRequestAt` is the earliest of the month
+
+#### Scenario: Ties by id
+
+- **GIVEN** sessions `c`, `a` and `b`, each with `requests` 7
+- **WHEN** the client requests `sort=requests_desc` or `sort=requests_asc`
+- **THEN** in both orders they are listed `a`, `b`, `c` among themselves
+
+#### Scenario: A session of failed calls only
+
+- **GIVEN** a session whose counted rows are all failed, unpriced model calls
+- **WHEN** the client walks the window with `sort=spend_asc`
+- **THEN** the session is listed with `spend` `0`, among the first sessions
+
+### Requirement: Usage sessions cursor
+
+`nextCursor` SHALL be an opaque base64url string that names the last listed session, the first page's source,
+optional fields, window end and, when it was reduced, its model-call rule on the log, and the scope it belongs to: the
+span, the window start, the budget as named, and the sort. A cursor sent with another span, window start, budget or
+sort, or one whose key does not fit the sort, SHALL be a `400`.
+
+#### Scenario: Another sort
+
+- **GIVEN** a `nextCursor` from a `sort=spend_desc` page
+- **WHEN** the client sends it with `sort=latest_desc`, or without `sort`
+- **THEN** the response status is `400` with the message `cursor belongs to another window, budget or sort`, and no
+  call to ADAS is made
+
+#### Scenario: Another window
+
+- **GIVEN** a `nextCursor` from a `period=month` page
+- **WHEN** the client sends it with `period=week`, with a `date`, or with `period=month` after the month has rolled over
+- **THEN** each response status is `400` with the message `cursor belongs to another window, budget or sort`
+
+#### Scenario: Another budget
+
+- **GIVEN** a `nextCursor` from a page of `budget=engineering/alice`
+- **WHEN** the client sends it without a budget, with `budget=engineering/bob`, or with `costObject` and `policy`
+- **THEN** each response status is `400` with the message `cursor belongs to another window, budget or sort`
+
+#### Scenario: Another limit is allowed
+
+- **GIVEN** a `nextCursor` from a page of `limit=100`
+- **WHEN** the client sends it with `limit=50` and the same window, budget and sort
+- **THEN** the response status is `200`, and the page continues after the last session of the first page
+
+#### Scenario: A past date's cursor stays valid
+
+- **GIVEN** a `nextCursor` from a page of `date=2026-12-03`
+- **WHEN** the client sends it with `date=2026-12-03` on a later day, while that date is still accepted
+- **THEN** the response status is `200`
+
+#### Scenario: A session id too long for a cursor
+
+- **GIVEN** a truncated page whose last listed session id would make the cursor longer than 8192 characters (about
+  6000 bytes of UTF-8, fewer where JSON escapes a character)
+- **WHEN** the page is returned
+- **THEN** it has `truncated: true` and no `nextCursor`, rather than a cursor the route would refuse, and one `warn` line
+  says that `nextCursor` was omitted without naming the id
+
+#### Scenario: The cursor is never logged
+
+- **WHEN** any request with `cursor` completes
+- **THEN** no log line contains the cursor or the session id it names
+
+#### Scenario: A full first page's cursor is unchanged
+
+- **GIVEN** a log first page whose schema lists every model-call column, and a rollup first page
+- **WHEN** their `nextCursor` values are decoded
+- **THEN** each holds exactly the keys a cursor held before the model-call rule could be reduced, and the route
+  accepts a cursor of that shape
+
+#### Scenario: A reduced rule on a rollup cursor is refused
+
+- **GIVEN** a cursor whose source is the rollup and which names a model-call rule
+- **WHEN** the client sends it
+- **THEN** the response status is `400` with the message `cursor must be a value of nextCursor from this route`, and
+  no call to ADAS is made
+
+### Requirement: Walking the window
+
+Following `nextCursor` from a first page until a page has none SHALL list every session of an unchanging window exactly
+once, in the requested order, on either source and for any `limit`. While calls are still arriving, a walk in a
+descending sort SHALL NOT list a session twice.
+
+#### Scenario: 250 sessions in every sort
+
+- **GIVEN** 250 sessions in the month, some with equal keys on a page boundary, and no call arriving during the walk
+- **WHEN** the client walks the month with `limit=100` for each of the six sorts, on each source
+- **THEN** each walk has three pages of 100, 100 and 50 sessions, lists each of the 250 ids exactly once, and lists
+  them in the sort's order with ties by `id`
+
+#### Scenario: Changing the page size during a walk
+
+- **GIVEN** 250 sessions in the month
+- **WHEN** the client walks it with `limit=37` and then continues with `limit=200`
+- **THEN** every id is listed exactly once, in order
+
+#### Scenario: A session becomes active during a descending walk
+
+- **GIVEN** a walk with `sort=latest_desc` on the rollup, and a session on its third page that receives a new call
+  after the first page was read
+- **WHEN** the client reads the remaining pages
+- **THEN** no session is listed twice, that session is not listed on the remaining pages, and it is listed first on
+  the next first page
+
+#### Scenario: A call after the first page's end on the rollup
+
+- **GIVEN** a walk with `sort=latest_asc`, `spend_asc` or `requests_desc` on the rollup, and a session not yet listed
+  that receives a call after the first page's `period.to`
+- **WHEN** the client reads the remaining pages
+- **THEN** every page is available, no session is listed twice, and that session is listed later than it stood in an
+  ascending sort, with figures that include the new call, or not at all in a descending sort
+
+#### Scenario: New calls on the log do not move keys
+
+- **GIVEN** a walk on the log, and new calls for listed and unlisted sessions after the first page was read
+- **WHEN** the client reads the remaining pages
+- **THEN** every page counts only rows before the first page's `period.to`, and every id is listed exactly once
+
+### Requirement: Session page documents for a sort and a cursor
+
+The page document SHALL vary only by `sort`, `limit` and the cursor: its `sort` keys, a spend rank for `spend_*`, the
+page limit `limit` + 1 at offset `0`, and on a later page a `having` that keeps the sessions after the cursor's key and
+id. Without `sort`, `limit` and `cursor` it SHALL be today's document byte for byte, on both sources.
+
+#### Scenario: The default page is unchanged
+
+- **WHEN** the page document is built with no `sort`, `limit` or `cursor`
+- **THEN** it equals the documents of "Usage sessions fixed queries" and "Fixed sessions rollup documents" byte for byte
+
+#### Scenario: The sort keys
+
+- **WHEN** the page document is built for each sort
+- **THEN** its `sort` is the key and then `usage_session_id` ascending, where the key is `usage_latest_request_rank`
+  for `latest_*`, `usage_spend_rank` for `spend_*` and `usage_requests` for `requests_*`, in the sort's direction
+
+#### Scenario: The spend rank on the log
+
+- **WHEN** the log page document is built for `spend_desc` or `spend_asc`
+- **THEN** it selects one more column:
+
+```json
+{ "expr": { "type": "fn", "name": "sum", "args": [{ "type": "fn", "name": "if", "args": [{ "type": "fn", "name": "not_empty", "args": [{ "type": "fn", "name": "to_string", "args": [{ "type": "field", "name": "deployment_price" }] }] }, { "type": "field", "name": "deployment_price" }, { "type": "value", "value_type": "integer", "value": "0" }] }] }, "as": "usage_spend_rank" }
+```
+
+#### Scenario: The spend rank on the rollup
+
+- **WHEN** the rollup page document is built for `spend_desc` or `spend_asc`
+- **THEN** it selects the column of the log's spend rank with `spend` in place of `deployment_price`, as the rollup's
+  `spend` is NULL for a row without a priced call
+
+#### Scenario: A later page in the default sort
+
+- **GIVEN** a cursor whose last session has `usage_latest_request` `2026-12-03 09:40:02.731` and id
+  `7c1e9a20-4b3d-4f6e-8a1c-2d5e7f9a0b1c`, and `limit=100`
+- **WHEN** the next page document is built for `latest_desc`, on either source
+- **THEN** it is the first page's document with `"page": { "type": "offset", "offset": 0, "limit": 101 }` and this
+  `having`:
+
+```json
+{
+  "op": "or",
+  "args": [
+    { "op": "lt", "args": [{ "type": "field", "name": "usage_latest_request" }, { "type": "value", "value_type": "string", "value": "2026-12-03 09:40:02.731" }] },
+    {
+      "op": "and",
+      "args": [
+        { "op": "eq", "args": [{ "type": "field", "name": "usage_latest_request" }, { "type": "value", "value_type": "string", "value": "2026-12-03 09:40:02.731" }] },
+        { "op": "gt", "args": [{ "type": "field", "name": "usage_session_id" }, { "type": "value", "value_type": "string", "value": "7c1e9a20-4b3d-4f6e-8a1c-2d5e7f9a0b1c" }] }
+      ]
+    }
+  ]
+}
+```
+
+#### Scenario: A later page in an ascending sort
+
+- **WHEN** the next page document is built for `spend_asc` with a cursor key `0.0841`, or for `requests_asc` with `6`
+- **THEN** its `having` compares `usage_spend_rank` with the `decimal` literal `0.0841` (or `usage_requests` with the
+  `long` literal `6`) by `gt`, or by `eq` together with `usage_session_id` `gt` the cursor's id
+
+#### Scenario: The paging goldens
+
+- **WHEN** the page documents of each sort, as a first page and as a later page, are built on both sources, in user scope
+  and for both ways of naming a budget
+- **THEN** each equals its entry in a golden file of its own, and the existing sessions goldens do not change
+
+### Requirement: Later session pages
+
+A request with `cursor` SHALL send the page query for the cursor's source, then, when the cursor says the first page
+read the MCP count and the page lists sessions, the MCP count for them: at most two ADAS calls, with no schema, totals,
+daily or day-bounds read. Its body SHALL leave out `totals`, `withoutSession` and `daily`.
+
+#### Scenario: A later page on the rollup
+
+- **GIVEN** a cursor from a rollup first page that read the MCP sum
+- **WHEN** the client requests the next page
+- **THEN** ADAS receives the rollup page query, then the MCP sum for the listed ids, and no other request
+
+#### Scenario: A later page on the log without MCP columns
+
+- **GIVEN** a cursor from a log first page whose schema did not list `mcp_method`
+- **WHEN** the client requests the next page
+- **THEN** ADAS receives exactly one request, the log page query, and the sessions have no `mcpCalls`
+
+#### Scenario: Optional fields follow the first page
+
+- **GIVEN** a first page whose schema listed the token columns
+- **WHEN** the client requests the next page
+- **THEN** its page document has the token sums and every session has `promptTokens` and `cachedPromptTokens`
+
+#### Scenario: The model-call rule follows the first page
+
+- **GIVEN** a log first page without a budget whose schema did not list `success`
+- **WHEN** the client requests the next page
+- **THEN** its page document filters on the reduced rule of the first page and names none of `event_kind`, `success`
+  and `deployment`, and no `warn` line about the rule is logged again
+
+#### Scenario: A failed MCP count on a later page
+
+- **GIVEN** a later page whose MCP count is answered with `503`
+- **WHEN** the page is returned
+- **THEN** it is available, its sessions have no `mcpCalls`, and one `warn` line says the MCP calls were omitted
+
+#### Scenario: Pages of an empty rest
+
+- **GIVEN** a cursor after which the window no longer holds a session in the requested order, because the sessions
+  after it have since moved in front of it
+- **WHEN** the client requests the next page
+- **THEN** `sessions` is `[]`, `truncated` is `false`, there is no `nextCursor`, and no MCP count is sent
 
 ### Requirement: Usage sessions window totals
 
@@ -2751,21 +3421,22 @@ time in it.
 
 #### Scenario: Rows the sessions do not count
 
-- **GIVEN** a session whose last row on a date has no `deployment_price`, or in budget scope was not paid by the
-  budget
-- **WHEN** the sessions are returned
+- **GIVEN** a session whose last row on a date is not a model call (an application's own row or an MCP call), or in
+  budget scope was not paid by the budget
+- **WHEN** the sessions are returned from the log
 - **THEN** that date's span of the session ends at its last counted row
 
 ### Requirement: Time in sessions is read in ranges of whole days
 
-The BFF SHALL read each date's first and last request per session after the daily series, in consecutive ranges of
-whole UTC dates packed from it, each with fewer than 1000 (date, session) pairs and read whole as one page of at most
-1000 rows, never by offset; none without sessions, at most 5. It SHALL answer `unavailable`, never a partial
-`durationMs`, when the pairs do not fit or a range comes back full.
+On the log, and on the rollup after a full whole-window read (Sessions rollup day reads), the BFF SHALL read each date's
+first and last request per session after the daily series, in consecutive ranges of whole UTC dates packed from it, each
+with fewer than 1000 (date, session) pairs and read whole as one page of at most 1000 rows, never by offset; none
+without sessions, at most 5. It SHALL answer `unavailable`, never a partial `durationMs`, when the pairs do not fit or a
+range comes back full.
 
 #### Scenario: One range for an ordinary month
 
-- **GIVEN** a `month` window with 600 (date, session) pairs
+- **GIVEN** a `month` window with 600 (date, session) pairs, read from the log
 - **WHEN** the sessions are built
 - **THEN** one range from the first date with a session to the end of the window is read, sent together with the MCP
   count after the session page, totals and daily queries have answered
@@ -2812,57 +3483,187 @@ whole UTC dates packed from it, each with fewer than 1000 (date, session) pairs 
 
 ### Requirement: Usage sessions need the session columns
 
-Before any usage query the route SHALL read the caller's schema of `dial_usage_log`. Unless it lists
+On the log path, before any usage query a first page (a request without `cursor`) SHALL read the caller's schema of
+`dial_usage_log`; a later page SHALL read no schema and keep the first page's fields (Later session pages). Unless it lists
 `usage_client_identity.client_session_id`, `usage_client_identity.client_session_source`,
 `usage_client_identity.client_type`, `trace_id` and `deployment_price`, the route SHALL answer `sessions_unsupported`,
-run no query, and log one `warn` naming the missing columns.
+run no query, and log one `warn` naming the missing columns. `event_kind`, `success`, `deployment` and
+`budget_outcome` are not among them in either scope (Sessions without the model-call columns).
 
 #### Scenario: No recommended catalog
 
 - **GIVEN** ADAS without the recommended catalog's `usage_client_identity` enrichment, or a caller whose view does not
-  list it
+  list it, and no `user_sessions_daily` for the caller
 - **WHEN** the client requests `period=week`
 - **THEN** the body is `{ "available": false, "reason": "sessions_unsupported" }` and no query is executed
 
 #### Scenario: trace_id hidden by an allowlist
 
-- **GIVEN** the caller's schema lists the enrichment fields but not `trace_id`
+- **GIVEN** the request reads the log, and the caller's schema lists the enrichment fields but not `trace_id`
 - **WHEN** the client requests `period=week`
 - **THEN** the body is `{ "available": false, "reason": "sessions_unsupported" }`, and the `warn` line names
   `trace_id`
 
 #### Scenario: deployment_price hidden by an allowlist
 
-- **GIVEN** the caller's schema lists the session fields but not `deployment_price`
+- **GIVEN** the request reads the log, and the caller's schema lists the session fields but not `deployment_price`
 - **WHEN** the client requests `period=week`
 - **THEN** the body is `{ "available": false, "reason": "sessions_unsupported" }`, no query is sent, and the `warn`
   line names `deployment_price`, not query caller values or `user_hash`
 
+#### Scenario: success hidden by an allowlist
+
+- **GIVEN** the request reads the log, and the caller's schema lists every other session column but not `success`
+- **WHEN** the client requests `period=week`
+- **THEN** the body is available, the sessions are counted by the reduced rule, and no `sessions_unsupported` is
+  answered
+
+#### Scenario: event_kind hidden
+
+- **GIVEN** the request reads the log, and the caller's schema does not list `event_kind`
+- **WHEN** the client requests `period=week`
+- **THEN** the body is available, counted by the reduced rule, without the token fields and `mcpCalls`, and the one
+  `warn` line names `event_kind` once
+
+#### Scenario: A missing session column wins over a missing model-call column
+
+- **GIVEN** the request reads the log, and the caller's schema lists neither `trace_id` nor `success`
+- **WHEN** the client requests `period=week`
+- **THEN** the body is `{ "available": false, "reason": "sessions_unsupported" }`, no query is sent, and the `warn`
+  line names `trace_id` and not `success`
+
 #### Scenario: Budget without budget columns
 
-- **GIVEN** the caller's schema lists the session columns but not `budget_cost_object`, `budget_policy` and
-  `budget_outcome`
+- **GIVEN** the request reads the log, and the caller's schema lists the session columns but not `budget_cost_object`,
+  `budget_policy` and `budget_outcome`
 - **WHEN** the client requests a budget's sessions
 - **THEN** the body is `{ "available": false, "reason": "budget_unsupported" }` and no query is executed
 
 #### Scenario: Missing session columns are reported first
 
-- **GIVEN** the caller's schema lists neither the session columns nor the budget columns
+- **GIVEN** the request reads the log, and the caller's schema lists neither the session columns nor the budget columns
 - **WHEN** the client requests a budget's sessions
 - **THEN** the body is `{ "available": false, "reason": "sessions_unsupported" }`
 
 #### Scenario: A failed schema read
 
-- **WHEN** ADAS answers the schema read with `403` or `404` (or with `502`)
+- **WHEN** ADAS answers the schema read of `dial_usage_log` with `403` or `404` (or with `502`)
 - **THEN** the body is `{ "available": false, "reason": "forbidden" }`, logged at `warn` with the grant hint (or
   `{ "available": false, "reason": "unavailable" }`, logged at `error`), and no query is executed
+
+#### Scenario: A later page on the log reads no schema
+
+- **GIVEN** a cursor from a log first page
+- **WHEN** the client requests the next page
+- **THEN** ADAS receives no schema read of `dial_usage_log` or `user_sessions_daily`, only the page query and, when the
+  first page read it, the MCP count
+
+### Requirement: Sessions without the model-call columns
+
+On the log, a user-scope sessions read SHALL NOT need `event_kind`, `success`, `deployment` or `budget_outcome`. When
+the caller's schema lacks any of them, the route SHALL count a row with a `deployment_price`, or with a non-empty
+`budget_outcome` when the schema lists it, and leave out the failed-call branch. A first page SHALL then log one
+`warn`. Budget reads and the rollup SHALL NOT change.
+
+#### Scenario: success hidden
+
+- **GIVEN** a user-scope request on the log, a caller's schema that lists every session column and `event_kind`,
+  `deployment` and `budget_outcome` but not `success`, and one session with a priced call, a call its budget refused
+  (`budget_outcome` `exhausted`, no price) and a failed call (`success = false`, no price, no budget outcome)
+- **WHEN** the client requests `period=week`
+- **THEN** the body is available, the session's `requests` counts the priced and the refused call and not the failed
+  one, the body has no field it would not have with the full schema, and one `warn` line says that failed calls
+  without a price are not counted and names `success`
+
+#### Scenario: budget_outcome hidden
+
+- **GIVEN** the calls of "success hidden", and a caller's schema that lists every session column but not
+  `budget_outcome`
+- **WHEN** the client requests `period=week`
+- **THEN** the session's `requests` counts the priced call only, and the `warn` line names `budget_outcome`
+
+#### Scenario: Each model-call column alone
+
+- **GIVEN** a caller's schema that lists every session column and every model-call column but one, for each of
+  `event_kind`, `success` and `deployment`
+- **WHEN** the client requests `period=week`
+- **THEN** each body is available, the failed call without a price is not counted, and each `warn` line names the one
+  missing column
+
+#### Scenario: Every model-call column listed
+
+- **GIVEN** a caller's schema that lists every session column and every model-call column
+- **WHEN** the client requests `period=week`
+- **THEN** the documents, the body and the log lines are those of the full rule, with no `warn` about the rule
+
+#### Scenario: One warn line for every optional column
+
+- **GIVEN** a user-scope request on the log whose schema lists neither `event_kind` nor `mcp_method`
+- **WHEN** the client requests `period=week`
+- **THEN** exactly one `warn` line is logged for the optional columns: it says that failed calls without a price are
+  not counted and that `promptTokens`, `cachedPromptTokens` and `mcpCalls` are omitted, and it names `event_kind` once
+  and `mcp_method`
+
+#### Scenario: A budget read is unaffected
+
+- **GIVEN** a budget request on the log whose schema lists the session and budget columns but not `success`
+- **WHEN** the client requests the budget's sessions
+- **THEN** its documents are those of a schema that lists `success`, and no `warn` line about the model-call rule is
+  logged
+
+#### Scenario: The rollup path is unaffected
+
+- **GIVEN** a request that reads `user_sessions_daily`
+- **WHEN** the sessions are returned
+- **THEN** no schema of `dial_usage_log` is read, and the rollup documents name none of `event_kind`, `success`,
+  `deployment` and `budget_outcome` beyond the budget columns of a budget request
+
+### Requirement: Reduced model-call documents
+
+A reduced user-scope page, totals, daily or day-bounds document on the log SHALL be the full one with its model-call
+`or` replaced: by an `or` of the priced-row condition and `budget_outcome` `ne` `''` when the schema lists
+`budget_outcome`, otherwise by the priced-row condition alone. Nothing else in the document SHALL change, and the MCP
+count SHALL NOT change.
+
+#### Scenario: With budget_outcome
+
+- **GIVEN** a user-scope request on the log whose schema lists `budget_outcome` but not `success`
+- **WHEN** its session page document is sent
+- **THEN** the conjunct after the own-rows predicate is:
+
+```json
+{
+  "op": "or",
+  "args": [
+    { "op": "ne", "args": [{ "type": "field", "name": "deployment_price" }, { "type": "value", "value_type": "null", "value": null }] },
+    { "op": "ne", "args": [{ "type": "field", "name": "budget_outcome" }, { "type": "value", "value_type": "string", "value": "" }] }
+  ]
+}
+```
+
+  and the document is otherwise the full one
+
+#### Scenario: Without budget_outcome
+
+- **GIVEN** a user-scope request on the log whose schema does not list `budget_outcome`
+- **WHEN** its session page, totals, daily and day-bounds documents are sent
+- **THEN** each has
+  `{ "op": "ne", "args": [{ "type": "field", "name": "deployment_price" }, { "type": "value", "value_type": "null", "value": null }] }`
+  as that conjunct, which is the user-scope condition the log documents had before failed calls were counted
+
+#### Scenario: No hidden column is named
+
+- **GIVEN** a reduced schema that lacks a set of the four model-call columns
+- **WHEN** the documents of the first page and of a later page are inspected
+- **THEN** none of them names a column of that set
 
 ### Requirement: Usage sessions unavailable states
 
 The route SHALL use the reasons of "Unavailable states": `not_configured` when `ANALYTICS_URL` is unset, with no
 outbound call; `forbidden` for `401`, `403` or `404` to a required query, or `400` to one (an ADAS that cannot run
 the own-rows filter), never retried without it; `unavailable` for a timeout, a network error, a `5xx`, a window with
-more (date, session) pairs than the day-bounds reads hold, or any other unexpected response.
+more (date, session) pairs than the day-bounds reads hold, or any other unexpected response. On a later page (a request
+with `cursor`) a `400` to the page query SHALL be `unavailable`, not `forbidden` (Later session pages).
 
 #### Scenario: Not configured
 
@@ -2896,17 +3697,24 @@ more (date, session) pairs than the day-bounds reads hold, or any other unexpect
 - **THEN** the body is `{ "available": false, "reason": "unavailable" }`, not `forbidden`, because ADAS has already
   run the own-rows filter for this caller
 
+#### Scenario: A later page is rejected
+
+- **GIVEN** a request with a valid `cursor`
+- **WHEN** ADAS answers its page query with `400`
+- **THEN** the body is `{ "available": false, "reason": "unavailable" }` and one `error` line names the ADAS status
+
 ### Requirement: Usage sessions fixed queries
 
-The route SHALL send only constant documents: the session page (with or without the two token sums, by the schema),
+On the log the route SHALL send only the documents below: the session page (with or without the two token sums, by the
+schema, and varied only as "Session page documents for a sort and a cursor" states),
 the window totals grouped by whether a row has a session id, the per-day distinct sessions, the per-day first and last
 request of each session for ranges of whole days, and the MCP count of the listed sessions. Each carries the own-rows predicate
 right after the window bounds.
 
 #### Scenario: The session page document
 
-- **GIVEN** the window `2026-11-30T00:00:00.000Z` to `2026-12-02T10:00:00.000Z`, no budget, and a schema without the
-  token columns
+- **GIVEN** the window `2026-11-30T00:00:00.000Z` to `2026-12-02T10:00:00.000Z`, no budget, the log path, and a schema
+  without the token columns
 - **WHEN** the session page query is sent to `POST /v1/queries/execute`
 - **THEN** the body is:
 
@@ -2920,7 +3728,21 @@ right after the window bounds.
       { "op": "ge", "args": [{ "type": "field", "name": "request_time" }, { "type": "value", "value_type": "timestamp", "value": "1795996800000" }] },
       { "op": "lt", "args": [{ "type": "field", "name": "request_time" }, { "type": "value", "value_type": "timestamp", "value": "1796205600000" }] },
       { "op": "eq", "args": [{ "type": "field", "name": "user_hash" }, { "type": "param", "name": "caller.user_hash" }] },
-      { "op": "ne", "args": [{ "type": "field", "name": "deployment_price" }, { "type": "value", "value_type": "null", "value": null }] },
+      {
+        "op": "or",
+        "args": [
+          { "op": "ne", "args": [{ "type": "field", "name": "deployment_price" }, { "type": "value", "value_type": "null", "value": null }] },
+          { "op": "ne", "args": [{ "type": "field", "name": "budget_outcome" }, { "type": "value", "value_type": "string", "value": "" }] },
+          {
+            "op": "and",
+            "args": [
+              { "op": "in", "args": [{ "type": "field", "name": "event_kind" }, { "type": "array", "items": [{ "type": "value", "value_type": "string", "value": "llm_call" }, { "type": "value", "value_type": "string", "value": "embedding" }] }] },
+              { "op": "eq", "args": [{ "type": "field", "name": "success" }, { "type": "value", "value_type": "boolean", "value": "false" }] },
+              { "op": "eq", "args": [{ "type": "fn", "name": "starts_with", "args": [{ "type": "field", "name": "deployment" }, { "type": "value", "value_type": "string", "value": "applications/" }] }, { "type": "value", "value_type": "boolean", "value": "false" }] }
+            ]
+          }
+        ]
+      },
       { "op": "ne", "args": [{ "type": "field", "name": "usage_client_identity.client_session_id" }, { "type": "value", "value_type": "string", "value": "" }] }
     ]
   },
@@ -2949,8 +3771,8 @@ right after the window bounds.
 - **GIVEN** a schema that lists `prompt_tokens`, `cached_prompt_tokens` and `event_kind`
 - **WHEN** the session page query is sent
 - **THEN** it is the document above with two more columns,
-  `sum(if(equals(event_kind, 'embedding'), 0, prompt_tokens))` as `usage_prompt_tokens` and the same over
-  `cached_prompt_tokens` as `usage_cached_tokens`, and is otherwise identical
+  `sum(if(equals(event_kind, 'embedding'), 0, if(not_empty(to_string(deployment_price)), prompt_tokens, 0)))` as
+  `usage_prompt_tokens` and the same over `cached_prompt_tokens` as `usage_cached_tokens`, and is otherwise identical
 
 #### Scenario: The totals document
 
@@ -2972,48 +3794,75 @@ right after the window bounds.
   and the text of `min` and of `max` of `request_time`, groups by the day and the session id, sorts by both ascending,
   and asks for at most 1000 rows at offset `0`
 
+#### Scenario: The budget documents
+
+- **WHEN** the page, totals, daily or day-bounds query is sent for a budget
+- **THEN** its filter has the budget's conjuncts in place of the model-call `or`, and no price conjunct
+
 #### Scenario: The MCP count document
 
 - **GIVEN** a page that lists sessions `a` and `b`
 - **WHEN** the MCP count query is sent
 - **THEN** its filter is the window bounds, the own-rows predicate, `event_kind = 'mcp'`, `mcp_method = 'tools/call'`
   and the session id `in` `['a', 'b']`, with no budget and no price conjunct; it groups by the session id, counts
-  rows and asks for at most 100 rows
+  rows and asks for at most as many rows as the request's `limit` (100 by default)
 
 #### Scenario: Only bound values vary
 
-- **WHEN** the documents of two requests for different periods, or of two users at the same instant, are compared
+- **WHEN** the documents of two requests for different periods, or of two users at the same instant, with the same
+  `sort`, `limit` and no `cursor`, are compared
 - **THEN** they differ only in the timestamp literals, and in budget scope in the cost object and policy literals;
   the MCP document also in the session ids the page returned
 
-### Requirement: Usage sessions bounded work
+### Requirement: Usage sessions bounded calls
 
-Each ADAS call SHALL be aborted after `ANALYTICS_TIMEOUT_MS`. A sessions request SHALL make no retries and at most ten
-ADAS calls in three sequential steps: the schema read; the page, totals and daily queries together; then the MCP count
-and the day-bounds reads together. Pages SHALL be bounded: 101 session rows, 2 totals rows, 31 daily rows, 1000 rows
-per day-bounds read with at most 5 such reads, and 100 MCP rows.
+Each ADAS call SHALL be aborted after `ANALYTICS_TIMEOUT_MS`. A sessions request SHALL make no retries and at most eleven
+ADAS calls in four sequential steps, at most 4 in flight at once (Concurrent ADAS calls per request); a later page at most
+two in two steps (Later session pages). Pages SHALL be bounded: `limit` + 1 session rows (at most 201), 2 totals rows, 31
+daily rows, 1000 rows per day-bounds read with at most 5 ranges, and `limit` MCP rows (at most 200).
 
-#### Scenario: Five calls in three steps
+#### Scenario: The steps on the log
 
-- **GIVEN** a caller's schema that lists the session, token and `event_kind` columns but not `mcp_method`, sessions in
-  the window, and fewer than 1000 (date, session) pairs
+- **GIVEN** the request reads the log
+- **WHEN** the sessions are built
+- **THEN** the steps are the rollup schema read; the log schema read; the page, totals and daily queries together; then
+  the MCP count and the day-bounds reads together
+
+#### Scenario: The worst case on the rollup
+
+- **GIVEN** the rollup path, a whole-window day-bounds read that comes back full, and five planned ranges
+- **WHEN** the sessions are built
+- **THEN** ADAS receives eleven calls in four steps: the schema read; the page, totals and day-bounds queries; the
+  per-day distinct sessions and the MCP sum; the five ranges
+
+#### Scenario: Six calls in four steps on the log
+
+- **GIVEN** no `user_sessions_daily` for the caller, a log schema that lists the session, token and `event_kind` columns
+  but not `mcp_method`, sessions in the window, and fewer than 1000 (date, session) pairs
 - **WHEN** the client requests `period=month`
-- **THEN** ADAS receives the schema read, then the page, totals and daily queries (each sent before the first is
-  answered), then one day-bounds read, and no other request
+- **THEN** ADAS receives the rollup schema read, the log schema read, then the page, totals and daily queries (each sent
+  before the first is answered), then one day-bounds read, and no other request
 
-#### Scenario: Six calls in three steps
+#### Scenario: Seven calls in four steps on the log
 
-- **GIVEN** a caller's schema that lists the session, token, `event_kind` and `mcp_method` columns, sessions in the
-  window, and fewer than 1000 (date, session) pairs
+- **GIVEN** no `user_sessions_daily` for the caller, a log schema that lists the session, token, `event_kind` and
+  `mcp_method` columns, sessions in the window, and fewer than 1000 (date, session) pairs
 - **WHEN** the client requests `period=month`
-- **THEN** ADAS receives the schema read, then the page, totals and daily queries, then the MCP count and one
-  day-bounds read (each sent before the first is answered), and no other request
+- **THEN** ADAS receives the rollup schema read, the log schema read, then the page, totals and daily queries, then the
+  MCP count and one day-bounds read (each sent before the first is answered), and no other request
 
 #### Scenario: No MCP call without its columns
 
-- **GIVEN** a caller's schema without `event_kind` or without `mcp_method`, and no session in the window
+- **GIVEN** the log path, a log schema without `mcp_method`, and no session in the window
 - **WHEN** the client requests `period=month`
-- **THEN** the request makes exactly four ADAS calls in two steps
+- **THEN** the request makes exactly five ADAS calls in three steps
+
+#### Scenario: Four calls on the rollup without a session
+
+- **GIVEN** the rollup path and no session in the window
+- **WHEN** the client requests `period=month`
+- **THEN** the request makes exactly four ADAS calls in two steps: the rollup schema read, then the page, totals and
+  day-bounds queries
 
 ### Requirement: Usage sessions of one day
 
@@ -3058,37 +3907,46 @@ the `daily` entry) SHALL count only that date's rows, by the rules of a period r
 - **WHEN** the client requests that date with that budget
 - **THEN** the session's figures count only that budget's paid calls of that date, and the body has `budget`
 
-### Requirement: Usage sessions of one day are bounded
+### Requirement: Usage sessions of one day make bounded calls
 
 A `date` request SHALL send the same constant documents as a `period` request, differing only in the timestamp
-literals of its window, read at most one day-bounds range, and so make at most six ADAS calls in the three steps of
-"Usage sessions bounded work". A requested date with 1000 or more sessions SHALL answer `unavailable` as any date that
-fills a day-bounds page does.
+literals of its window, read at most one day-bounds range, and so make at most seven ADAS calls on either source, in
+the steps of "Usage sessions bounded calls". A requested date with 1000 or more sessions SHALL answer
+`unavailable` as any date that fills a day-bounds page does.
 
 #### Scenario: A day's documents
 
 - **GIVEN** the request instant `2026-11-18T14:05:09.120Z` and `date=2026-11-17`
-- **WHEN** the session page, totals, daily and day-bounds documents are built, in user and in budget scope
+- **WHEN** the session page, totals, daily and day-bounds documents are built, in user and in budget scope, on either
+  source
 - **THEN** each equals the document of `period=month` at that instant with the lower bound `1794873600000` and the
   upper bound `1794960000000` in place of the month's, and is otherwise byte-identical
 
-#### Scenario: Six calls for a day
+#### Scenario: Seven calls for a day on the log
 
-- **GIVEN** a caller's schema that lists the session, token, `event_kind` and `mcp_method` columns, and sessions on the
-  requested date
+- **GIVEN** no `user_sessions_daily` for the caller, a log schema that lists the session, token, `event_kind` and
+  `mcp_method` columns, and sessions on the requested date
 - **WHEN** the client requests `date=2026-12-01`
-- **THEN** ADAS receives the schema read, then the page, totals and daily queries, then the MCP count and exactly one
-  day-bounds read covering `2026-12-01T00:00:00.000Z` to `2026-12-02T00:00:00.000Z`, and no other request
+- **THEN** ADAS receives the rollup schema read, the log schema read, then the page, totals and daily queries, then the
+  MCP count and exactly one day-bounds read covering `2026-12-01T00:00:00.000Z` to `2026-12-02T00:00:00.000Z`, and no
+  other request
+
+#### Scenario: Five calls for a day on the rollup
+
+- **GIVEN** the rollup path with `mcp_tool_calls` listed, and sessions on the requested date
+- **WHEN** the client requests `date=2026-12-01`
+- **THEN** ADAS receives the rollup schema read, then the page, totals and one day-bounds query covering that date, then
+  the MCP sum, and no other request
 
 #### Scenario: A day without sessions
 
 - **GIVEN** no counted row with a session id on the requested date
 - **WHEN** the client requests that date
-- **THEN** no day-bounds read and no MCP count is sent, and the `daily` entry reads `sessions: 0` and `durationMs: 0`
+- **THEN** no range read and no MCP count is sent, and the `daily` entry reads `sessions: 0` and `durationMs: 0`
 
 #### Scenario: A day that fills a page
 
-- **GIVEN** the daily series counts 1000 sessions on the requested date
+- **GIVEN** 1000 sessions on the requested date
 - **WHEN** the client requests that date
 - **THEN** the body is `{ "available": false, "reason": "unavailable" }`, one `error` line gives the pair count and the
   limit, and no range is read
@@ -3113,24 +3971,35 @@ of session results. No cache key, TTL or invalidation applies.
 
 The route SHALL have operationId `getUserUsageSessions`, tag `user`, a query DTO whose optional `period` uses the
 named enum `UsageHistoryPeriod` and whose optional `date` is a string with the pattern `^\d{4}-\d{2}-\d{2}$` and no
-`format`, and the response DTO `UserUsageSessionsResponseDto`, in which `available` is required, `reason` uses the
+`format`, whose optional `cursor` is a string with the pattern `^[A-Za-z0-9_-]+$` and at most 8192 characters, whose
+optional `limit` is an integer from 1 to 200 with the default 100, and whose optional `sort` uses the named enum
+`UsageSessionsSort`, and the response DTO `UserUsageSessionsResponseDto` with an optional string `nextCursor`, in which `available` is required, `reason` uses the
 named enum `UsageSessionsUnavailableReason`, and `period` is the sessions route's own `UsageSessionsWindowDto` with an
 optional `name` (`UsageHistoryPeriod`), an optional `date` and the required `from` and `to`. It SHALL document `200`,
-`400` and `401`, and the `400` description SHALL name the `period`/`date` rules.
+`400` and `401`, and the `400` description SHALL name the `period`/`date` rules and the `cursor`, `limit` and `sort`
+rules.
 
 #### Scenario: Generated client exposes the operation
 
 - **WHEN** `npm run openapi` regenerates the client
 - **THEN** the generated `UserApi` has `getUserUsageSessions` taking the optional `period`, `date` (typed `string`, not
-  `Date`), `costObject` and `policy`, returning a typed `UserUsageSessionsResponseDto` with no `any` in the endpoint
+  `Date`), `costObject`, `policy`, `budget`, `cursor` (`string`), `limit` (`number`) and `sort` (`UsageSessionsSort`),
+  returning a typed `UserUsageSessionsResponseDto` with an optional `nextCursor: string` and no `any` in the endpoint
   signature
+
+#### Scenario: The sort enum
+
+- **WHEN** the OpenAPI document is generated
+- **THEN** `UsageSessionsSort` lists `latest_desc`, `latest_asc`, `spend_desc`, `spend_asc`, `requests_desc` and
+  `requests_asc`, and no other operation references it
 
 #### Scenario: The other usage operations are unchanged
 
-- **WHEN** the regenerated OpenAPI document is compared with the previous one
-- **THEN** `getUserUsageHistory`, `getUserUsageTotals`, their DTO schemas (`UsageHistoryWindowDto` included),
-  `UsageHistoryPeriod` and `UsageHistoryUnavailableReason` are byte-identical, and `UsageSessionsUnavailableReason` lists `not_configured`, `unavailable`, `forbidden`,
-  `budget_unsupported` and `sessions_unsupported`
+- **WHEN** the OpenAPI document is generated
+- **THEN** `getUserUsageHistory` and `getUserUsageTotals` reference no schema of the sessions route
+  (`UsageSessionsWindowDto` and `UsageSessionsUnavailableReason` included) and take no `date`, the sessions route
+  references neither `UsageHistoryWindowDto` nor `UsageHistoryUnavailableReason`, and `UsageSessionsUnavailableReason`
+  lists `not_configured`, `unavailable`, `forbidden`, `budget_unsupported` and `sessions_unsupported`
 
 #### Scenario: No frontend caller
 
@@ -3148,8 +4017,8 @@ generated client, and neither property SHALL change an operation, parameter, rea
 
 - **WHEN** `npm run openapi` regenerates the client
 - **THEN** `UsageHistoryDailyEntryDto` has `byClient?: { [key: string]: number }`, `UsageSessionsDailyEntryDto` has
-  `durationMs: number`, `getUserUsageHistory` keeps its parameters and return type, and `getUserUsageSessions` keeps
-  its return type
+  `durationMs: number`, and neither property changes the parameters or the return type of `getUserUsageHistory` and
+  `getUserUsageSessions`
 
 #### Scenario: Other schemas unchanged
 
@@ -3162,7 +4031,7 @@ generated client, and neither property SHALL change an operation, parameter, rea
 The route SHALL NOT be gated by `ENABLED_FEATURES` or `ENABLED_FEATURES_ROLES`; only `ANALYTICS_URL` enables it. It
 SHALL log each unavailable outcome once: `warn` for `forbidden`, `budget_unsupported`, `sessions_unsupported` and an
 omitted optional field, `error` for `unavailable`, with the period (or the date of a `date` request) and the ADAS
-outcome as "Feature exposure and observability" defines it, never the token or row values.
+outcome as "Feature exposure and observability" defines it, never the token, row values or the cursor.
 
 #### Scenario: Unavailable outcome is logged
 
@@ -3190,6 +4059,291 @@ outcome as "Feature exposure and observability" defines it, never the token or r
 - **THEN** it adds no user-visible string, i18n key, RTL behavior, accessibility surface, metric or environment
   variable
 
+#### Scenario: A later page never logs its cursor
+
+- **WHEN** a request with `cursor` completes, available or not
+- **THEN** no log line contains the cursor, its key or its session id, and its one `debug` line names the span, the
+  source, the sort and the limit
+
+### Requirement: Usage sessions read source
+
+Before any other ADAS call, a request without `cursor` SHALL read the caller's schema of `user_sessions_daily`; a
+request with `cursor` SHALL read the source the cursor names and SHALL read no schema (Later session pages). When it lists
+every column the request requires (Sessions rollup columns), the request SHALL read that rollup and never
+`dial_usage_log`. Otherwise it SHALL read `dial_usage_log` as the other sessions requirements state. The source is chosen
+per first page, and every later page of that walk keeps it.
+
+#### Scenario: The rollup is listed
+
+- **GIVEN** the caller's schema of `user_sessions_daily` lists every required column of a user-scope request
+- **WHEN** the caller requests `period=month`
+- **THEN** every query names the entity `user_sessions_daily`, and the request neither reads the schema of
+  `dial_usage_log` nor queries it
+
+#### Scenario: The rollup is not in the caller's catalog
+
+- **GIVEN** ADAS answers the schema read of `user_sessions_daily` with `404`, because the catalog was not imported or
+  the caller has no grant on it
+- **WHEN** the caller requests `period=month`
+- **THEN** the request continues as on the log path, its documents and body are those of the log path, and no `warn` or
+  `error` line is logged for the choice
+
+#### Scenario: A required rollup column is hidden
+
+- **GIVEN** the caller's schema of `user_sessions_daily` is readable, but a `columns` allowlist leaves out `trace_ids`
+- **WHEN** the caller requests `period=week`
+- **THEN** the request reads the log path, and one `warn` line names `user_sessions_daily`, `trace_ids` and the period
+
+#### Scenario: A budget's sessions without the rollup's budget columns
+
+- **GIVEN** the caller's schema of `user_sessions_daily` lists the user-scope columns but not `budget_assignment`
+- **WHEN** the caller requests `period=month&budget=engineering/alice`
+- **THEN** that request reads the log path and logs one `warn` naming `budget_assignment`, while the caller's user-scope
+  sessions still read the rollup
+
+#### Scenario: The rollup schema read is refused
+
+- **GIVEN** ADAS answers the schema read of `user_sessions_daily` with `401` or `403`
+- **WHEN** the caller requests `period=today`
+- **THEN** the body is `{ "available": false, "reason": "forbidden" }`, no other ADAS call is made, and one `warn` line
+  names the grant hint and contains no token
+
+#### Scenario: The rollup schema read fails
+
+- **GIVEN** ADAS answers the schema read of `user_sessions_daily` with `503`, or does not answer within
+  `ANALYTICS_TIMEOUT_MS`
+- **WHEN** the caller requests `period=today`
+- **THEN** the body is `{ "available": false, "reason": "unavailable" }`, no query is sent on either table, and one
+  `error` line names the period and the ADAS outcome
+
+#### Scenario: The source is logged
+
+- **WHEN** a sessions request has chosen its source
+- **THEN** one `debug` line names the span and the entity read, and no line carries the token or a row value
+
+### Requirement: Sessions rollup columns
+
+On the rollup path the BFF SHALL require `user_hash`, `day`, `client_session_id`, `client_session_source`,
+`root_client_type`, `first_request_at`, `last_request_at`, `model_calls`, `spend` and `trace_ids`; with a budget also
+`budget_outcome` and `budget_policy`, and `budget_cost_object` for `costObject` with `policy` or `budget_assignment` for
+`budget`. `prompt_tokens` with `cached_prompt_tokens`, and `mcp_tool_calls`, SHALL be optional.
+
+#### Scenario: Token columns hidden on the rollup
+
+- **GIVEN** the caller's schema of `user_sessions_daily` lists the required columns but not `cached_prompt_tokens`
+- **WHEN** the caller requests `period=week`
+- **THEN** the request reads the rollup, no session has `promptTokens` or `cachedPromptTokens`, and one `warn` line
+  names `user_sessions_daily` and `cached_prompt_tokens`
+
+#### Scenario: MCP column hidden on the rollup
+
+- **GIVEN** the caller's schema of `user_sessions_daily` lists the required columns but not `mcp_tool_calls`
+- **WHEN** the caller requests `period=week`
+- **THEN** the request reads the rollup, no MCP query is sent, no session has `mcpCalls`, and one `warn` line names
+  `mcp_tool_calls`
+
+#### Scenario: No log column on the rollup
+
+- **WHEN** any sessions document of the rollup path is inspected
+- **THEN** it names none of `request_time`, `deployment_price`, `trace_id`, `event_kind`, `mcp_method` or a
+  `usage_client_identity.*` field
+
+### Requirement: Sessions rollup figures
+
+On the rollup a session SHALL be its counted rows with one `client_session_id`: `requests` the sum of `model_calls`,
+`spend` of `spend`, `turns` the distinct trace ids merged from `trace_ids`, `firstRequestAt` the earliest
+`first_request_at`, `lastRequestAt` the latest `last_request_at`, `client` the largest `root_client_type`, and the token
+sums those of the rollup's token columns.
+
+#### Scenario: A session over two days and two budgets
+
+- **GIVEN** a session whose trace `t1` has model calls on `2026-12-01` paid by budget `A` and on `2026-12-02` paid by
+  budget `B`, and whose trace `t2` has one call on `2026-12-02`
+- **WHEN** the user-scope sessions of the month are returned from the rollup
+- **THEN** the session reads `turns: 2`, and `totals.turns` is `2`
+
+#### Scenario: The root client names the session
+
+- **GIVEN** a chat conversation whose root calls are labelled `chat` and whose nested calls with the conversation id are
+  labelled `chat` by the rollup, although the enrichment labelled one of them `claudecode`
+- **WHEN** the sessions are returned from the rollup
+- **THEN** the session's `client` is `chat`
+
+#### Scenario: Wider times on the rollup
+
+- **GIVEN** a session row whose model call was at `09:00:10.000Z`, and the application's own call of the same row key at
+  `09:00:00.000Z`
+- **WHEN** the sessions are returned from the rollup
+- **THEN** `firstRequestAt` is `09:00:00.000Z`, while the log path reads `09:00:10.000Z`, and that date's `durationMs`
+  includes the 10 seconds
+
+### Requirement: Fixed sessions rollup documents
+
+On the rollup the route SHALL send only the documents below on `user_sessions_daily`: the page (varied only as "Session
+page documents for a sort and a cursor" states), the totals, the (day,
+session) bounds, the per-day distinct sessions and the MCP sum. Each filter SHALL start with the own-rows predicate, then
+the window on `day`, then the budget's conjuncts, `model_calls <> 0` and, except the totals, a non-empty session id. The
+MCP sum SHALL instead have the session `in` list and `mcp_tool_calls <> 0`.
+
+#### Scenario: The rollup page document
+
+- **GIVEN** the window `2026-11-30T00:00:00.000Z` to `2026-12-02T10:00:00.000Z`, no budget, and a schema without the
+  token columns
+- **WHEN** the session page query is sent to `POST /v1/queries/execute`
+- **THEN** the body is:
+
+```json
+{
+  "entity": "user_sessions_daily",
+  "mode": "aggregate",
+  "filter": {
+    "op": "and",
+    "args": [
+      { "op": "eq", "args": [{ "type": "field", "name": "user_hash" }, { "type": "param", "name": "caller.user_hash" }] },
+      { "op": "ge", "args": [{ "type": "field", "name": "day" }, { "type": "value", "value_type": "timestamp", "value": "1795996800000" }] },
+      { "op": "lt", "args": [{ "type": "field", "name": "day" }, { "type": "value", "value_type": "timestamp", "value": "1796205600000" }] },
+      { "op": "ne", "args": [{ "type": "field", "name": "model_calls" }, { "type": "value", "value_type": "integer", "value": "0" }] },
+      { "op": "ne", "args": [{ "type": "field", "name": "client_session_id" }, { "type": "value", "value_type": "string", "value": "" }] }
+    ]
+  },
+  "select": [
+    { "expr": { "type": "field", "name": "client_session_id" }, "as": "usage_session_id" },
+    { "expr": { "type": "fn", "name": "max", "args": [{ "type": "field", "name": "client_session_source" }] }, "as": "usage_session_source" },
+    { "expr": { "type": "fn", "name": "max", "args": [{ "type": "field", "name": "root_client_type" }] }, "as": "usage_client" },
+    { "expr": { "type": "fn", "name": "to_string", "args": [{ "type": "fn", "name": "min", "args": [{ "type": "field", "name": "first_request_at" }] }] }, "as": "usage_first_request" },
+    { "expr": { "type": "fn", "name": "to_string", "args": [{ "type": "fn", "name": "max", "args": [{ "type": "field", "name": "last_request_at" }] }] }, "as": "usage_latest_request" },
+    { "expr": { "type": "fn", "name": "max", "args": [{ "type": "field", "name": "last_request_at" }] }, "as": "usage_latest_request_rank" },
+    { "expr": { "type": "fn", "name": "array_length", "args": [{ "type": "fn", "name": "groupUniqArrayArray", "args": [{ "type": "field", "name": "trace_ids" }] }] }, "as": "usage_turns" },
+    { "expr": { "type": "fn", "name": "sum", "args": [{ "type": "field", "name": "model_calls" }] }, "as": "usage_requests" },
+    { "expr": { "type": "fn", "name": "to_string", "args": [{ "type": "fn", "name": "sum", "args": [{ "type": "field", "name": "spend" }] }] }, "as": "usage_spend" }
+  ],
+  "group_by": ["usage_session_id"],
+  "sort": [
+    { "field": "usage_latest_request_rank", "dir": "desc" },
+    { "field": "usage_session_id", "dir": "asc" }
+  ],
+  "page": { "type": "offset", "offset": 0, "limit": 101 }
+}
+```
+
+#### Scenario: The rollup page with tokens
+
+- **GIVEN** a schema that lists `prompt_tokens` and `cached_prompt_tokens`
+- **WHEN** the rollup page query is sent
+- **THEN** it is the document above with `sum(prompt_tokens)` as `usage_prompt_tokens` and `sum(cached_prompt_tokens)`
+  as `usage_cached_tokens` added, and is otherwise identical
+
+#### Scenario: A budget instance on the rollup
+
+- **WHEN** the rollup page query is sent for `budget=engineering/alice`
+- **THEN** after the window its filter has `budget_assignment = 'engineering/alice'` or (`budget_assignment = ''` and
+  `budget_policy = 'engineering/alice'`), then `budget_outcome = 'paid'`, and no `IS NULL` test of `budget_assignment`
+
+#### Scenario: The rollup MCP document
+
+- **GIVEN** a page that lists sessions `a` and `b`
+- **WHEN** the MCP query is sent
+- **THEN** its filter is the own-rows predicate, the window on `day`, the session id `in` `['a', 'b']` and
+  `mcp_tool_calls <> 0`, with no budget conjunct and no `model_calls` conjunct; it sums `mcp_tool_calls` per session id
+  and asks for at most as many rows as the request's `limit` (100 by default)
+
+#### Scenario: The rollup goldens
+
+- **WHEN** the rollup sessions documents of a period and a date, in user scope and for both ways of naming a budget, are
+  built with the same `sort`, `limit` and no `cursor`
+- **THEN** each equals its entry in a golden file of its own, and they differ between requests only in the timestamp
+  literals, the budget literals and the MCP session ids
+
+### Requirement: Sessions rollup day reads
+
+On the rollup the route SHALL read the (day, session) bounds over the whole window, together with the page and the
+totals, and take both the daily series and `durationMs` from them. A read that returns 1000 rows SHALL NOT be used: the
+route SHALL then read the per-day distinct sessions and the planned ranges of whole days from the rollup, by "Time in
+sessions is read in ranges of whole days".
+
+#### Scenario: An ordinary month in three steps
+
+- **GIVEN** the rollup path, the MCP column listed, sessions in the window and 600 (date, session) pairs
+- **WHEN** the client requests `period=month`
+- **THEN** ADAS receives the schema read of `user_sessions_daily`, then the page, totals and day-bounds queries (each sent
+  before the first is answered), then the MCP sum, and no other request
+
+#### Scenario: A full day-bounds read falls back
+
+- **GIVEN** the rollup path and a day-bounds read over the whole window that returns 1000 rows
+- **WHEN** the sessions are built
+- **THEN** none of its rows is used, the per-day distinct sessions query is sent beside the MCP sum, the ranges it plans
+  are read, the body equals the one a smaller window read would give, and one `log` line names the full read
+
+#### Scenario: Daily series from the day bounds
+
+- **GIVEN** day-bounds rows for sessions `a` and `b` on `2026-12-01` and for `a` on `2026-12-03`, in a window of four dates
+- **WHEN** the sessions are built
+- **THEN** `daily` reads `sessions` `2`, `0`, `1` and `0`, and each `durationMs` sums that date's spans
+
+#### Scenario: Failures of the rollup queries
+
+- **GIVEN** the rollup path
+- **WHEN** ADAS answers the page, totals or whole-window day-bounds query with `400` (or a per-day or range query after
+  them with `400`)
+- **THEN** the body is `{ "available": false, "reason": "forbidden" }` with the own-rows hint (or `unavailable`, not
+  `forbidden`)
+
+### Requirement: Same sessions on both sources
+
+The same calls SHALL give the same sessions, pages, totals, `withoutSession`, daily series and MCP counts on both
+sources, except
+the session times (Sessions rollup figures), a session's `client`, priced calls the rollup does not count (Priced
+calls outside the rollup's model calls), and, on a log read with a reduced model-call rule, the failed and refused
+calls that rule leaves out (Sessions without the model-call columns).
+
+#### Scenario: Equal bodies on both sources
+
+- **GIVEN** one set of calls with sessions over two days and two budgets, failed and refused calls, MCP calls, calls
+  without a session, a budget without an assignment and a budget whose policy changed, all ingested on ADAS 0.24.0 or
+  later, and model calls at the first and last instant of each row, and a caller's schema of the log that lists every
+  model-call column
+- **WHEN** the sessions of the month are read from the log and from the rollup, in user scope and for each budget
+- **THEN** the two bodies are equal, field by field, apart from `client`
+
+#### Scenario: A reduced log read counts fewer failed calls
+
+- **GIVEN** the calls of "Equal bodies on both sources", and a caller's schema of the log that does not list `success`
+- **WHEN** the user-scope sessions of the month are read from the log and from the rollup
+- **THEN** the log body counts no failed call without a price or a budget outcome, and differs from the rollup's only
+  in the figures of those calls and in `client`
+
+#### Scenario: A session with only MCP calls
+
+- **GIVEN** a session whose only calls in the window are MCP tool calls
+- **WHEN** the sessions are returned from either source
+- **THEN** the session is not listed, and its MCP calls count in no figure
+
+#### Scenario: Equal pages on both sources
+
+- **GIVEN** the calls of "Equal bodies on both sources", spread over 250 sessions
+- **WHEN** the client walks the month from the log and from the rollup with the same `sort` and `limit`
+- **THEN** both walks list the same session ids on the same pages in the same order, for every sort
+
+### Requirement: Priced calls outside the rollup's model calls
+
+A priced call without a budget outcome whose `event_kind` is neither `llm_call` nor `embedding` SHALL count on the log
+path and SHALL NOT add a request or a turn on the rollup, where ADAS does not count it among `model_calls`. These are
+Messages and Responses calls ingested before ADAS 0.24.0.
+
+#### Scenario: A Claude Code session ingested before the classifier
+
+- **GIVEN** a Claude Code session in the previous month whose priced `/anthropic/v1/messages` rows have `event_kind` `''`
+  and no budget outcome
+- **WHEN** the sessions of that month are returned
+- **THEN** the log path lists the session, and the rollup path does not
+
+#### Scenario: Such a call in a counted row
+
+- **GIVEN** a rollup row of a session that holds one such priced call and one counted model call
+- **WHEN** the sessions are returned from the rollup
+- **THEN** the row adds both calls' spend, one request and the counted call's turn
+
 ### Requirement: Usage history service specs are organized per concern
 
 The cases of `UsageHistoryService` SHALL live in per-concern spec files in `apps/chat-api/src/usage-history/tests/`:
@@ -3200,10 +4354,14 @@ The cases of `UsageHistoryService` SHALL live in per-concern spec files in `apps
 | `usage-history.service.budget.spec.ts` | `budget scope`, `budget breakdown modes` |
 | `usage-history.service.totals.spec.ts` | `counted rows`, `token totals` |
 | `usage-history.service.rollup.spec.ts` | `read source`, `rollup figures`, `call concurrency` |
+| `usage-history.service.range.spec.ts` | `date range` |
+| `usage-history.service.combined.spec.ts` | `combined reads`, `full combined pages` |
 
-Each file SHALL wrap its blocks in `describe('UsageHistoryService', …)` with the outer setup, which starts a fake ADAS server, freezes `Date` and spies on the logger. Full test names are therefore unchanged.
+Each file SHALL wrap its blocks in `describe('UsageHistoryService', …)` with the outer setup, which starts a fake ADAS
+server, freezes `Date` and spies on the logger. Full test names are therefore unchanged.
 
-`usage-history-service.fixtures.ts` SHALL hold the fake ADAS schemas, queries and request helpers. Every function it exports SHALL declare its return type.
+`usage-history-service.fixtures.ts` SHALL hold the fake ADAS schemas, queries and request helpers. Every function it
+exports SHALL declare its return type.
 
 Splitting SHALL NOT drop, rename or weaken a case.
 
@@ -3213,7 +4371,7 @@ Splitting SHALL NOT drop, rename or weaken a case.
 
 #### Scenario: Each file passes alone
 
-- **WHEN** any one of these five files runs on its own
+- **WHEN** any one of these seven files runs on its own
 - **THEN** all of its cases pass
 
 ### Requirement: Usage read source
@@ -3221,7 +4379,8 @@ Splitting SHALL NOT drop, rename or weaken a case.
 Before any usage query, the history and totals routes SHALL read the caller's schema of `user_usage_hourly`. When it
 lists every column the request's required documents name, the request SHALL read that rollup (the rollup path).
 Otherwise the request SHALL read `dial_usage_log` (the log path), under the other requirements unchanged. The source is
-chosen per request. The sessions route SHALL keep reading `dial_usage_log`.
+chosen per request. The sessions route SHALL choose its own source from `user_sessions_daily` (Usage sessions read
+source).
 
 #### Scenario: The rollup is listed
 
@@ -3276,9 +4435,10 @@ chosen per request. The sessions route SHALL keep reading `dial_usage_log`.
 ### Requirement: Rollup columns
 
 On the rollup path, a document SHALL read `user_usage_hourly` columns instead of the `dial_usage_log` columns that other
-requirements name: `"hour"` instead of `request_time`, `client_type` instead of `usage_client_identity.client_type`,
-`spend` instead of a price column, and the rollup's `prompt_tokens`, `cached_prompt_tokens` and
-`cache_creation_tokens`. `user_hash`, `root_deployment`, `deployment` and the budget columns keep their names.
+requirements name: `"hour"` instead of `request_time`, `root_client_type` where the caller's schema lists it and
+otherwise `client_type` instead of `usage_client_identity.client_type`, `spend` instead of a price column, and the
+rollup's `prompt_tokens`, `cached_prompt_tokens` and `cache_creation_tokens`. `user_hash`, `root_deployment`,
+`deployment` and the budget columns keep their names.
 
 #### Scenario: Required columns of each request
 
@@ -3291,8 +4451,8 @@ requirements name: `"hour"` instead of `request_time`, `client_type` instead of 
 
 #### Scenario: Optional columns do not choose the source
 
-- **GIVEN** the caller's schema of `user_usage_hourly` lists the required columns of a user-scope history but not
-  `client_type` or `cache_creation_tokens`
+- **GIVEN** the caller's schema of `user_usage_hourly` lists the required columns of a user-scope history but neither
+  `client_type` nor `root_client_type`, and not `cache_creation_tokens`
 - **WHEN** the caller requests `period=month`
 - **THEN** the request reads the rollup, `byClient` is left out as when the client-identity enrichment is missing (no
   log line), and `tokens` is left out with one `warn` line naming `cache_creation_tokens`
@@ -3310,6 +4470,40 @@ requirements name: `"hour"` instead of `request_time`, `client_type` instead of 
 - **WHEN** any rollup document is inspected
 - **THEN** it names none of `request_time`, `parent_deployment`, `total_price`, `deployment_price`, `event_kind` or a
   `usage_client_identity.*` field
+
+### Requirement: Root client in the rollup's client breakdown
+
+On the rollup path, when the caller's schema of `user_usage_hourly` lists `root_client_type`, the history's `byClient` and
+`daily[].byClient` SHALL group by it, so a nested call counts under the client that started the request. Otherwise they
+SHALL group by `client_type`. The column SHALL NOT choose the source. This holds in budget scope too, where the log
+path classifies each paid call by its own client, so a budget's `byClient` can differ between the sources.
+
+#### Scenario: A nested call counts under the root's client
+
+- **GIVEN** a chat request whose nested model call the enrichment labels `claudecode`, and a schema of
+  `user_usage_hourly` that lists `root_client_type`
+- **WHEN** the whole history is returned from the rollup
+- **THEN** that call's spend counts under `chat` in `byClient` and in its day's `byClient`
+
+#### Scenario: A budget's paid nested call on both sources
+
+- **GIVEN** a chat request to application `my-app` whose nested `gpt-4o` call budget `A` paid for, labelled
+  `claudecode` by the enrichment
+- **WHEN** budget `A`'s history is returned from a rollup that lists `root_client_type`, and from the log
+- **THEN** the call's spend counts under `chat` on the rollup and under `claudecode` on the log, and `byClient` sums to
+  the same spend on both
+
+#### Scenario: Without the root client column
+
+- **GIVEN** a schema of `user_usage_hourly` that lists `client_type` but not `root_client_type`
+- **WHEN** the history is returned from the rollup
+- **THEN** its client documents group by `client_type` and equal today's golden documents byte for byte
+
+#### Scenario: Only the root client column
+
+- **GIVEN** a schema of `user_usage_hourly` that lists `root_client_type` but not `client_type`
+- **WHEN** the history is returned from the rollup
+- **THEN** `byClient` is present, grouped by `root_client_type`
 
 ### Requirement: Rollup figures
 
@@ -3446,8 +4640,8 @@ it is: calls made since its last refresh, up to about 5 minutes, are not yet cou
 
 ### Requirement: Fixed rollup documents
 
-Every rollup document SHALL be a constant defined in the BFF, varying only as the log documents do (Fixed usage
-queries). It SHALL filter on the window over `"hour"`, the own-rows predicate, the scope's budget conjuncts and, where
+Every document on `user_usage_hourly` SHALL be a constant defined in the BFF, varying only as the log documents do (Fixed
+usage queries); the sessions documents on `user_sessions_daily` follow Fixed sessions rollup documents. It SHALL filter on the window over `"hour"`, the own-rows predicate, the scope's budget conjuncts and, where
 Counted rows on the rollup asks for it, `spend` `ne` a null literal (the token totals) or `deployment` `ne` `''` (the
 whole history's other documents), in that order. It SHALL carry no root-span predicate
 and no `max(request_time)` column.
@@ -3499,18 +4693,19 @@ and no `max(request_time)` column.
 
 - **GIVEN** a rollup client split whose first ranked names are `chat` and `unknown`
 - **WHEN** the per-day client query is sent
-- **THEN** its filter compares `client_type` `in` `['chat', '']`, as the log path compares the enrichment field
+- **THEN** its filter compares `client_type` `in` `['chat', '']`, or `root_client_type` where the caller's schema lists
+  it (Root client in the rollup's client breakdown), as the log path compares the enrichment field
 
 ### Requirement: Concurrent ADAS calls per request
 
-A history or totals request SHALL keep at most 4 ADAS calls (schema reads and queries) in flight at once. A further
-call SHALL wait until one finishes and then be sent in the order the calls were made. The cap SHALL NOT change which
-calls are sent, and `ANALYTICS_TIMEOUT_MS` SHALL count from the moment a call is sent, not while it waits.
+A history, totals or sessions request SHALL keep at most 4 ADAS calls (schema reads and queries) in flight at once. A
+further call SHALL wait until one finishes and then be sent in the order the calls were made. The cap SHALL NOT change
+which calls are sent, and `ANALYTICS_TIMEOUT_MS` SHALL count from the moment a call is sent, not while it waits.
 
 #### Scenario: A root_nested history waits for a free slot
 
-- **GIVEN** `root_nested`, a caller schema with every optional column, and the token totals and per-day client
-  queries still in flight when the daily totals and the ranking answer
+- **GIVEN** `root_nested` on the log path, a caller schema with every optional column, and the token totals and per-day
+  client queries still in flight when the daily totals and the ranking answer
 - **WHEN** the per-day model, per-day without a root and served-by queries become ready
 - **THEN** two of them are sent at once and the third only after one of the four calls in flight has answered, and
   at no moment are more than 4 ADAS calls of the request in flight
@@ -3526,3 +4721,205 @@ calls are sent, and `ANALYTICS_TIMEOUT_MS` SHALL count from the moment a call is
 - **GIVEN** two history requests of the same user in flight at once
 - **WHEN** both are built
 - **THEN** each has up to 4 ADAS calls in flight, independently of the other
+
+#### Scenario: A busy sessions window waits for free slots
+
+- **GIVEN** a sessions request for a window whose day bounds take five ranges, and a page with sessions, so that the MCP
+  count and five day-bounds reads become ready at once
+- **WHEN** the sessions are built
+- **THEN** four of the six are sent at once and each of the others only after one of them has answered, the answer is
+  the one six calls at once would give, and the time a read waited does not count towards `ANALYTICS_TIMEOUT_MS`
+
+### Requirement: Combined rollup reads
+
+On the rollup path a history SHALL read its rows, in one step after the schema read, with combined queries: spend and
+requests by UTC day and group (the root, or the deployment for a budget in `model`); by UTC day and client type when the
+schema lists `client_type`; and in `root_nested` by root and deployment. The token totals SHALL keep their own query,
+sent in the same step. Every other figure SHALL be derived from those rows.
+
+#### Scenario: The whole history in two steps
+
+- **GIVEN** a caller's schema of `user_usage_hourly` that lists every column, and usage in the window with and without a
+  root
+- **WHEN** the caller requests `period=month` without a budget
+- **THEN** the request makes exactly four ADAS calls in two sequential steps: the rollup schema read; then the query by
+  day and root, the query by day and client type, and the token totals, each sent before the first is answered
+
+#### Scenario: A budget in root_nested in two steps
+
+- **GIVEN** `ANALYTICS_BUDGET_BREAKDOWN=root_nested` and the same schema with the budget columns
+- **WHEN** the caller requests a budget's history
+- **THEN** the request makes exactly five ADAS calls in two sequential steps, the query by root and deployment among
+  those of the second step, and none of them names a root or a client
+
+#### Scenario: Optional columns are hidden
+
+- **GIVEN** a caller's schema of `user_usage_hourly` without `client_type` and without `prompt_tokens`
+- **WHEN** the caller requests `period=month` without a budget
+- **THEN** the request makes exactly two ADAS calls, the schema read and the query by day and root, and the body has
+  neither `byClient` nor `tokens`
+
+#### Scenario: A range
+
+- **WHEN** the client requests a range of dates on the rollup
+- **THEN** it sends the same combined documents as a `period` with only the two timestamp literals of the window
+  changed, in the same two steps
+
+#### Scenario: Served models are kept for the listed roots only
+
+- **GIVEN** `root_nested`, and paid calls under 12 roots, under a root named `other` and without a root
+- **WHEN** the history is returned from the rollup
+- **THEN** only the 10 listed roots have `servedBy`, each with every model of its own, and no row of another root
+  changes or fails the answer
+
+### Requirement: Combined rollup documents
+
+Each combined document SHALL be a fixed rollup document (Fixed rollup documents) with the filter of the separate queries
+it stands for: the window over `"hour"`, the own-rows predicate, then the scope's conditions. It SHALL hold no list of
+names, SHALL select no token column, and SHALL ask for at most 1000 rows at offset `0`.
+
+#### Scenario: The query by day and group
+
+- **WHEN** the combined query by day and group of a user-scope request is inspected
+- **THEN** it selects `to_string(date_trunc('day', "hour"))`, `root_deployment`, the decimal text of `sum(spend)` and
+  `sum(requests)`, groups by the day and `root_deployment`, and sorts by both ascending. In budget scope it selects
+  `sum(calls)` instead of `sum(requests)`, and in `model` it reads `deployment` in place of `root_deployment`
+
+#### Scenario: The query by day and client type
+
+- **WHEN** the combined query by day and client type is inspected
+- **THEN** it selects the UTC day, `client_type`, the decimal text of `sum(spend)` and the scope's request count, groups
+  by the day and the client type, and sorts by both ascending
+
+#### Scenario: The query by root and deployment
+
+- **WHEN** the combined query by root and deployment is inspected
+- **THEN** it is the served-by document without its condition on `root_deployment`, its order and its page limit
+  included
+
+#### Scenario: The log is never read with a combined query
+
+- **WHEN** a history reads `dial_usage_log`
+- **THEN** no combined query is sent, and its documents, calls and steps are those of the log path
+
+### Requirement: A full combined page is never used
+
+A combined answer of 1000 rows, its page limit, SHALL be discarded, and the separate queries it stands for SHALL be sent
+instead, under the rules that apply to them on the log path. Each part SHALL fall back on its own, with one `log` line
+naming the query. No figure SHALL be built from a combined page that may be cut.
+
+#### Scenario: A full page by day and group
+
+- **GIVEN** a user-scope history on the rollup whose query by day and root answers 1000 rows
+- **WHEN** the history is built
+- **THEN** the daily totals and the ranking are read next, then the per-day split of the top roots and, when the ranking
+  lists a row without a root, the per-day rows without a root; the body is built from these answers, and the client rows
+  and the token totals are not read again
+
+#### Scenario: One row fewer
+
+- **GIVEN** a combined query that answers 999 rows
+- **WHEN** the history is built
+- **THEN** its rows are used and no separate query is sent for them
+
+#### Scenario: A full page by root and deployment
+
+- **GIVEN** `root_nested`, and a query by root and deployment that answers 1000 rows
+- **WHEN** the history is built
+- **THEN** the served-by query of the listed roots is sent once they are known, and `servedBy` is built from its answer
+
+#### Scenario: A full page by day and client type
+
+- **GIVEN** a query by day and client type that answers 1000 rows
+- **WHEN** the history is built
+- **THEN** the client split and then the per-day client split are read, and `byClient` and every `daily[].byClient` are built
+  from their answers
+
+#### Scenario: More client types than the client split lists
+
+- **GIVEN** a query by day and client type that answers fewer than 1000 rows, with 101 client types
+- **WHEN** the history is built
+- **THEN** no separate client query is sent, `byClient` lists the first 100 by its own order, as many as the client split
+  returns, and each date's `other` holds the spend of every client type that is not listed for it
+
+#### Scenario: Every page is full
+
+- **GIVEN** `root_nested`, a caller's schema that lists every column, rows without a root, and three full combined pages
+- **WHEN** the history is built
+- **THEN** the request makes at most twelve ADAS calls in four sequential steps, at most 4 of them in flight at once
+
+#### Scenario: A failed fallback returns no partial data
+
+- **GIVEN** a full page by day and group, and ADAS answers the ranking with `503` (or `400`)
+- **WHEN** the history request completes
+- **THEN** the body is `{ "available": false, "reason": "unavailable" }`, logged at `error`
+
+### Requirement: Combined and separate reads give the same response
+
+For the same rollup rows, a history built from the combined queries SHALL equal the one built from the separate queries:
+the same fields, entries, order and rounded values, for a period and for a range, for the whole history and for a budget
+in every breakdown mode. A client type that is null or the text `unknown`, which the recommended catalog never stores, is
+an exception: only the combined query counts it in `unknown` on its date too.
+
+#### Scenario: A month and a range across a month boundary
+
+- **GIVEN** rollup rows with more than ten roots and more than ten client types, rows without a root, roots and clients
+  named `other`, entries of equal spend, entries without spend, and spends below a millionth of a dollar
+- **WHEN** the month and a range across a month boundary are read both ways, for the whole history and for a budget in
+  `model`, `root` and `root_nested`
+- **THEN** both bodies are equal in every case
+
+#### Scenario: Rounding happens once per value
+
+- **GIVEN** a root with a spend of exactly 0.0000004 on each of three dates
+- **WHEN** the history is returned from the combined queries
+- **THEN** its `byModel` spend is `0.000001`, the rounded sum, and each date's spend is `0`
+
+#### Scenario: A reserved root name frees a place for a root without spend
+
+- **GIVEN** the whole history on the rollup, with 9 named roots with spend, a root named `other` with spend, and one
+  root whose calls all failed
+- **WHEN** the history is returned
+- **THEN** `byModel` lists the 9 roots, then the root without spend, then `other` with the usage of the root of that
+  name, as Reserved names in a root breakdown asks, whichever queries supplied the rows
+
+### Requirement: Failures of the combined queries
+
+A failed query by day and group SHALL make the history unavailable, and so SHALL a failed query by root and deployment when
+`byModel` lists a root by name. The outcome of the query by day and group SHALL decide first: only when it succeeded SHALL a
+failure of the query by root and deployment be reported. A failed query by day and client type SHALL only leave `byClient`
+and `daily[].byClient` out. A malformed row that is read from a combined answer SHALL make the history unavailable.
+
+#### Scenario: The own-rows filter is refused
+
+- **GIVEN** `root_nested`, and ADAS answers `400` to every query, to the query by root and deployment first
+- **WHEN** the history request completes
+- **THEN** the body is `{ "available": false, "reason": "forbidden" }`, with the one `warn` line of an ADAS that cannot
+  run the own-rows filter
+
+#### Scenario: Only the served models are refused
+
+- **GIVEN** `root_nested`, and ADAS answers `400` to the query by root and deployment before it answers the query by day
+  and group with rows
+- **WHEN** the history request completes
+- **THEN** the body is `{ "available": false, "reason": "unavailable" }`, logged at `error`
+
+#### Scenario: The served models fail when no root is listed
+
+- **GIVEN** `root_nested`, a window without paid calls or only with calls without a root, and ADAS answers the query by root
+  and deployment with `503`, `400`, `403` or a malformed body
+- **WHEN** the history is returned
+- **THEN** `available` is `true`, as when that query succeeds, and no entry has `servedBy`
+
+#### Scenario: The client rows fail
+
+- **GIVEN** ADAS answers the query by day and client type with `503`, `400` or a timeout, and the other queries succeed
+- **WHEN** the history is returned
+- **THEN** `available` is `true`, `byClient` is absent from the body and from every `daily` entry, no client query is
+  sent after it, and one `warn` line says why
+
+#### Scenario: A malformed client row
+
+- **GIVEN** a row by day and client type whose day is outside the window, or whose spend or requests cell is malformed
+- **WHEN** the history is built
+- **THEN** the body is `{ "available": false, "reason": "unavailable" }`

@@ -87,6 +87,9 @@ describe('UserUsageSessionsResponseDto OpenAPI schema', () => {
       'costObject',
       'policy',
       'budget',
+      'limit',
+      'sort',
+      'cursor',
     ]);
     expect(parameters[0]).toMatchObject({ in: 'query', required: false });
     expect(refOf(parameters[0].schema)).toBe(
@@ -98,12 +101,48 @@ describe('UserUsageSessionsResponseDto OpenAPI schema', () => {
       pattern: '^\\d{4}-\\d{2}-\\d{2}$',
       example: '2026-12-09',
     });
-    for (const parameter of parameters.slice(2)) {
+    for (const parameter of parameters.slice(2, 5)) {
       expect(parameter).toMatchObject({ in: 'query', required: false });
       expect(parameter.schema).toMatchObject({
         type: 'string',
         maxLength: 1024,
       });
+    }
+  });
+
+  it('takes an optional integer limit from 1 to 200 and an optional sort of the named enum UsageSessionsSort', () => {
+    const parameters = (operation()?.parameters ?? []) as QueryParameter[];
+    const byName = (name: string) =>
+      parameters.find((parameter) => parameter.name === name);
+
+    expect(byName('limit')).toMatchObject({ in: 'query', required: false });
+    expect(byName('limit')?.schema).toMatchObject({
+      type: 'integer',
+      minimum: 1,
+      maximum: 200,
+      default: 100,
+    });
+    expect(byName('sort')).toMatchObject({ in: 'query', required: false });
+    expect(refOf(byName('sort')?.schema)).toBe(
+      '#/components/schemas/UsageSessionsSort',
+    );
+    expect(schemas['UsageSessionsSort']).toEqual({
+      type: 'string',
+      enum: [
+        'latest_desc',
+        'latest_asc',
+        'spend_desc',
+        'spend_asc',
+        'requests_desc',
+        'requests_asc',
+      ],
+    });
+  });
+
+  it('references UsageSessionsSort from no other operation', () => {
+    for (const [path, item] of Object.entries(document.paths)) {
+      if (path === '/api/v1/user/usage/sessions') continue;
+      expect(JSON.stringify(item)).not.toContain('UsageSessionsSort');
     }
   });
 
@@ -138,6 +177,7 @@ describe('UserUsageSessionsResponseDto OpenAPI schema', () => {
       'budget',
       'currency',
       'daily',
+      'nextCursor',
       'period',
       'reason',
       'sessions',
@@ -145,6 +185,20 @@ describe('UserUsageSessionsResponseDto OpenAPI schema', () => {
       'truncated',
       'withoutSession',
     ]);
+  });
+
+  it('takes an optional opaque cursor and returns an optional string nextCursor', () => {
+    const parameters = (operation()?.parameters ?? []) as QueryParameter[];
+    const cursor = parameters.find((parameter) => parameter.name === 'cursor');
+    const properties = schemas['UserUsageSessionsResponseDto'].properties ?? {};
+
+    expect(cursor).toMatchObject({ in: 'query', required: false });
+    expect(cursor?.schema).toMatchObject({
+      type: 'string',
+      pattern: '^[A-Za-z0-9_-]+$',
+      maxLength: 8192,
+    });
+    expect(properties['nextCursor']).toMatchObject({ type: 'string' });
   });
 
   it('types the reason with its own named enum and leaves the shared one unchanged', () => {
@@ -194,11 +248,10 @@ describe('UserUsageSessionsResponseDto OpenAPI schema', () => {
     expect(refOf(schemas['UsageSessionsWindowDto'].properties?.['name'])).toBe(
       '#/components/schemas/UsageHistoryPeriod',
     );
-    expect(schemas['UsageHistoryWindowDto'].required).toEqual([
-      'name',
-      'from',
-      'to',
-    ]);
+    /* The history names its window with a schema of its own. */
+    expect(
+      refOf(schemas['UserUsageHistoryResponseDto'].properties?.['period']),
+    ).toBe('#/components/schemas/UsageHistoryWindowDto');
     expect(refOf(properties['sessions'])).toBe(
       '#/components/schemas/UsageSessionEntryDto',
     );

@@ -1,5 +1,19 @@
 ---
-applyTo: '**/README.md,docs/**,**/package.json,openspec/specs/**'
+paths:
+  - '**/README.md'
+  - 'docs/**'
+  - '**/package.json'
+  - 'libs/*/src/index.ts'
+  - 'openspec/specs/**'
+  - 'apps/chat-api/src/config/env/**'
+  - 'apps/chat-api/.env.template'
+  - 'apps/chat-api/src/**/*.controller.ts'
+  - 'apps/chat/src/context/**'
+  - 'apps/chat/src/pages/**'
+  - 'libs/*/src/**/models/**'
+  - 'libs/*/src/**/types/**'
+  - 'libs/*/src/**/*.types.ts'
+applyTo: '**/README.md,docs/**,**/package.json,libs/*/src/index.ts,openspec/specs/**,apps/chat-api/src/config/env/**,apps/chat-api/.env.template,apps/chat-api/src/**/*.controller.ts,apps/chat/src/context/**,apps/chat/src/pages/**,libs/*/src/**/models/**,libs/*/src/**/types/**,libs/*/src/**/*.types.ts'
 ---
 
 # Documentation accuracy
@@ -36,20 +50,21 @@ spliced into itself by an unescaped `` $` `` in a `replace` call).
 Docs go stale silently — nothing fails when a renamed component leaves its
 README behind. So the obligation is same-change, not follow-up:
 
-| When you                                                   | Update                                                                  |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Rename, remove, or add an export in a lib's `src/index.ts` | That lib's `README.md`                                                  |
-| Add the first `.scss`/`.css` to a lib that had none        | Its `./styles.css` export and README import line ([`libs.md`](libs.md)) |
-| Change a lib's `dependencies` or `peerDependencies`        | `npm run docs:install-matrix`, then commit the regenerated doc          |
-| Rename a prop, change its type, or make it required        | Every README example that passes it                                     |
-| Add, rename, or remove an enum member                      | Every README that lists the members                                     |
-| Add a `*Colors` field or a `*ClassName`/`*Typography` prop | That lib's README where the fields and their defaults are listed        |
-| Add, rename, or remove a public `dial-*` class             | That lib's README class table — `npm run validate:docs` enforces it     |
-| Add or remove a lib/app, backend domain, context, or route | `docs/architecture.md` (see below)                                      |
-| Add or remove an environment variable                      | `apps/chat-api/README.md` and `apps/chat-api/.env.template`             |
-| Change a build output path, port, or npm script            | The root `README.md` and the affected app README                        |
-| Bump a tooling major listed in a version table             | The root `README.md` tech-stack list and `docs/architecture.md`         |
-| Delete a doc                                               | Every link to it — `npm run validate:docs` finds them                   |
+| When you                                                   | Update                                                                                    |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Rename, remove, or add an export in a lib's `src/index.ts` | That lib's `README.md`                                                                    |
+| Add the first `.scss`/`.css` to a lib that had none        | Its `./styles.css` export and README import line ([`libs-manifest.md`](libs-manifest.md)) |
+| Change a lib's `dependencies` or `peerDependencies`        | `npm run docs:install-matrix`, then commit the regenerated doc                            |
+| Rename a prop, change its type, or make it required        | Every README example that passes it                                                       |
+| Add, rename, or remove an enum member                      | Every README that lists the members                                                       |
+| Add a `*Colors` field or a `*ClassName`/`*Typography` prop | That lib's README where the fields and their defaults are listed                          |
+| Add, rename, or remove a public `dial-*` class             | That lib's README class table — `npm run validate:docs` enforces it                       |
+| Add or remove a lib/app, backend domain, context, or route | `docs/architecture.md` (see below)                                                        |
+| Add or remove an environment variable                      | `apps/chat-api/README.md` and `apps/chat-api/.env.template`                               |
+| Change a build output path, port, or npm script            | The root `README.md` and the affected app README                                          |
+| Bump a tooling major listed in a version table             | The root `README.md` tech-stack list and `docs/architecture.md`                           |
+| Delete a doc                                               | Every link to it — `npm run validate:docs` finds them                                     |
+| Add, rename, or remove a doc under `docs/`                 | Its row in the `docs/README.md` index — `npm run validate:docs` enforces it               |
 
 ## Keep `docs/architecture.md` current
 
@@ -117,18 +132,19 @@ silence. Read the implementation before describing behaviour.
 Never leave Nx scaffold text ("This library was generated with Nx") in place.
 
 `package.json` must carry `description` (a plain sentence, not the package name)
-and `license: "Apache-2.0"` directly after `name` and `version` — see
-[`libs.md`](libs.md).
+and `license: "Apache-2.0"` at the head of the manifest, next to `name` and `version` — see
+[`libs-manifest.md`](libs-manifest.md).
 
 ## Spec references
 
-`openspec/specs/*/spec.md` is checked on every PR by two scripts
-(`openspec/changes/**` is historical and never scanned):
+`openspec/specs/*/spec.md` is checked by two scripts
+(`openspec/changes/**` is historical and never scanned). Neither runs as a PR
+workflow step, so run `validate:specs` locally before opening a PR:
 
 ```sh
-npm run validate:specs        # hard gate
-npm run spec:impact           # advisory; --base <ref>, default origin/development
-npm run validate:specs:test   # unit tests for both
+npm run validate:specs  # local check; fails on drift
+node scripts/spec-impact.mjs  # advisory; --base <ref>, default origin/development
+node --test scripts/validate-spec-references.spec.mjs scripts/spec-impact.spec.mjs
 ```
 
 `validate:specs` reads every inline `code` span and **fails** only on
@@ -154,11 +170,10 @@ nowhere under `apps/ libs/ tools/ scripts/`.
   `reason` is required; an entry that matches nothing is reported so it can be
   removed.
 
-`spec:impact` lists specs whose referenced files changed in the diff while
+`scripts/spec-impact.mjs` lists specs whose referenced files changed in the diff while
 neither the spec nor a delta spec for that capability did, ranked by changed
 files. Broad directories (fewer than four literal segments), hub files cited by
-more than 20 specs, and `openspec/` references are ignored. In CI it annotates
-each spec and writes a step-summary table; it never fails the job.
+more than 20 specs, and `openspec/` references are ignored. It never fails.
 
 The script itself stays advisory, but its `--json` output feeds a blocking
 review gate: the Existing-spec conformance gate in `code-review-and-quality`

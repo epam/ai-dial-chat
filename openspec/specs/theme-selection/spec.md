@@ -155,10 +155,24 @@ Only the most recent catalog request SHALL apply its result.
 
 #### Scenario: The catalog fails with a stored theme
 
-- **WHEN** `dark` is stored and `GET /api/v1/themes` fails
-- **THEN** `ThemeContext` writes no custom properties, so the palette `public/theme-init.js`
-  preloaded from the cache stays; `currentTheme` stays `dark`, `colorScheme` follows the ID rule
-  (`dark`), and `isLoading` becomes `false`
+- **WHEN** `dark` is stored, `public/theme-init.js` painted `dark` from the cache, and
+  `GET /api/v1/themes` fails
+- **THEN** `ThemeContext` writes no custom properties, so the preloaded palette stays;
+  `currentTheme` stays `dark`, `colorScheme` is the cached scheme (`dark`), the `themeColors` cache
+  is left as it was, and `isLoading` becomes `false`
+
+#### Scenario: The catalog fails with a stored custom dark theme
+
+- **WHEN** `acme-night` is stored, the cache records it with `colorScheme: "dark"`, the script
+  painted it, and `GET /api/v1/themes` fails
+- **THEN** `currentTheme` stays `acme-night` and `colorScheme` stays `dark`
+
+#### Scenario: The catalog fails with nothing preloaded
+
+- **WHEN** `dark` is stored, the cache is missing or of another format, and `GET /api/v1/themes`
+  fails
+- **THEN** no custom properties are written, `currentTheme` is `dark`, and `colorScheme` follows the
+  ID rule (`dark`)
 
 #### Scenario: Catalog request goes through the wrapper
 
@@ -189,6 +203,165 @@ Only the most recent catalog request SHALL apply its result.
   without them, and the stored value is `acme-night`
 - **THEN** `acme-night` is still restored, its scheme falls back to the ID rule, and `system`
   is offered only when `light` and `dark` are both served
+
+### Requirement: The first-paint cache records how every served theme resolves
+
+After each successful catalog load, `ThemeContext` SHALL replace `localStorage` `themeColors` (`StorageKey.ThemeColors`) with `{ version: 2, fallbackThemeId, systemThemeIds, themes }`, computed from that catalog by the post-load rules (`apps/chat/src/utils/theme-resolution.ts`): the theme an unserved value resolves to, the system pair or `null`, and per served theme its `colorScheme` and complete palette `colors`. A failed load SHALL NOT write it.
+
+#### Scenario: Cache ownership and lifetime
+
+- **WHEN** the cache is written
+- **THEN** only `ThemeContext` writes it, with no new context; it is per device with no TTL and is
+  replaced whole by the next successful catalog load; no UI, string, i18n key, RTL behaviour,
+  accessibility change or feature flag is added
+
+#### Scenario: Custom default and system pair are cached
+
+- **WHEN** the catalog serves `acme-day` (`colorScheme: "light"`) and `acme-night`
+  (`colorScheme: "dark"`) with `defaultThemeId: "acme-night"` and
+  `systemThemeIds: { "light": "acme-day", "dark": "acme-night" }`
+- **THEN** `themeColors` holds
+  `{ "version": 2, "fallbackThemeId": "acme-night", "systemThemeIds": { "light": "acme-day", "dark": "acme-night" }, "themes": { "acme-day": { "colorScheme": "light", "colors": { … } }, "acme-night": { "colorScheme": "dark", "colors": { … } } } }`,
+  where each `colors` is that theme's complete composed palette
+
+#### Scenario: A legacy catalog is cached with the built-in rules
+
+- **WHEN** the catalog serves only `light` and `dark` with no `defaultThemeId`, `systemThemeIds` or
+  `colorScheme`
+- **THEN** `fallbackThemeId` is `light`, `systemThemeIds` is `{ "light": "light", "dark": "dark" }`,
+  and the cached `colorScheme` is `light` for `light` and `dark` for `dark`
+
+#### Scenario: A catalog without a system pair
+
+- **WHEN** the catalog serves `light` and `contoso-night` only
+- **THEN** `systemThemeIds` is `null`
+
+#### Scenario: Palette values are cached unchanged
+
+- **WHEN** a theme's composed palette holds `bg-accent-primary: "color-mix(in oklch, #2D6CDF 80%, white)"`
+- **THEN** the cache stores that value byte for byte, and first paint writes it unchanged
+
+#### Scenario: A failed catalog load keeps the cache
+
+- **WHEN** a version-2 cache exists and `GET /api/v1/themes` fails
+- **THEN** `themeColors` is not written
+
+### Requirement: The stored theme is painted before the bundle loads
+
+Before the bundle runs, `apps/chat/public/theme-init.js` SHALL resolve the stored `StorageKey.Theme` value against a version-2 cache in the post-load order: `system` with a cached pair → the member for `prefers-color-scheme`; a cached theme ID → itself; anything else, nothing stored included → `fallbackThemeId`. It SHALL write that theme's `colors` as `--<key>` on `<html>` and set its `color-scheme`.
+
+#### Scenario: A stored custom theme
+
+- **WHEN** `acme-night` is stored and the version-2 cache records it with `colorScheme: "dark"`
+- **THEN** its cached colours are written on `<html>` before the bundle loads and `color-scheme` is
+  `dark`
+
+#### Scenario: Nothing stored on a deployment with a custom default
+
+- **WHEN** nothing is stored and the cache has `fallbackThemeId: "acme-night"`
+- **THEN** `acme-night` is painted, not `light`
+
+#### Scenario: A custom system pair follows the OS
+
+- **WHEN** `system` is stored, the cache has
+  `systemThemeIds: { "light": "acme-day", "dark": "acme-night" }`, and `prefers-color-scheme` is dark
+- **THEN** `acme-night` is painted with `color-scheme: dark`; with the same cache and the OS flipped
+  to light, the next load paints `acme-day` with `color-scheme: light`
+
+#### Scenario: `system` without a cached pair
+
+- **WHEN** `system` is stored and the cache has `systemThemeIds: null` and `fallbackThemeId: "light"`
+- **THEN** `light` is painted
+
+#### Scenario: A stored theme the cached catalog does not serve
+
+- **WHEN** `contoso-night` is stored and the cache has no entry for it
+- **THEN** the `fallbackThemeId` theme is painted
+
+#### Scenario: The fallback theme is not cached
+
+- **WHEN** nothing is stored, `fallbackThemeId` is `light`, and the cache has no `light` entry
+- **THEN** no custom property is written and the built-in palette stays
+
+#### Scenario: First paint agrees with post-load resolution
+
+- **WHEN** a cache is written from a catalog, and the next load runs with any stored value
+  (nothing, `system`, a served ID, an unserved ID) under either OS scheme
+- **THEN** the palette and `color-scheme` the script paints equal those `ThemeContext` applies once
+  the same catalog loads
+
+### Requirement: First paint stays a static script allowed by hash
+
+The first-paint script SHALL stay a static classic script in `apps/chat/public`, inlined into the built `index.html` head and allowed by the SHA-256 hash chat-api computes from that file (`collectInlineScriptHashes` in `apps/chat-api/src/app/static-assets.ts`). No part of it SHALL be built from runtime values, and `'unsafe-inline'` SHALL NOT be added.
+
+#### Scenario: The built page runs the script under the CSP
+
+- **WHEN** `chat` is built and chat-api serves the built `index.html`
+- **THEN** the head holds the script inline, and the `script-src` of the served policy lists the
+  SHA-256 of exactly that inline body
+
+### Requirement: First paint ignores cache data of any other format
+
+The first-paint script SHALL paint nothing when the cache is missing, is not valid JSON, has no `version` or a `version` other than 2 (including the unversioned map earlier builds wrote), or when storage is blocked, and SHALL never throw. The next successful catalog load SHALL replace such data with version 2.
+
+#### Scenario: An unversioned cache from an earlier build
+
+- **WHEN** `dark` is stored and `themeColors` holds `{ "light": { … }, "dark": { … } }`
+- **THEN** no custom property and no preload marker is written, and once the catalog loads the
+  cache holds version 2
+
+#### Scenario: An unknown version
+
+- **WHEN** `themeColors` holds `{ "version": 3, … }`
+- **THEN** nothing is painted, and the next successful catalog load writes version 2
+
+#### Scenario: Malformed cache or blocked storage
+
+- **WHEN** `themeColors` is not valid JSON, or reading `localStorage` throws
+- **THEN** nothing is painted and no error escapes the script
+
+### Requirement: The preloaded theme is reconciled when the catalog arrives
+
+The script SHALL record on `<html>` the properties it wrote, the resolved theme ID and its scheme. Until the catalog arrives, and while `setTheme` has not changed the selection from the value stored at load, `ThemeContext` SHALL report that ID and scheme. Before applying the fetched palette it SHALL remove every recorded property and marker, so no cached override outlives post-load resolution.
+
+#### Scenario: Before the catalog, a custom system mapping
+
+- **WHEN** `system` is stored, the script painted `acme-night` from a custom pair, and the catalog
+  has not answered
+- **THEN** `currentTheme` is `acme-night`, `selectedTheme` is `system`, and `colorScheme` is `dark`
+
+#### Scenario: A catalog refresh removes the cached theme
+
+- **WHEN** `acme-night` is stored and painted from the cache, and the catalog now serves only
+  `light` and `dark` with no `defaultThemeId`
+- **THEN** `light` is applied, no property the script wrote remains on `<html>`, the rewritten
+  cache has no `acme-night` entry and `fallbackThemeId: "light"`, and `StorageKey.Theme` still holds
+  `acme-night`
+
+#### Scenario: A catalog refresh changes the default
+
+- **WHEN** nothing is stored, the cache's `fallbackThemeId` `acme-night` was painted, and the
+  catalog now has `defaultThemeId: "acme-day"`
+- **THEN** `acme-day` is applied with no leftover `acme-night` property, and the next cache has
+  `fallbackThemeId: "acme-day"`
+
+#### Scenario: A selection before the catalog drops the preloaded theme
+
+- **WHEN** the script painted `acme-night` and an embedding host calls `setTheme('light')` before
+  the catalog answers
+- **THEN** `currentTheme` is `light` from then on
+
+#### Scenario: Re-sending the stored selection keeps the preloaded theme
+
+- **WHEN** `system` is stored, the script painted `acme-night` from a custom pair, and an overlay
+  host's handshake calls `setTheme('system')` before the catalog answers
+- **THEN** `currentTheme` stays `acme-night` and `colorScheme` stays `dark`
+
+#### Scenario: Nothing was preloaded
+
+- **WHEN** the script painted nothing (no cache, another format, or the dev server without a cache)
+- **THEN** `ThemeContext` reports the stored ID with `system` resolved to `light` or `dark` against
+  the OS, and `colorScheme` follows the ID rule, as before this change
 
 ### Requirement: Applying a theme clears the previously applied custom properties
 
@@ -395,7 +568,7 @@ expose `themes` as the catalog's `ThemeCatalogThemeDto` list and SHALL read no k
 
 ### Requirement: The resolved theme has one colour scheme
 
-`ThemeContext` SHALL expose `colorScheme` (`ColorScheme.Light` | `ColorScheme.Dark`) for the resolved theme. It is the theme's `colorScheme` when the catalog declares one. Otherwise it is `dark` when the resolved ID is `dark` or is the system pair's dark member, and `light` in every other case, including when no catalog is loaded. No other module SHALL derive a scheme from a theme ID.
+`ThemeContext` SHALL expose `colorScheme` (`ColorScheme.Light` | `ColorScheme.Dark`) for the resolved theme. It is the theme's `colorScheme` when the catalog declares one. Otherwise it is `dark` when the resolved ID is `dark` or is the system pair's dark member, and `light` in every other case. Before the catalog loads, it is the cached scheme of the theme first paint painted, else the same ID rule. No other module SHALL derive a scheme from a theme ID.
 
 #### Scenario: Arbitrary dark ID
 - **WHEN** the resolved theme is `acme-night` with `colorScheme: "dark"`
@@ -427,7 +600,7 @@ Code-block themes, code and prompt editors, and the skill file preview SHALL cho
 
 ### Requirement: A custom theme is applied over its scheme's base palette
 
-The colours applied to `<html>` SHALL be the validated colours of the base theme with the resolved theme's validated colours on top. The base theme is the system pair member for the resolved scheme; without a system pair, the served `light` or `dark` theme matching the scheme. When the resolved theme is the base, or no base is served, only its own colours apply. `<html>` SHALL get the CSS `color-scheme` of the resolved scheme. The first-paint cache (`themeColors`, `cacheThemeColors` in `apps/chat/src/utils/theme-preload.ts`) SHALL store this composed palette for every served theme (`resolveThemePalette` in `apps/chat/src/utils/theme-resolution.ts`), not the raw catalog colours, so the next load's first paint matches the palette this load applied.
+The colours applied to `<html>` SHALL be the validated colours of the base theme with the resolved theme's validated colours on top. The base theme is the system pair member for the resolved scheme; without a system pair, the served `light` or `dark` theme matching the scheme. When the resolved theme is the base, or no base is served, only its own colours apply. `<html>` SHALL get the CSS `color-scheme` of the resolved scheme. The first-paint cache (`themeColors`, written by `cacheThemePreload` in `apps/chat/src/utils/theme-preload.ts`) SHALL store this composed palette as the `colors` of every served theme (`resolveThemePalette` in `apps/chat/src/utils/theme-resolution.ts`), not the raw catalog colours, so the next load's first paint matches the palette this load applied.
 
 #### Scenario: Sparse dark theme
 - **WHEN** `acme-night` (`colorScheme: "dark"`) declares only `bg-accent-primary`, and `dark` declares `bg-layer-0` and `text-primary`
@@ -435,7 +608,7 @@ The colours applied to `<html>` SHALL be the validated colours of the base theme
 
 #### Scenario: Sparse theme in the first-paint cache
 - **WHEN** the catalog with that `acme-night` loads
-- **THEN** the `themeColors` entry for `acme-night` holds `bg-layer-0` and `text-primary` from `dark` and `bg-accent-primary` from `acme-night`, without the tokens the browser validator drops
+- **THEN** `themes["acme-night"].colors` in the `themeColors` cache holds `bg-layer-0` and `text-primary` from `dark` and `bg-accent-primary` from `acme-night`, without the tokens the browser validator drops, and `themes["acme-night"].colorScheme` is `dark`
 
 #### Scenario: Switching to a theme without a token
 - **WHEN** `acme-night` wrote `--bg-accent-primary`, and the user switches to `light`, which does not declare it

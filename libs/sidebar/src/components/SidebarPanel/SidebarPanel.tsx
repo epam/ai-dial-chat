@@ -35,6 +35,7 @@ export const SidebarPanel: FC<SidebarPanelProps> = ({
   children,
   styles: panelStyles,
   resizable,
+  isResizeLocked = false,
   isOverlay = false,
   isBoundedOverlay = false,
   defaultWidth = 360,
@@ -145,9 +146,11 @@ export const SidebarPanel: FC<SidebarPanelProps> = ({
     isOpen ? defaultWidth : 0,
   );
 
-  /* Suppress the width transition while the user is actively dragging so the
+  /*
+   * Suppress the width transition while the user is actively dragging so the
    * outer div tracks the inner re-resizable element without lag.  The
-   * transition is still applied for the open/close animation. */
+   * transition is still applied for the open/close animation.
+   */
   const [isResizing, setIsResizing] = useState(false);
 
   /*
@@ -177,10 +180,12 @@ export const SidebarPanel: FC<SidebarPanelProps> = ({
     };
   }, [isOverlay, isBoundedOverlay]);
 
-  /* Stores the user's manually chosen width together with the defaultWidth it
+  /*
+   * Stores the user's manually chosen width together with the defaultWidth it
    * was set for. On breakpoint crossing the stored width is restored only when
    * defaultWidth returns to the same value (e.g. desktop→mobile→desktop
-   * brings back the desktop custom size). Cleared on panel close. */
+   * brings back the desktop custom size). Cleared on panel close.
+   */
   const userChosenWidthRef = useRef<{
     forDefault: number;
     width: number;
@@ -352,8 +357,13 @@ export const SidebarPanel: FC<SidebarPanelProps> = ({
         styles.panel,
       )}
     >
+      {/*
+       * keepMounted holds the wrapper while the resize is locked, so locking
+       * and unlocking never remount the panel content.
+       */}
       <ConditionalResizableContainer
-        enabled={(resizable ?? false) && isOpen}
+        enabled={(resizable ?? false) && isOpen && !isResizeLocked}
+        keepMounted={(resizable ?? false) && isOpen}
         side={resizableSide}
         ariaLabel={labels.resizeLabel ?? 'Resize panel'}
         width={resolveResizableWidth()}

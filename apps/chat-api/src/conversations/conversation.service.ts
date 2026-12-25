@@ -10,13 +10,14 @@ import { ConversationStreamingService } from './streaming/conversation-streaming
 import {
   buildConversationUrl,
   qualifySessionConversationPath,
+  toConversationRequestPath,
 } from './utils/conversation.utils';
 
 /*
  * Thin orchestrator for the conversations controllers. Every method here delegates
- * to exactly one of the four focused conversation services below — see
- * openspec/changes/archive/2026-08-07-split-conversation-service/design.md for the ownership
- * map and why the split follows this boundary. Pure 1:1 delegates are bound
+ * to exactly one of the four focused conversation services below (persistence,
+ * listing, lifecycle, streaming), each owning its own slice of DIAL Core I/O.
+ * Pure 1:1 delegates are bound
  * property references; only `generateTitle`/`markConversationViewed` carry
  * a line of glue (path qualification / URL building) so they stay as methods.
  */
@@ -117,9 +118,11 @@ export class ConversationService {
   stopForegroundGeneration =
     this.streamingService.stopForegroundGeneration.bind(this.streamingService);
 
-  // Thin pass-throughs to already-independent services — each needs one
-  // line of glue (path qualification / URL building), so it stays a method
-  // rather than a bound property.
+  /*
+   * Thin pass-throughs to already-independent services — each needs one
+   * line of glue (path qualification / URL building), so it stays a method
+   * rather than a bound property.
+   */
 
   generateTitle(
     conversationPath: string,
@@ -146,7 +149,7 @@ export class ConversationService {
     bucket: string,
   ): Promise<void> {
     return this.conversationReadStateService.markUnviewed(
-      buildConversationUrl(bucket, conversationPath),
+      buildConversationUrl(bucket, toConversationRequestPath(conversationPath)),
       token,
       bucket,
     );
@@ -158,7 +161,7 @@ export class ConversationService {
     bucket: string,
   ): Promise<void> {
     return this.conversationReadStateService.markViewed(
-      buildConversationUrl(bucket, conversationPath),
+      buildConversationUrl(bucket, toConversationRequestPath(conversationPath)),
       token,
       bucket,
     );

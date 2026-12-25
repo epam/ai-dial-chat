@@ -60,9 +60,11 @@ const getStatusMessage = (
   return hasSearchQuery ? labels.noResultsLabel : labels.emptyStateLabel;
 };
 
-/* IntersectionObserver against a non-document scroll root is unreliable, so
+/*
+ * IntersectionObserver against a non-document scroll root is unreliable, so
  * a plain scroll listener on the nearest scrollable ancestor is used instead
- * (same approach as libs/catalog/src/components/ListView/ListView.tsx). */
+ * (same approach as libs/catalog/src/components/ListView/ListView.tsx).
+ */
 const findScrollParent = (el: Element | null): Element | null => {
   if (!el || el === document.body) return null;
   const { overflow, overflowY } = getComputedStyle(el);
@@ -297,131 +299,153 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
     <div
       style={cssVars}
       className={mergeClasses(
-        'flex h-full w-full flex-col gap-4 overflow-y-auto px-4 py-4 desktop:gap-6 desktop:px-8',
+        'flex h-full w-full flex-col overflow-y-auto py-4',
         styles.container,
         className,
       )}
     >
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0 gap-2">
-          <h1 className={mergeClasses('truncate', titleClassName)}>
-            {labels.title}
-          </h1>
-          <p
-            className={mergeClasses('mt-1', subtitleClassName, styles.subtitle)}
-          >
-            {labels.subtitle}
-          </p>
+      {/* The heading, toolbar, banner and cards share one centered column
+       * capped at the grid's `maxWidth`, so wide screens do not stretch them.
+       * Its inline padding sits inside the cap, as on Catalog and Projects, so
+       * the three pages draw the same content edges. */}
+      <div
+        className="mx-auto flex w-full min-w-0 flex-1 flex-col gap-4 px-4 desktop:gap-6 desktop:px-8"
+        style={{
+          maxWidth:
+            gridLayout?.maxWidth ?? SCHEDULED_TASKS_GRID_DEFAULT_MAX_WIDTH,
+        }}
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0 gap-2">
+            <h1 className={mergeClasses('truncate', titleClassName)}>
+              {labels.title}
+            </h1>
+            <p
+              className={mergeClasses(
+                'mt-1',
+                subtitleClassName,
+                styles.subtitle,
+              )}
+            >
+              {labels.subtitle}
+            </p>
+          </div>
+
+          {onCreateClick != null && (
+            <PrimaryButton
+              /*
+               * The kit wraps `label` in its own span (carrying `textClassName`)
+               * that stays a flex item even when its content is hidden — the gap
+               * then pushes the icon off-center. Hiding the wrapper span itself
+               * below the desktop breakpoint removes the flex item entirely, so
+               * the plus icon alone carries the action, centered. `aria-label`
+               * keeps the accessible name stable at every width.
+               */
+              label={labels.createButtonLabel}
+              textClassName={styles.createButtonLabel}
+              aria-label={labels.createButtonLabel}
+              iconBefore={
+                <IconPlus
+                  size={DIAL_ICON_SIZE.SM}
+                  aria-hidden
+                  stroke={DIAL_KIT_ICON_STROKE}
+                />
+              }
+              onClick={onCreateClick}
+              className={mergeClasses('shrink-0', styles.createButton)}
+            />
+          )}
         </div>
 
-        {onCreateClick != null && (
-          <PrimaryButton
-            /* The kit wraps `label` in its own span (carrying `textClassName`)
-             * that stays a flex item even when its content is hidden — the gap
-             * then pushes the icon off-center. Hiding the wrapper span itself
-             * below the desktop breakpoint removes the flex item entirely, so
-             * the plus icon alone carries the action, centered. `aria-label`
-             * keeps the accessible name stable at every width. */
-            label={labels.createButtonLabel}
-            textClassName={styles.createButtonLabel}
-            aria-label={labels.createButtonLabel}
-            iconBefore={
-              <IconPlus
-                size={DIAL_ICON_SIZE.SM}
-                aria-hidden
-                stroke={DIAL_KIT_ICON_STROKE}
+        <div className="flex flex-wrap items-center gap-3">
+          <div role="search" className="flex-1">
+            <Search
+              value={searchQuery}
+              onChange={handleSearchChange}
+              placeholder={labels.searchPlaceholder}
+              clearLabel={labels.clearSearchLabel}
+              aria-label={labels.searchAriaLabel}
+              size={ElementSize.Large}
+              onFocus={handleSearchFocus}
+              onBlur={handleSearchBlur}
+            />
+          </div>
+          {labels.sortOptions.length > 0 && (
+            /*
+             * While the search is focused at phone widths (<768px, see
+             * `.sortControlHidden`) the sort control is hidden and the search
+             * (flex-1) expands to the full row; from 768px up both controls
+             * stay visible regardless of focus.
+             */
+            <div
+              ref={sortControlRef}
+              className={mergeClasses(
+                isSearchFocused && styles.sortControlHidden,
+              )}
+            >
+              <SortMenuButton
+                options={labels.sortOptions}
+                value={sortKey}
+                onChange={handleSortChange}
+                label={labels.sortLabel}
+                icon={sortIcon ?? undefined}
+                colors={sortColors}
+                open={isSortMenuOpen}
+                onOpenChange={setIsSortMenuOpen}
               />
-            }
-            onClick={onCreateClick}
-            className={mergeClasses('shrink-0', styles.createButton)}
-          />
-        )}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <div role="search" className="flex-1">
-          <Search
-            value={searchQuery}
-            onChange={handleSearchChange}
-            placeholder={labels.searchPlaceholder}
-            clearLabel={labels.clearSearchLabel}
-            aria-label={labels.searchAriaLabel}
-            size={ElementSize.Large}
-            onFocus={handleSearchFocus}
-            onBlur={handleSearchBlur}
-          />
+            </div>
+          )}
         </div>
-        {labels.sortOptions.length > 0 && (
-          /* While the search is focused at phone widths (<768px, see
-           * `.sortControlHidden`) the sort control is hidden and the search
-           * (flex-1) expands to the full row; from 768px up both controls
-           * stay visible regardless of focus. */
+
+        {banner != null && typeof banner !== 'boolean' && (
+          /*
+           * The banner shares the card grid's width cap and centering so the
+           * two align horizontally — without this cap the banner renders wider
+           * than the cards below it. Nullish or boolean banners add no empty
+           * flex child (and no gap row) between toolbar and content.
+           */
           <div
-            ref={sortControlRef}
-            className={mergeClasses(
-              isSearchFocused && styles.sortControlHidden,
-            )}
+            className="mx-auto w-full min-w-0"
+            style={{
+              maxWidth:
+                gridLayout?.maxWidth ?? SCHEDULED_TASKS_GRID_DEFAULT_MAX_WIDTH,
+            }}
           >
-            <SortMenuButton
-              options={labels.sortOptions}
-              value={sortKey}
-              onChange={handleSortChange}
-              label={labels.sortLabel}
-              icon={sortIcon ?? undefined}
-              colors={sortColors}
-              open={isSortMenuOpen}
-              onOpenChange={setIsSortMenuOpen}
-            />
+            {banner}
           </div>
         )}
-      </div>
 
-      {banner != null && typeof banner !== 'boolean' && (
-        /* The banner shares the card grid's width cap and centering so the
-         * two align horizontally — without this cap the banner renders wider
-         * than the cards below it. Nullish or boolean banners add no empty
-         * flex child (and no gap row) between toolbar and content. */
-        <div
-          className="mx-auto w-full min-w-0"
-          style={{
-            maxWidth:
-              gridLayout?.maxWidth ?? SCHEDULED_TASKS_GRID_DEFAULT_MAX_WIDTH,
-          }}
-        >
-          {banner}
+        <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
+          {statusMessage}
+        </LiveRegion>
+
+        {/* The content slot holds the first-page skeleton and the content, so the leaving skeleton fades out over it; it is `relative` and unpadded. */}
+        <div className="relative mx-auto flex size-full w-full min-w-0 flex-col">
+          {showPlaceholder && (
+            /* The page-level status region announces the load, so the shimmer takes no label. */
+            <SkeletonShimmer
+              className={mergeClasses('w-full', placeholderClassName)}
+            >
+              <ScheduledTaskCardGrid
+                items={[]}
+                trailingSkeletonCount={skeletonCount}
+                layout={gridLayout}
+              />
+            </SkeletonShimmer>
+          )}
+          {/* The error, empty, no-results and loaded states wait until the skeleton is gone or leaving. */}
+          {showContent && (
+            <div
+              className={mergeClasses(
+                'flex w-full min-w-0 flex-1 flex-col',
+                isCentered && 'items-center justify-center',
+                contentClassName,
+              )}
+            >
+              {renderContent()}
+            </div>
+          )}
         </div>
-      )}
-
-      <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
-        {statusMessage}
-      </LiveRegion>
-
-      {/* The content slot holds the first-page skeleton and the content, so the leaving skeleton fades out over it; it is `relative` and unpadded. */}
-      <div className="relative mx-auto flex size-full w-full min-w-0 flex-col">
-        {showPlaceholder && (
-          /* The page-level status region announces the load, so the shimmer takes no label. */
-          <SkeletonShimmer
-            className={mergeClasses('w-full', placeholderClassName)}
-          >
-            <ScheduledTaskCardGrid
-              items={[]}
-              trailingSkeletonCount={skeletonCount}
-              layout={gridLayout}
-            />
-          </SkeletonShimmer>
-        )}
-        {/* The error, empty, no-results and loaded states wait until the skeleton is gone or leaving. */}
-        {showContent && (
-          <div
-            className={mergeClasses(
-              'flex w-full min-w-0 flex-1 flex-col',
-              isCentered && 'items-center justify-center',
-              contentClassName,
-            )}
-          >
-            {renderContent()}
-          </div>
-        )}
       </div>
     </div>
   );

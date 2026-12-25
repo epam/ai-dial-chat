@@ -36,8 +36,10 @@ const ApplicationEditorPage: FC<Props> = ({ kind }) => {
     ? resolveSchemaEditorKind(schemas, schemaId)
     : kind;
 
-  /* Waits for the schema list, so a schema-form app does not flash the
-     embedded-editor layout first; meanwhile the editor header shows over skeletons. */
+  /*
+   * Waits for the schema list, so a schema-form app does not flash the
+   * embedded-editor layout first; meanwhile the editor header shows over skeletons.
+   */
   const isSchemaListLoading =
     isSchemaRoute && isLoading && schemas.length === 0;
 

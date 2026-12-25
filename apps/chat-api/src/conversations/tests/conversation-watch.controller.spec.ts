@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
-import type { Request, Response } from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { HttpRequest, HttpResponse } from '../../http';
 import { ConversationWatchController } from '../conversation-watch.controller';
 import { createConversationWatchController } from './conversation-controller.fixture';
 
@@ -17,7 +17,7 @@ class TestResponse extends EventEmitter {
 
 const request = {
   user: { at: 'test-token', bucket: 'test-bucket' },
-} as unknown as Request;
+} as unknown as HttpRequest;
 
 describe('ConversationWatchController.watchConversation — early close and backpressure', () => {
   let controller: ConversationWatchController;
@@ -52,7 +52,7 @@ describe('ConversationWatchController.watchConversation — early close and back
 
     const pending = controller.watchConversation(
       request,
-      response as unknown as Response,
+      response as unknown as HttpResponse,
       { path: 'test-path' },
     );
 
@@ -87,7 +87,7 @@ describe('ConversationWatchController.watchConversation — early close and back
 
     const pending = controller.watchConversation(
       request,
-      response as unknown as Response,
+      response as unknown as HttpResponse,
       { path: 'test-path' },
     );
 

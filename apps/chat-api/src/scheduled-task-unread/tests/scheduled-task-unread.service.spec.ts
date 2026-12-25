@@ -171,6 +171,46 @@ describe('ScheduledTaskUnreadService', () => {
       ).toHaveLength(1);
     });
 
+    it('does not add a second entry for the same id in another encoding', async () => {
+      makeDownloadSpy(service, {
+        ok: true,
+        body: JSON.stringify({
+          version: 1,
+          conversationIds: [
+            'conversations/bucket/.scheduler/s1/gpt-4o__a:b__r1',
+          ],
+        }),
+      });
+      const uploadSpy = makeUploadSpy(service);
+      await service.markViewed(
+        'conversations/bucket/.scheduler/s1/gpt-4o__a%3Ab__r1',
+        'token',
+        'bucket',
+      );
+      const uploaded = await getUploadedConfig(uploadSpy);
+      expect(uploaded.conversationIds).toEqual([
+        'conversations/bucket/.scheduler/s1/gpt-4o__a:b__r1',
+      ]);
+    });
+
+    it('adds a literal-escape title as an id distinct from its decoded twin', async () => {
+      makeDownloadSpy(service, {
+        ok: true,
+        body: JSON.stringify({
+          version: 1,
+          conversationIds: ['conversations/bucket/gpt-4o__50%25%20done__r1'],
+        }),
+      });
+      const uploadSpy = makeUploadSpy(service);
+      await service.markViewed(
+        'conversations/bucket/gpt-4o__50%2525%20done__r1',
+        'token',
+        'bucket',
+      );
+      const uploaded = await getUploadedConfig(uploadSpy);
+      expect(uploaded.conversationIds).toHaveLength(2);
+    });
+
     it('does not overwrite the stored ids when the read fails', async () => {
       vi.mocked(handleDialSdkError).mockImplementation(() => {
         throw new Error('DIAL Core 503');

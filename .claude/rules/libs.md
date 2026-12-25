@@ -2,33 +2,16 @@
 paths:
   - 'libs/**/*.ts'
   - 'libs/**/*.tsx'
-  - 'libs/*/package.json'
-  - 'libs/*/README.md'
-applyTo: 'libs/**/*.ts,libs/**/*.tsx,libs/*/package.json,libs/*/README.md'
+applyTo: 'libs/**/*.ts,libs/**/*.tsx'
 ---
 
 # Libs coding conventions
 
-## package.json requirements
+The manifest — `license` / `description`, `dependencies` vs `peerDependencies`, the `exports` / `./styles.css` contract — is in [`libs-manifest.md`](libs-manifest.md). Adding the first `.scss` / `.css` to a lib also changes its manifest and README there.
 
-Every lib under `libs/` must have these three fields in its `package.json`:
+## Nx `type:*` tag
 
-- **`"license"`** — must be `"Apache-2.0"`.
-- **`"description"`** — a short, plain-English sentence (no period at the end) describing what the lib does. Do not use the lib's package name as the description.
-- These fields must appear directly after `"name"` and `"version"`.
-
-```json
-{
-  "name": "@epam/ai-dial-example",
-  "description": "Short description of what this lib provides",
-  "version": "0.0.1",
-  "license": "Apache-2.0"
-}
-```
-
-### Nx `type:*` tag
-
-Every lib must carry exactly one `type:*` tag in `nx.tags`. New feature libs take `type:ui`, and the tag sits alongside `publishable`, which `scripts/validate-docs.mjs` reads. `@nx/enforce-module-boundaries` rejects any import from a lib with no matching constraint. The tag decides what the lib may import: a `type:ui` lib may not import `@epam/ai-dial-chat-api-client`, and `type:shared` libs import only each other. The full table is in `docs/architecture.md` "Module boundary rules". Never widen a constraint or add an `eslint-disable` to land an import; propose the boundary change instead. What `libs/chat-hooks` may hold and who may import it is in `AGENTS.md` "Library isolation".
+Every lib must carry exactly one `type:*` tag in `nx.tags`. New feature libs take `type:ui`, and the tag sits alongside `publishable`, which `scripts/validate-docs.mjs` reads. `@nx/enforce-module-boundaries` rejects any import from a lib with no matching constraint. The tag decides what the lib may import: a `type:ui` lib may not import `@epam/ai-dial-chat-api-client`, and `type:shared` libs import only each other. The full table is in `docs/architecture.md` "Module boundary rules". Never widen a constraint or add an `eslint-disable` to land an import; propose the boundary change instead. `libs/chat-hooks` holds non-rendering code only — hooks, functions, types and enums — and never a component. What else it may hold and who may import it is in `AGENTS.md` "Library isolation".
 
 ```json
 {
@@ -38,7 +21,7 @@ Every lib must carry exactly one `type:*` tag in `nx.tags`. New feature libs tak
 }
 ```
 
-### Narrow isolation exceptions
+## Narrow isolation exceptions
 
 `AGENTS.md` "Library isolation" carries the base rule and the `chat-api-client` / `chat-hooks` exceptions. Three narrower ones apply only to the libs named here:
 
@@ -51,231 +34,13 @@ Every lib must carry exactly one `type:*` tag in `nx.tags`. New feature libs tak
 
   The host never chooses, reads or writes the key; a host-supplied key or store could only make the two ends disagree. The state carries flow-correlation values only (resource id, credentials level, redirect URI, OAuth `state`, resource kind, offline-usage consent, and for a bulk sign-in step the `batch` run, window and step ids), never an access or refresh token, a client secret or an authorization code; the run's channel commands carry no more than that state and the provider URL. The `record-oauth-redirect-state-exception` change's design doc records the justification. It does not license any other storage key in any lib, including another one in `chat-hooks`.
 
-## `dependencies` vs `peerDependencies`
-
-A lib is a normal npm package: if it imports something at runtime, it declares
-it and npm installs it. A peer is the narrow exception — a package the **host
-also names**, where a second copy would be a bug rather than a waste.
-
-**No third-party package is a peer.** Icons, markdown, syntax highlighting,
-PDF, MCP, editors, grids — every implementation library goes in
-`dependencies` of the lib that imports it. A host installs one package and
-renders; it does not assemble a laundry list of transitive peers. Adding a
-third-party peer needs a written reason in the change's design doc.
-
-These are the peers:
-
-| Peer                               | Why                                                                                             |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `react` / `react-dom`              | one renderer per app, always                                                                    |
-| `@epam/ai-dial-chat-shared`        | the shared types/utils/context layer every host imports directly                                |
-| `@epam/ai-dial-ui-kit`             | the design-system singleton                                                                     |
-| `@epam/ai-dial-react-file-manager` | an AG-Grid-backed component a host renders itself; two AG Grid copies break module registration |
-| `@epam/ai-dial-chat-hooks`         | a host installs it as a scenario root of its own, and its hooks hold the conversation state     |
-
-**Everything else goes in `dependencies`** — third-party implementation
-libraries, and sibling libs under `libs/` that a host never names (`sidebar`
-inside `conversation-panel`, `attachment-input` inside `conversation-input`).
-A host installs one package and renders.
-
-### A sibling lib is a dependency, and the fixture has to pack it
-
-Publishing resolves a sibling spec to the release version, which exists on the
-registry, so a published package is fine either way. The catch is local: a
-tarball packed from `dist/` names a version that was never published, so
-`npm install` on it alone dies with `ETARGET`. While siblings were peers this
-never showed, because `--legacy-peer-deps` skips peers entirely.
-
-`tools/attachment-canvas-consumer-fixture` therefore packs the transitive
-closure of a lib's workspace `dependencies` and hands every tarball to one
-`npm install`, which lets npm satisfy each spec from the local tree. If you add
-a workspace dependency to a lib the fixture covers, nothing extra is needed —
-the closure is computed from the manifests. If you make the fixture cover
-another lib, keep that behaviour.
-
-### Every version spec needs an upper bound
-
-A spec that does not cap the major accepts the next breaking release, so it
-constrains nothing that matters — npm stays silent and the host finds out at
-runtime. Declare the range the lib is actually built against, normally a caret.
-
-`"*"` is the obvious form, and it sat on `@epam/ai-dial-ui-kit` in 11 libs —
-enough for a kit major to reach a host unannounced. `">=0.0.14"` is the same
-defect written longhand, which is how `chat-hooks` accepted any
-`@epam/pdf-highlighter-kit` while every lib that actually used it wanted
-`^0.0.18`. `"latest"` and `"x"` are the same thing again.
-
-The one exception is a sibling under `libs/`: `tools/publish-lib.mjs` rewrites
-workspace-lib specs to the release version, so a placeholder there never
-reaches npm.
-
-A README that annotates a peer with a version must quote the manifest's range
-verbatim — that is the number a host copies. `npm run validate:docs` fails on
-an unbounded spec, and on a README citing a range its manifest no longer
-declares (`chat-hooks` advertised `@epam/pdf-highlighter-kit ^0.0.18` and
-`react-file-manager ^0.2.0-dev.10` after both manifests had moved on).
-
-### One external package, one range
-
-A host installs a single copy of a third-party package however many libs name
-it, so two libs naming it at different ranges either agree by luck or push the
-host back to the `resolutions` pin the section below is about. This is the same
-defect as a split role, written in version specs.
-
-It reached the main line as scaffolding drift: each new lib pinned
-`@epam/ai-dial-ui-kit` at whatever the kit was that week, leaving
-`^0.14.0-dev.15`, `^0.14.0-dev.30` and `^0.14.0-dev.37` declared at once, and
-`react` at `^19.0.0`, `^19.2.6` and `^19.2.7`. None of those was a statement
-about what the lib needed.
-
-Declare the one range the workspace is built against — for a kit entry gated
-behind a feature (`/editors`, `/grid`), that is the release containing it, not
-the dev prerelease it first appeared in. Prefer a published release over a
-`-dev.N` prerelease: a caret on a prerelease lets a host resolve to another
-prerelease. `npm run validate:docs` fails on a package declared at two ranges;
-siblings under `libs/` are exempt, their spec being a placeholder.
-
-### One package, one role
-
-A package must never be a `dependency` of one lib and a required peer of
-another. npm is then free to install two divergent copies beside the host's own,
-and the host's only escape is a `resolutions` pin. This is the exact defect that
-reached the main line: `conversation-panel` was the lone lib with
-`@epam/ai-dial-ui-kit` in `dependencies` while 26 peered it, so every embedding
-application carried
-
-```json
-"resolutions": { "@epam/ai-dial-ui-kit": "0.14.0-dev.41" }
-```
-
-`npm run validate:docs` fails on a split role, so a PR catches it.
-
-### Optional peers are for scoping an install, not for hedging
-
-`peerDependenciesMeta.optional` means _this entry point does not need the
-package_. It is the right tool when a lib has real entry points whose
-dependency sets differ — `chat-shared` (`.` / `./markdown` / `./file-manager`,
-with an entry-point-to-peer matrix in its README) and `chat-hooks` (feature
-packages a conversation-only host never installs) are the two reference cases.
-
-It is the wrong tool for a package the lib imports unconditionally: `npm
-install` then succeeds and the failure surfaces later, in the consumer's
-bundler. If a lib always imports it, it is a `dependency` — optional-but-always-
-needed is just a required peer with the warning suppressed.
-
-A lazily imported package is still a `dependency`. Lazy loading governs which
-chunk it lands in, not who installs it — `attachment-canvas` keeps its PDF and
-syntax-highlighter engines in on-demand chunks while declaring both as
-dependencies, and `tools/attachment-canvas-consumer-fixture` proves the boundary
-holds.
-
-### A meta-only optional peer declares nothing
-
-`peerDependenciesMeta` annotates `peerDependencies` and nothing else. A key with
-no matching peer entry is metadata npm ignores outright, so the manifest reads
-as a deliberate "this one is optional" while putting the package on no install
-list at all — and the lib imports it regardless. That is how `chat-hooks`
-shipped `@mcp-ui/client` in its meta block alone while its MCP entry point
-imported it.
-
-Pick a real role: declare the peer (marked optional when an entry point can do
-without it), or move it to `dependencies`. `npm run validate:docs` fails on a
-meta-only orphan.
-
-### Test tooling never reaches the manifest a host installs
-
-`dependencies` and `peerDependencies` are the consuming application's install
-list. A runner named in either is installed into every host or warned about on
-every install, which is how `chat-shared` came to publish `vitest: "~4.1.0"` as
-a **required** peer — an embedding host was told it had to add a test runner to
-render a chat column.
-
-Vitest, Testing Library, Playwright, jsdom and their `@types/*` belong in
-`devDependencies`, which is never published to a consumer's tree. The same goes
-for anything else only the workspace runs: linters, generators, build plugins.
-`npm run validate:docs` fails on a test tool in either shipped field.
-
-## Every `exports` target must be a file the build emits
-
-Nothing in this workspace resolves a lib through its own `exports` map. Every
-in-repo consumer — `apps/chat`, the lib's own Vitest suite, a sibling lib —
-resolves the bare specifier straight to `src/index.ts` through a
-`resolve.alias` or the `@epam/source` condition. npm then publishes an
-`exports` map without checking that any of it resolves. So a target naming a
-file that does not exist is invisible from inside the repo, green in CI, and
-broken for every downstream host — which is exactly what happened: nine libs
-declared `"./styles.css": "./dist/style.css"` while Vite emits `index.css`,
-and every embedding application had to add a bundler alias per package
-([issue #8719](https://github.com/epam/ai-dial-chat/issues/8719)).
-
-**Vite lib builds in this workspace emit `index.*`.** `build.lib.fileName` is
-`'index'` in every `vite.config.mts`, so the outputs are `dist/index.js`,
-`dist/index.d.ts`, and — when the lib has any stylesheet — `dist/index.css`.
-There is no `style.css`. Write the manifest against those names.
-
-### The stylesheet export
-
-A lib with **any** `.scss` or `.css` under `src/` ships a stylesheet and must
-export it as `./styles.css`, placed directly after `./package.json`:
-
-```json
-{
-  "exports": {
-    "./package.json": "./package.json",
-    "./styles.css": "./dist/index.css",
-    ".": {
-      "@epam/source": "./src/index.ts",
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "default": "./dist/index.js"
-    }
-  }
-}
-```
-
-`import '@epam/<pkg>/styles.css'` must work with no bundler alias in the host.
-A lib with no stylesheets must not declare the export at all — an export
-pointing at a file the build never emits is the same defect in the other
-direction.
-
-Document the import in the README, directly under the Installation snippet:
-
-````md
-Import the stylesheet once in the consuming app:
-
-```ts
-import '@epam/ai-dial-example/styles.css';
-```
-````
-
-### When you add the first stylesheet to a lib
-
-A lib that had no CSS starts emitting `dist/index.css` the moment its first
-`.module.scss` lands. Add the `./styles.css` export and the README line in the
-**same change** — nothing else will tell you, since no in-repo consumer imports
-it.
-
-### What catches a mistake, and when
-
-`tools/publish-lib.mjs` verifies that every `exports` target and every
-`main`/`module`/`types` entry exists in `dist/` before it writes the
-publish-ready manifest, and aborts the publish otherwise. That is a **release**
-gate, not a PR gate — it stops a broken package from reaching npm, but it will
-not tell you during review. Get the manifest right when you write it.
-
-`tools/attachment-canvas-consumer-fixture` is the one project that installs a
-packed tarball and builds against the real `exports` map. Reach for that
-pattern when a lib's published boundary carries load beyond entry-point
-existence — lazy chunk splitting, a stylesheet that must stay free of vendor
-selectors — as `libs/attachment-canvas/tests/package-boundary/` does.
-
 ## README.md requirements
 
 Every lib under `libs/` must have a `README.md` at its root. Its shape (H1 = package name, Overview, Installation, Peer Dependencies, one subsection per major export), the rule that examples compile against the current API, and the ban on Nx scaffold text are in [`docs.md`](docs.md) "Every lib README has the same shape".
 
 ## No i18n inside libs
 
-**Never** use `useTranslation` or `t()` from `react-i18next` in `libs/`. Every user-visible string — visible text, `aria-label`, `title`, `placeholder` and `alt` — comes from a field of the component's `*Labels` prop (`{ComponentName}Labels`), each field with an English default; never a loose string prop such as `ariaLabel`. i18n is the responsibility of the consuming app, which fills each field with `t()` (the `i18n-strings` skill audits both sides).
+**Never** use `useTranslation` or `t()` from `react-i18next` in `libs/`. Every user-visible string — visible text, `aria-label`, `title`, `placeholder` and `alt` — comes from a field of the component's `*Labels` prop (`{ComponentName}Labels`), each field with an English default; never a loose string prop such as `ariaLabel`. i18n is the responsibility of the consuming app, which fills each field with `t()` (`npm run validate:i18n` checks both sides).
 
 ## Component syntax
 
@@ -522,7 +287,12 @@ The same applies one level down: a `*ClassName` value the lib passes to its own 
 
 Every default keeps today's rendering: the typography default is the exact class it replaces, and a color fallback copies the token and hex of the utility it replaces (`node_modules/@epam/ai-dial-ui-kit/dist/index.css`, `tools/tailwind/theme.css`).
 
-Audit a lib or the branch with the `lib-theming` skill. `libs/celebrations` is exempt (decorative artwork).
+`node scripts/validate-lib-theming.mjs` checks this for every lib and runs in `apps/chat` lint (`--check`); pass lib folder names to scan some, `--base origin/development` to scan the branch. `libs/celebrations` is exempt (decorative artwork). To fix a hit:
+
+- **Color.** Add a field to the component's `*Colors` interface (or the wrapper's forwarded inner colors field) with a JSDoc naming the default token; reuse a field that already means the same thing. Map it in the nearest `buildCssVars` on an ancestor that wraps the element — inside the portal for a `Popup`/`Menu`/`Tooltip`. Read it in the `.module.scss` as `var(--<prefix>-<role>, var(--<token>, #hex))`, token and hex copied from the kit CSS so nothing changes on screen; hover and focus-visible states go in the class. A bare theme token (`var(--text-primary, #161b2d)`) gets the same outer lib var. A lib's first stylesheet also needs the `./styles.css` export (`.claude/rules/libs-manifest.md`).
+- **Typography.** Add an `<element>ClassName` prop (or a `*Typography` field) defaulted to the class that was hardcoded, apply it with `mergeClasses`, and thread it to where the host renders the lib. A default that depends on a variant goes in a `getDefault<Element>ClassName` function used as `prop ?? getDefault…()`.
+- Export every new type reachable from a public prop, and update the README where it lists `*Colors` fields or `*ClassName` defaults.
+- **Not a finding:** a stylesheet's own alias (`--fade: var(--<prefix>-fade, …)`), which the scanner resolves through every rule that declares it. Two hits may stay, each with a `lib-theming-ignore: <why>` comment: a var a parent sets in another file through a computed key the scanner cannot read (`lib-theming-ignore: computed key set in <file>`), and a workaround for a kit bug. A trailing comment covers its own line; a comment on a line of its own covers the next line. An ignore with no reason, or one that hides nothing, fails the check.
 
 Layout helpers (`truncate`, `min-w-0`, `flex-1`) and structural color-independent utilities that do not vary by theme may remain hardcoded.
 

@@ -34,7 +34,10 @@ import { useFeatureFlag } from '../../context/AppConfigContext';
 import { useConversations } from '../../context/ConversationsContext';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useResolveCatalogIconUrl } from '../../hooks/catalog/useResolveCatalogIconUrl';
-import { useConversationDraftStore } from '../../hooks/conversation/useConversationDraftStore';
+import {
+  draftKeyToPanelConversationId,
+  useConversationDraftStore,
+} from '../../hooks/conversation/useConversationDraftStore';
 import { useConversationEditDialogs } from '../../hooks/conversation-panel/useConversationEditDialogs';
 import { useConversationRowActions } from '../../hooks/conversation-panel/useConversationRowActions';
 import { useConversationSharingDialogs } from '../../hooks/conversation-panel/useConversationSharingDialogs';
@@ -131,8 +134,10 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
     selectedItemId,
   } = useDeployments();
 
-  /* Menu lookups run for every visible row after recipient/history updates.
-     Normalize the deployment list once instead of scanning it per candidate. */
+  /*
+   * Menu lookups run for every visible row after recipient/history updates.
+   * Normalize the deployment list once instead of scanning it per candidate.
+   */
   const findDeployment = useMemo(
     () => createDeploymentLookup(deployments),
     [deployments],
@@ -208,7 +213,24 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
     [language],
   );
 
-  const resolveHref = useCallback((id: string) => getConversationRoute(id), []);
+  /*
+   * Rows carry panel ids, which are already decoded once. A route is built
+   * from the listed (encoded) id instead: building it from the panel id would
+   * decode a name that literally contains `%25` or `%2F` a second time, and
+   * the page would then request a different, missing conversation.
+   */
+  const toRouteConversationId = useCallback(
+    (panelId: string) => toContextId(panelId) ?? panelId,
+    [toContextId],
+  );
+  const resolveHref = useCallback(
+    (id: string) => getConversationRoute(toRouteConversationId(id)),
+    [toRouteConversationId],
+  );
+  const handleSelectConversation = useCallback(
+    (id: string) => onSelectConversation(toRouteConversationId(id)),
+    [onSelectConversation, toRouteConversationId],
+  );
 
   const resolveTaskPresentation = useCallback(
     (item: ConversationListItemDto) =>
@@ -227,8 +249,10 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
     () => groupScheduledTaskConversations(items, { conversationIdsMatch }),
     [items],
   );
-  /* Keeps the grouping's own array unless an older run is open, so most
-     navigations leave the panel list — and every row — untouched. */
+  /*
+   * Keeps the grouping's own array unless an older run is open, so most
+   * navigations leave the panel list — and every row — untouched.
+   */
   const panelItems = useMemo(
     () =>
       applyActiveScheduledTaskRun(scheduledTaskGrouping, activeConversationId),
@@ -261,7 +285,7 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
   );
   const markedConversations = useMemo<ConversationItem[]>(() => {
     const marked = applyConversationDraftMarks(conversations, draftIds, {
-      toPanelConversationId,
+      toPanelConversationId: draftKeyToPanelConversationId,
       activeConversationId: panelActiveConversationId,
     });
     if (marked === conversations) return conversations;
@@ -415,9 +439,8 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
       actionsLabel: t(ButtonsI18nKeys.MoreActions),
       unreadIndicatorLabel,
       draftLabel: t(ConversationPanelI18nKeys.DraftLabel),
-      seeAllLabel: t(ConversationPanelI18nKeys.SeeAll),
-      seeAllAriaLabel: (name: string) =>
-        t(ConversationPanelI18nKeys.SeeAllProjectChats, { name }),
+      showMoreLabel: t(ButtonsI18nKeys.ShowMore),
+      showLessLabel: t(ButtonsI18nKeys.ShowLess),
       expandProjectLabel: t(ConversationPanelI18nKeys.ExpandProject),
       collapseProjectLabel: t(ConversationPanelI18nKeys.CollapseProject),
     }),
@@ -427,8 +450,10 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
   const sidebarBlock = (
     <ConversationListSection
       conversations={displayedConversations}
-      /* Only the conversations hold the list; the pinned project trees hold
-         just the Pinned section, through `pinnedProjects.isLoading`. */
+      /*
+       * Only the conversations hold the list; the pinned project trees hold
+       * just the Pinned section, through `pinnedProjects.isLoading`.
+       */
       isLoading={isLoading}
       isUpdatingTitles={isUpdatingTitles}
       preserveActiveSearchResult
@@ -440,7 +465,7 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
       isTypeFilterHidden={!isScheduledTasksEnabled}
       labels={sectionLabels}
       headerActions={panelHeaderActions}
-      onSelectConversation={onSelectConversation}
+      onSelectConversation={handleSelectConversation}
       onFilterChange={handleActiveFilterChange}
       getActions={getActions}
       onActionMenuOpen={handleActionMenuOpen}

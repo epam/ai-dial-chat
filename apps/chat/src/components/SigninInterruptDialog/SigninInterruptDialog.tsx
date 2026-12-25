@@ -8,10 +8,8 @@ import {
   SigninInterruptDialog as SigninInterruptDialogView,
   SigninInterruptResolution,
 } from '@epam/ai-dial-catalog';
-import { ResourceAccess } from '@epam/ai-dial-chat-api-client';
 import {
   ResourceConsentAnnouncementKind,
-  resolveConsentApplicationOrigin,
   type SigninInterruptAnnouncement,
   SigninInterruptAnnouncementKind,
   SigninInterruptRowError,
@@ -28,7 +26,6 @@ import {
   ToolsetSigninI18nKeys,
 } from '../../constants/translation-keys';
 import { useFeatureFlag } from '../../context/AppConfigContext';
-import { useUser } from '../../context/auth/UserContext';
 import { useClientChannel } from '../../context/ClientChannelContext';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useResolveCatalogIconUrl } from '../../hooks/catalog/useResolveCatalogIconUrl';
@@ -88,7 +85,6 @@ const SigninInterruptDialog: FC = () => {
     [pendingEvents],
   );
   const { toolsets, refetchToolsets, items } = useDeployments();
-  const { user } = useUser();
   const resolveCatalogIconUrl = useResolveCatalogIconUrl();
   const getApplicationName = useCallback(
     (applicationId: string) => {
@@ -155,13 +151,13 @@ const SigninInterruptDialog: FC = () => {
       consentTitle: (name) => t(ResourceConsentI18nKeys.Title, { name }),
       multipleRequestsTitle: (count) =>
         t(ResourceConsentI18nKeys.MultipleRequestsTitle, { count }),
-      accessAll: t(ResourceConsentI18nKeys.AccessAll),
-      accessReadOnly: t(ResourceConsentI18nKeys.AccessReadOnly),
-      accessAdminRights: t(ResourceConsentI18nKeys.AccessAdminRights),
-      originOwn: t(ResourceConsentI18nKeys.OriginOwn),
-      originPublished: t(ResourceConsentI18nKeys.OriginPublished),
-      originAdmin: t(ResourceConsentI18nKeys.OriginAdmin),
-      originShared: t(ResourceConsentI18nKeys.OriginShared),
+      permissionsDescription: t(ResourceConsentI18nKeys.PermissionsDescription),
+      filesAndConversationsPermission: t(
+        ResourceConsentI18nKeys.FilesAndConversationsPermission,
+      ),
+      promptsAndApplicationsPermission: t(
+        ResourceConsentI18nKeys.PromptsAndApplicationsPermission,
+      ),
       allow: t(ResourceConsentI18nKeys.Allow),
       refuse: t(ResourceConsentI18nKeys.Refuse),
       loadingLabel: (name) => t(ResourceConsentI18nKeys.Loading, { name }),
@@ -310,26 +306,13 @@ const SigninInterruptDialog: FC = () => {
         iconUrl: resolveCatalogIconUrl(
           items.find((item) => item.id === row.id)?.iconUrl,
         ),
-        applicationId: row.id,
-        origin: resolveConsentApplicationOrigin(row.id, user?.bucket),
-        isReadOnly:
-          row.access.length === 1 && row.access[0] === ResourceAccess.Read,
-        hasAdminRights: user?.isAdmin === true,
         isLoading: row.isLoading,
         loadErrorMessage: row.loadError ? labels.loadFailed : undefined,
         isProcessing: row.isProcessing,
         isReportRetry: row.isReportRetry,
         errorMessage: row.error ? labels.reportFailed : undefined,
       })),
-    [
-      consent.rows,
-      getApplicationName,
-      items,
-      resolveCatalogIconUrl,
-      user?.bucket,
-      user?.isAdmin,
-      labels,
-    ],
+    [consent.rows, getApplicationName, items, resolveCatalogIconUrl, labels],
   );
   const declineAllConsents = consent.declineAll;
   const handleDeclineAll = useCallback(async () => {

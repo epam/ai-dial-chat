@@ -15,8 +15,10 @@ export interface UseActiveConversationSyncParams {
   /** Marks a scheduler-created conversation as viewed by raw context id. */
   markConversationViewed: (id: string) => Promise<void>;
   /**
-   * Returns `true` when two ids refer to the same conversation despite
-   * possible encoding differences. App-specific.
+   * Returns `true` when two raw context ids refer to the same conversation
+   * despite possible encoding differences. App-specific. It is only called with
+   * raw ids (list item ids and `activeConversationId`), never with the
+   * panel-space id, which may already be decoded.
    */
   conversationIdsMatch: (a: string, b: string) => boolean;
   /** Converts a raw context id to the panel-space id. App-specific. */
@@ -53,29 +55,36 @@ export const useActiveConversationSync = ({
     [activeConversationId, toPanelConversationId],
   );
 
-  /* Effect 1: refresh if the active conversation is missing from the list. */
+  /*
+   * Effect 1: refresh if the active conversation is missing from the list.
+   * List ids are matched against the raw active id: the panel-space id is
+   * already decoded, and decoding it again would miss a name that literally
+   * contains a percent escape.
+   */
   useEffect(() => {
-    if (!panelActiveConversationId) return;
+    if (!activeConversationId) return;
     const isListed = items.some((item) =>
-      conversationIdsMatch(item.id, panelActiveConversationId),
+      conversationIdsMatch(item.id, activeConversationId),
     );
     if (!isListed) void refreshConversations();
-    // Intentionally not including items or refreshConversations in the
-    // dependency array to avoid re-triggering on every list update.
-  }, [panelActiveConversationId, conversationIdsMatch]); // eslint-disable-line react-hooks/exhaustive-deps
+    /*
+     * Intentionally not including items or refreshConversations in the
+     * dependency array to avoid re-triggering on every list update.
+     */
+  }, [activeConversationId, conversationIdsMatch]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const activeItem = panelActiveConversationId
-    ? items.find((item) =>
-        conversationIdsMatch(item.id, panelActiveConversationId),
-      )
+  const activeItem = activeConversationId
+    ? items.find((item) => conversationIdsMatch(item.id, activeConversationId))
     : undefined;
   const activeItemId = activeItem?.id;
   const isMarkable =
     activeItem != null && (shouldMarkViewed?.(activeItem) ?? true);
 
-  /* Persist once per matching active identity, including late-loaded metadata.
-     A rollback changes the list, but must not cause an automatic retry loop —
-     nor may `shouldMarkViewed` flipping back and forth for the same identity. */
+  /*
+   * Persist once per matching active identity, including late-loaded metadata.
+   * A rollback changes the list, but must not cause an automatic retry loop —
+   * nor may `shouldMarkViewed` flipping back and forth for the same identity.
+   */
   const markedIdentityRef = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!panelActiveConversationId || !activeItemId) {

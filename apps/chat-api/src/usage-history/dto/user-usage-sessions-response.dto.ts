@@ -9,11 +9,18 @@ import { USAGE_DATE_PATTERN } from '../usage-period';
  */
 
 const COUNTED_ROWS =
-  "Counted rows are the caller's priced model calls of the window (a `deployment_price`, as DIAL " +
-  'Core writes it for a call that cost something) at every depth of the call chain, with a session ' +
-  'id from the `usage_client_identity` enrichment of DIAL Analytics; narrowed to a budget, only the calls ' +
-  'that budget paid for. Application, router, MCP and route rows, failed and refused calls, and ' +
-  'calls to a model without pricing carry no price and are not counted.';
+  "Counted rows are the caller's model calls of the window at every depth of the call chain, with " +
+  'a session id from the `usage_client_identity` enrichment of DIAL Analytics: calls with a ' +
+  '`deployment_price` or a budget outcome, and chat-completions, Messages, Responses or embedding ' +
+  'calls that failed outside an application, the rule of the `user_sessions_daily` rollup. Narrowed ' +
+  'to a budget, the calls that budget paid for, failed ones included. Application, router, MCP, ' +
+  'route and token-count rows are not model calls and are not counted. Every figure comes from the ' +
+  "`user_sessions_daily` rollup when the caller's DIAL Analytics schema of it lists the request's " +
+  'columns, and from the usage log otherwise. The rollup does not count a priced call without a ' +
+  'budget outcome whose `event_kind` is neither `llm_call` nor `embedding` (Messages and Responses ' +
+  "calls ingested before DIAL Analytics 0.24.0) as a request or a turn. When the caller's schema " +
+  'of the usage log does not list `event_kind`, `success`, `deployment` or `budget_outcome`, the ' +
+  'usage log counts no failed call without a price, nor, without `budget_outcome`, a refused one.';
 
 const SPEND_DESCRIPTION =
   'Spend in USD, the sum of `deployment_price` over the counted rows, rounded on its own to 6 ' +
@@ -21,17 +28,17 @@ const SPEND_DESCRIPTION =
   "which sums root spans' chain-inclusive `total_price`.";
 
 const REQUESTS_DESCRIPTION =
-  'Number of counted rows: model calls, including those an application or router made and ' +
-  'embedding calls. The usage history counts a user request to an application once; here each ' +
-  'model call it made counts.';
+  'Number of counted rows: model calls, including those an application or router made, ' +
+  'embedding calls, and failed and refused calls, which add no spend. The usage history counts a ' +
+  'user request to an application once; here each model call it made counts.';
 
 const TURNS_DESCRIPTION =
   'Number of distinct turns (`trace_id`) with a counted row.';
 
 /**
  * The window of a sessions response: the period or the one date the request
- * named, and its bounds. Its own schema, so the history's
- * `UsageHistoryWindowDto` keeps a required `name`.
+ * named, and its bounds. Its own schema: the history's
+ * `UsageHistoryWindowDto` has a range of dates instead of one date.
  */
 export class UsageSessionsWindowDto {
   @ApiPropertyOptional({
@@ -131,7 +138,7 @@ export class UsageSessionsWithoutSessionDto {
     type: 'integer',
     minimum: 0,
     description:
-      'Number of priced model calls of the window, in the same scope, that have no session id: ' +
+      'Number of counted model calls of the window, in the same scope, that have no session id: ' +
       'from clients that send no conversation or session id, model calls an application made ' +
       'below a coding-agent session (DIAL Core does not pass the harness header on), and calls ' +
       'ingested in the last minute or so, which the enrichment has not reached yet.',
@@ -171,7 +178,9 @@ export class UsageSessionsDailyEntryDto {
       'Time in sessions on that date, in milliseconds: for each session counted on that date, the ' +
       'time from its first to its last counted request on that date (pauses included), summed over ' +
       'those sessions. It covers every session of the window, not only the listed ones; a session ' +
-      'active across midnight adds its span on each date, never the gap across midnight.',
+      'active across midnight adds its span on each date, never the gap across midnight. Read from ' +
+      'the rollup, the span covers every call other than MCP calls of the rollup rows the session ' +
+      'counts, so it can be a little longer.',
     example: 8731698,
   })
   durationMs!: number;
@@ -201,7 +210,9 @@ export class UsageSessionEntryDto {
       'Client type from the `usage_client_identity` enrichment (for example `chat`, `claudecode`, ' +
       '`claudedesktop`, `codex`, `opencode`, `dialcli`): the largest value over the ' +
       "session's rows, so a session whose hops are labelled `chat` and a harness reads as the " +
-      'harness; `unknown` when the enrichment has no value.',
+      'harness; `unknown` when the enrichment has no value. Read from the `user_sessions_daily` ' +
+      'rollup, it is the largest client that started a chain (`root_client_type`): a nested call ' +
+      'with a conversation id reads `chat`, or `scheduler` for a scheduled task.',
     example: 'claudecode',
   })
   client!: string;
@@ -211,7 +222,9 @@ export class UsageSessionEntryDto {
     description:
       "`request_time` of the session's earliest counted row in the window, ISO-8601 UTC with " +
       'milliseconds. A session that started before the window (with `date`, before that date) ' +
-      'starts here at its first request in the window.',
+      'starts here at its first request in the window. Read from the rollup, it is the earliest ' +
+      'call other than an MCP call of the rollup rows the session counts, such as the own call of ' +
+      'an application that shares a row with its model call, so it can be a little earlier.',
     example: '2026-12-02T08:11:03.120Z',
   })
   firstRequestAt!: string;
@@ -222,7 +235,8 @@ export class UsageSessionEntryDto {
       "`request_time` of the session's latest counted row in the window (with `date`, on that " +
       'date), ISO-8601 UTC with milliseconds. The elapsed time is `lastRequestAt − firstRequestAt`. DIAL Analytics stores ' +
       'a call minutes after it is made, and the enrichment adds about a minute, so newer calls ' +
-      'may exist.',
+      'may exist; the rollup adds up to 5 minutes more. Read from the rollup, it is the latest ' +
+      'call other than an MCP call of the rollup rows the session counts, so it can be a little later.',
     example: '2026-12-02T09:58:41.007Z',
   })
   lastRequestAt!: string;
@@ -250,13 +264,15 @@ export class UsageSessionEntryDto {
     type: 'integer',
     minimum: 0,
     description:
-      "Prompt (input) tokens of the session's counted rows other than embedding calls, including " +
+      "Prompt (input) tokens of the session's priced rows other than embedding calls, including " +
       'the Anthropic Messages and OpenAI Responses calls of coding agents. DIAL Core accounts them ' +
       'the OpenAI way: this number includes `cachedPromptTokens`, so `cachedPromptTokens / ' +
       'promptTokens` is the cache hit rate, a lower bound when a provider reports no cache ' +
       'counters. Applications are not counted on top of their models. Present on every session ' +
-      "only when the caller's DIAL Analytics schema of the usage log lists `prompt_tokens`, " +
-      '`cached_prompt_tokens` and `event_kind`; absent otherwise, not zero-filled.',
+      "only when the caller's DIAL Analytics schema of the source lists the token columns: " +
+      '`prompt_tokens`, `cached_prompt_tokens` and `event_kind` on the usage log, ' +
+      '`prompt_tokens` and `cached_prompt_tokens` on the `user_sessions_daily` rollup; absent ' +
+      'otherwise, not zero-filled.',
     example: 2840000,
   })
   promptTokens?: number;
@@ -278,13 +294,15 @@ export class UsageSessionEntryDto {
     description:
       "Number of the caller's own MCP tool calls through DIAL in the window (with `date`, on that " +
       'date) that carried this ' +
-      "session's id: DIAL Analytics rows with `event_kind` `mcp` and `mcp_method` `tools/call`, " +
+      "session's id: DIAL Analytics rows with `event_kind` `mcp` and `mcp_method` `tools/call` " +
+      '(on the `user_sessions_daily` rollup, the sum of its `mcp_tool_calls`), ' +
       'whatever their price. MCP protocol requests (`initialize`, `tools/list`, notifications) ' +
       'are not counted, and neither is a call whose request DIAL Analytics could not read the ' +
       'method from. MCP calls carry no budget, so this is never narrowed to one: a session ' +
       "can show tool calls that no budget paid for. Present on every session only when the caller's " +
-      'DIAL Analytics schema of the usage log lists `event_kind` and `mcp_method` and the count ' +
-      'was read; absent otherwise, not zero-filled.',
+      'DIAL Analytics schema of the source lists its columns (`event_kind` and `mcp_method` on the ' +
+      'usage log, `mcp_tool_calls` on the rollup) and the count was read; absent otherwise, not ' +
+      'zero-filled.',
     example: 14,
   })
   mcpCalls?: number;
@@ -298,9 +316,10 @@ export class UsageSessionEntryDto {
 export class UserUsageSessionsResponseDto {
   @ApiProperty({
     description:
-      'Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `withoutSession`, ' +
-      '`daily`, `sessions` and `truncated` are present (and `budget` when the request named one). ' +
-      '`false`: only `reason` is present.',
+      'Whether DIAL Analytics answered. `true`: `period`, `currency`, `sessions` and `truncated` ' +
+      'are present; `totals`, `withoutSession` and `daily` on a first page (a request without ' +
+      '`cursor`); `nextCursor` when `truncated` is `true`; and `budget` when the request ' +
+      'named one. `false`: only `reason` is present.',
     example: true,
   })
   available!: boolean;
@@ -311,7 +330,7 @@ export class UserUsageSessionsResponseDto {
     description:
       'Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. ' +
       "`forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage " +
-      'log, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network ' +
+      'log or the `user_sessions_daily` rollup it has, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network ' +
       "error, server error or an unexpected response. `sessions_unsupported`: the caller's DIAL " +
       'Analytics schema of the usage log does not list the session columns (the recommended ' +
       "catalog's `usage_client_identity` enrichment and `trace_id`). `budget_unsupported`: a " +
@@ -346,42 +365,60 @@ export class UserUsageSessionsResponseDto {
 
   @ApiPropertyOptional({
     type: () => UsageSessionsTotalsDto,
-    description: `Present only when \`available\` is \`true\`. Every session of the window. ${COUNTED_ROWS}`,
+    description: `Present only when \`available\` is \`true\` on a first page (a request without \`cursor\`). Every session of the window. ${COUNTED_ROWS}`,
   })
   totals?: UsageSessionsTotalsDto;
 
   @ApiPropertyOptional({
     type: () => UsageSessionsWithoutSessionDto,
     description:
-      'Present only when `available` is `true`. The priced model calls of the window that no ' +
-      'session lists, so a client can say what the list leaves out.',
+      'Present only when `available` is `true` on a first page (a request without `cursor`). The ' +
+      'counted model calls of the window that no session lists, so a client can say what the ' +
+      'list leaves out.',
   })
   withoutSession?: UsageSessionsWithoutSessionDto;
 
   @ApiPropertyOptional({
     type: () => [UsageSessionsDailyEntryDto],
     description:
-      'Present only when `available` is `true`. One entry per UTC date of the window, ascending, ' +
-      'zero-filled (exactly one with `date`); the busiest day is the entry with the most sessions.',
+      'Present only when `available` is `true` on a first page (a request without `cursor`). One ' +
+      'entry per UTC date of the window, ascending, zero-filled (exactly one with `date`); the ' +
+      'busiest day is the entry with the most sessions.',
   })
   daily?: UsageSessionsDailyEntryDto[];
 
   @ApiPropertyOptional({
     type: () => [UsageSessionEntryDto],
     description:
-      'Present only when `available` is `true`. At most the 100 sessions with the latest ' +
-      '`lastRequestAt`, latest first, then by `id`. Every figure of a session counts only its ' +
-      "rows of the window: with `date`, that date's, so the sessions add up to the date's " +
-      '`totals`. There is no search or offset: filter this page, and read `truncated` to know ' +
-      'whether it is partial.',
+      'Present only when `available` is `true`. At most `limit` sessions (100 by default) of the ' +
+      'whole window in the order of `sort`: by default the latest `lastRequestAt` first, then by ' +
+      "`id`. Every figure of a session counts only its rows of the window: with `date`, that date's, " +
+      "so the sessions add up to the date's `totals`. There is no search, title filter or offset: " +
+      'read `truncated` to know whether the page is partial.',
   })
   sessions?: UsageSessionEntryDto[];
 
   @ApiPropertyOptional({
     description:
-      'Present only when `available` is `true`. Whether the window has more sessions than ' +
-      '`sessions` lists; `totals` and `daily` always cover them all.',
+      'Present only when `available` is `true`. Whether the window has more sessions after ' +
+      "`sessions` in the order of `sort`; the first page's `totals` and `daily` cover them all.",
     example: false,
   })
   truncated?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Present when `truncated` is `true`, unless the cursor would be longer than 8192 ' +
+      'characters: the last listed session id takes about 6000 bytes of its UTF-8 (fewer where ' +
+      'JSON escapes a character). Send it back as `cursor`, with the same `period` or `date`, ' +
+      "budget and `sort`, to read the page after this one. Opaque: it keeps the first page's " +
+      'window end, so every later page reads the same window. A walk lists every session of a ' +
+      'window that no longer changes. While calls still arrive on the sessions rollup, a ' +
+      'session whose key changes moves: in a descending sort it moves in front of the cursor ' +
+      'and is skipped for the rest of the walk, in an ascending sort it can be listed twice. Key ' +
+      'sessions by `id`, and read the first page again when the walk must be complete. A week or ' +
+      'month that rolls over ends the walk (`400`).',
+    example: 'eyJ2IjoxLCJoIjoi',
+  })
+  nextCursor?: string;
 }

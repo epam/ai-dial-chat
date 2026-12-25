@@ -40,6 +40,15 @@ const windowStart = (period: UsageHistoryPeriod, now: Date): number => {
 export const toUtcDate = (instant: number): string =>
   new Date(instant).toISOString().slice(0, 10);
 
+/* Every date from one UTC midnight to another, both included, ascending. */
+const listUtcDates = (firstDay: number, lastDay: number): string[] => {
+  const dates: string[] = [];
+  for (let day = firstDay; day <= lastDay; day += DAY_MS) {
+    dates.push(toUtcDate(day));
+  }
+  return dates;
+};
+
 /**
  * The UTC calendar window of `period` that contains `now`, matching DIAL
  * Core's day, week (ISO, Monday start) and month stats. `to` is `now` itself,
@@ -51,12 +60,11 @@ export const resolveUsageWindow = (
   now: Date,
 ): UsageWindow => {
   const from = windowStart(period, now);
-  const lastDay = startOfUtcDay(now);
-  const dates: string[] = [];
-  for (let day = from; day <= lastDay; day += DAY_MS) {
-    dates.push(toUtcDate(day));
-  }
-  return { from: new Date(from), to: new Date(now.getTime()), dates };
+  return {
+    from: new Date(from),
+    to: new Date(now.getTime()),
+    dates: listUtcDates(from, startOfUtcDay(now)),
+  };
 };
 
 /**
@@ -90,24 +98,62 @@ export const resolveUsageDateBounds = (now: Date): UsageDateBounds => ({
   latest: toUtcDate(startOfUtcDay(now)),
 });
 
+/** The first and the last UTC date of a range, both `YYYY-MM-DD` and both inclusive. */
+export interface UsageDateRange {
+  from: string;
+  to: string;
+}
+
+/**
+ * The most dates a range may hold: those of a full month, so every per-day
+ * page of the history keeps the limit a `month` window already needs.
+ */
+export const USAGE_RANGE_MAX_DATES = 31;
+
+/** The dates from one UTC midnight to another, both included. */
+export const countUsageDates = (from: number, to: number): number =>
+  (to - from) / DAY_MS + 1;
+
+/**
+ * The window of a range of UTC calendar dates: from the midnight of its first
+ * date to the one after its last, or to `now` when the last is the current
+ * date, listing every date of the range. Throws a `RangeError` for a malformed
+ * date, ends in the wrong order, an end after `now`'s date or more than
+ * `USAGE_RANGE_MAX_DATES` dates, whose last days a per-day page would cut.
+ * Request validation already rejects them all.
+ */
+export const resolveUsageRangeWindow = (
+  range: UsageDateRange,
+  now: Date,
+): UsageWindow => {
+  const from = parseUtcDate(range.from);
+  const lastDay = parseUtcDate(range.to);
+  if (
+    from === undefined ||
+    lastDay === undefined ||
+    from > lastDay ||
+    lastDay > startOfUtcDay(now) ||
+    countUsageDates(from, lastDay) > USAGE_RANGE_MAX_DATES
+  ) {
+    throw new RangeError(
+      `Not a range of at most ${USAGE_RANGE_MAX_DATES} UTC calendar dates up to the current one`,
+    );
+  }
+  return {
+    from: new Date(from),
+    to: new Date(Math.min(lastDay + DAY_MS, now.getTime())),
+    dates: listUtcDates(from, lastDay),
+  };
+};
+
 /**
  * The window of one UTC calendar date: from its midnight to the next one, or
  * to `now` when it is the current date, listing that date alone. For the
  * current date it equals `resolveUsageWindow(Today, now)`. Throws a
- * `RangeError` for a malformed date or one after `now`'s date, which request
- * validation already rejects.
+ * `RangeError` as `resolveUsageRangeWindow` does.
  */
-export const resolveUsageDayWindow = (date: string, now: Date): UsageWindow => {
-  const from = parseUtcDate(date);
-  if (from === undefined || from > startOfUtcDay(now)) {
-    throw new RangeError('Not a UTC calendar date up to the current one');
-  }
-  return {
-    from: new Date(from),
-    to: new Date(Math.min(from + DAY_MS, now.getTime())),
-    dates: [date],
-  };
-};
+export const resolveUsageDayWindow = (date: string, now: Date): UsageWindow =>
+  resolveUsageRangeWindow({ from: date, to: date }, now);
 
 /** The current window of a period and the same elapsed time of the previous one. */
 export interface UsagePeriodComparison {

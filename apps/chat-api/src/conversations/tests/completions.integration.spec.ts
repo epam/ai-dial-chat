@@ -9,11 +9,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
-import type {
-  NextFunction,
-  Request as ExpressRequest,
-  Response as ExpressResponse,
-} from 'express';
+import type { NextFunction, Request as ExpressRequest } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthSource } from '../../auth/auth-source.enum';
@@ -22,6 +18,7 @@ import { generationCredentialsTestProvider } from '../../auth/credentials/tests/
 import { REQUIRE_ACCESS_TOKEN_HEADROOM_KEY } from '../../auth/session/access-token-headroom.decorator';
 import type { SessionUser } from '../../auth/session/session.types';
 import { SSE_RELEASE_TIMEOUT_MS } from '../../common/utils/sse';
+import type { HttpRequest, HttpResponse } from '../../http';
 import { ConversationGenerationController } from '../conversation-generation.controller';
 import { ConversationService } from '../conversation.service';
 import type { SendCompletionDto } from '../dto/send-completion.dto';
@@ -126,13 +123,11 @@ describe('POST /conversations/completions (integration)', () => {
     }).compile();
 
     app = module.createNestApplication();
-    app.use(
-      (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
-        req.user = TEST_USER;
-        req.authSource = AuthSource.Cookie;
-        next();
-      },
-    );
+    app.use((req: HttpRequest, _res: HttpResponse, next: NextFunction) => {
+      req.user = TEST_USER;
+      req.authSource = AuthSource.Cookie;
+      next();
+    });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -217,9 +212,11 @@ describe('POST /conversations/completions (integration)', () => {
     acquire.mockRestore();
   });
 
-  /* Firefox keeps the fetch() promise pending until the first body byte
+  /*
+   * Firefox keeps the fetch() promise pending until the first body byte
    * arrives, so the stream has to open with a comment rather than waiting for
-   * the model's first token — see [#8587](https://github.com/epam/ai-dial-chat/issues/8587). */
+   * the model's first token — see [#8587](https://github.com/epam/ai-dial-chat/issues/8587).
+   */
   it('opens the stream with the init comment before the first model chunk', async () => {
     mockService.streamCompletion.mockImplementation(async function* (
       ...args: unknown[]
@@ -393,7 +390,7 @@ describe('POST /conversations/completions (integration)', () => {
       .post('/conversations/completions')
       .send({
         ...VALID_COMPLETION_BODY,
-        path: 'projects/a1b2c3/q4/conversations/gpt-4o__Hi__1',
+        path: 'projects/a1b2c3/q4/.conversations/gpt-4o__Hi__1',
       })
       .expect(400);
 
@@ -537,13 +534,17 @@ describe('POST /conversations/completions (integration)', () => {
     ) {
       (args[0] as StreamCompletionRequest).onReadyToStream();
       yield Buffer.from('data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n');
-      // Holds the generator open past the first chunk so the client can
-      // disconnect before the stream would otherwise finish on its own.
+      /*
+       * Holds the generator open past the first chunk so the client can
+       * disconnect before the stream would otherwise finish on its own.
+       */
       await secondChunkGate;
       yield Buffer.from('data: [DONE]\n\n');
-      // Only reached if the controller keeps calling `.next()` after the
-      // response closed — i.e. it did not `break`/`return` its consuming
-      // loop early because of the disconnect.
+      /*
+       * Only reached if the controller keeps calling `.next()` after the
+       * response closed — i.e. it did not `break`/`return` its consuming
+       * loop early because of the disconnect.
+       */
       reachedNaturalEnd = true;
     });
 
@@ -577,11 +578,13 @@ describe('POST /conversations/completions (integration)', () => {
 
     await vi.waitFor(() => expect(reachedNaturalEnd).toBe(true));
 
-    // The controller never calls back into the generation registry as part
-    // of handling `streamCompletion`'s own disconnect — that is the whole
-    // point of this regression test. `abort`/`error`/`complete` remain the
-    // exclusive province of an explicit Stop or the upstream relay's own
-    // terminal outcome, neither of which happened here.
+    /*
+     * The controller never calls back into the generation registry as part
+     * of handling `streamCompletion`'s own disconnect — that is the whole
+     * point of this regression test. `abort`/`error`/`complete` remain the
+     * exclusive province of an explicit Stop or the upstream relay's own
+     * terminal outcome, neither of which happened here.
+     */
     expect(mockGenerationService.abort).not.toHaveBeenCalled();
     expect(mockGenerationService.error).not.toHaveBeenCalled();
     expect(mockGenerationService.complete).not.toHaveBeenCalled();
@@ -594,7 +597,7 @@ describe('POST /conversations/completions (integration)', () => {
    * `writeSseChunk` swap must not change this refactor-safety guarantee.
    */
   it('keeps draining the generator to completion when the client disconnects before onReadyToStream fires', async () => {
-    const res = new EventEmitter() as unknown as ExpressResponse;
+    const res = new EventEmitter() as unknown as HttpResponse;
     Object.assign(res, {
       writableEnded: false,
       setHeader: vi.fn(),
@@ -607,9 +610,11 @@ describe('POST /conversations/completions (integration)', () => {
     mockService.streamCompletion.mockImplementation(async function* (
       ...args: unknown[]
     ) {
-      // Simulates the browser closing before setup finishes — no headers
-      // have been sent yet.
-      res.emit('close');
+      /*
+       * Simulates the browser closing before setup finishes — no headers
+       * have been sent yet.
+       */
+      (res as unknown as EventEmitter).emit('close');
       (args[0] as StreamCompletionRequest).onReadyToStream();
       yield Buffer.from('data: [DONE]\n\n');
       reachedNaturalEnd = true;
@@ -650,12 +655,14 @@ describe('POST /conversations/completions — backpressure-driven detachment (di
     const res = new Writable({
       highWaterMark: 1024,
       write(_chunk, _encoding, callback) {
-        // Never calls back — simulates a browser that stopped reading, so
-        // writes pile up in the internal buffer and `writableLength` grows
-        // past the threshold instead of ever draining.
+        /*
+         * Never calls back — simulates a browser that stopped reading, so
+         * writes pile up in the internal buffer and `writableLength` grows
+         * past the threshold instead of ever draining.
+         */
         pendingCallbacks.push(callback);
       },
-    }) as unknown as ExpressResponse;
+    }) as unknown as HttpResponse;
     Object.assign(res, { setHeader: vi.fn(), flushHeaders: vi.fn() });
 
     const chunkSize = 64 * 1024;
@@ -714,9 +721,11 @@ describe('POST /conversations/completions — backpressure-driven detachment (di
     await handled;
 
     expect(reachedNaturalEnd).toBe(true);
-    // Fewer writes actually reached the underlying stream than were yielded
-    // (plus the init comment) — proof that the response was detached instead
-    // of continuing to buffer every chunk without bound.
+    /*
+     * Fewer writes actually reached the underlying stream than were yielded
+     * (plus the init comment) — proof that the response was detached instead
+     * of continuing to buffer every chunk without bound.
+     */
     expect(pendingCallbacks.length).toBeLessThan(totalChunks + 1);
 
     /*
@@ -786,13 +795,11 @@ describe('POST /conversations/completions/stop (integration)', () => {
     }).compile();
 
     app = module.createNestApplication();
-    app.use(
-      (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
-        req.user = TEST_USER;
-        req.authSource = AuthSource.Cookie;
-        next();
-      },
-    );
+    app.use((req: HttpRequest, _res: HttpResponse, next: NextFunction) => {
+      req.user = TEST_USER;
+      req.authSource = AuthSource.Cookie;
+      next();
+    });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -1015,13 +1022,11 @@ describe('completions endpoints — header-authenticated (bearer) caller', () =>
     }).compile();
 
     app = module.createNestApplication();
-    app.use(
-      (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
-        req.user = HEADER_USER;
-        req.authSource = AuthSource.Header;
-        next();
-      },
-    );
+    app.use((req: HttpRequest, _res: HttpResponse, next: NextFunction) => {
+      req.user = HEADER_USER;
+      req.authSource = AuthSource.Header;
+      next();
+    });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -1160,13 +1165,11 @@ describe('generation ownership isolation (real registry)', () => {
     }).compile();
 
     app = module.createNestApplication();
-    app.use(
-      (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
-        req.user = principal.user;
-        req.authSource = principal.authSource;
-        next();
-      },
-    );
+    app.use((req: HttpRequest, _res: HttpResponse, next: NextFunction) => {
+      req.user = principal.user;
+      req.authSource = principal.authSource;
+      next();
+    });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,

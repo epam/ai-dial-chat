@@ -1,6 +1,8 @@
 export enum ChatI18nKeys {
   Reply = 'chat.reply',
   UserMessageAriaLabel = 'chat.userMessageAriaLabel',
+  AssistantMessageAriaLabel = 'chat.assistantMessageAriaLabel',
+  DeploymentIconFallback = 'chat.deploymentIconFallback',
   ReplySelectionAvailable = 'chat.replySelectionAvailable',
   ReplyAttachmentAdded = 'chat.replyAttachmentAdded',
   Placeholder = 'chat.placeholder',

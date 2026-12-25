@@ -11,9 +11,7 @@ import {
 } from '@epam/ai-dial-chat-shared';
 import { getUrlFileName } from './source-content';
 
-/**
- * Maps a message attachment payload to the display-only attachment model used by UI components.
- */
+/** Maps a message attachment payload to the display-only attachment model used by UI components. */
 export const attachmentDtoToDisplayAttachment = (
   dto: MessageAttachment,
   resolvers: AttachmentDisplayResolvers,

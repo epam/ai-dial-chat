@@ -23,6 +23,8 @@ interface UseComposerDraftWiringParams {
   >['selectedDeployment'];
   isLoading: boolean;
   onDraftChange: SkillOverlay['onDraftChange'];
+  resetSkillMentions: SkillOverlay['resetSkillMentions'];
+  caretPositionOverride: SkillOverlay['caretPositionOverride'];
   seedComposerSkillMentions: SkillOverlay['seedSkillMentions'];
   selectedSkills: SkillOverlay['selectedSkills'];
   skillMessage: SkillOverlay['message'];
@@ -36,8 +38,7 @@ interface UseComposerDraftWiringParams {
  * restore for the conversation open at mount when overlay content was
  * already present, and keeps the draft in step with text and skill changes.
  * Order matters and is preserved as one block: the skip-restore state and
- * its render-phase reset precede `useConversationComposerDraft`, and the
- * skill-message seed source runs after the overlay-content one.
+ * its render-phase reset precede `useConversationComposerDraft`.
  */
 export const useComposerDraftWiring = ({
   conversationId,
@@ -46,6 +47,8 @@ export const useComposerDraftWiring = ({
   selectedDeployment,
   isLoading,
   onDraftChange,
+  resetSkillMentions,
+  caretPositionOverride,
   seedComposerSkillMentions,
   selectedSkills,
   skillMessage,
@@ -91,24 +94,33 @@ export const useComposerDraftWiring = ({
    * only. Dropped during render rather than in an effect, so the id change
    * costs no extra commit.
    */
-  const [skipRestoreConversationId, setSkipRestoreConversationId] = useState(
-    () => (hasInputContentAtMount ? conversationId : undefined),
-  );
-  if (
-    skipRestoreConversationId != null &&
-    conversationId !== skipRestoreConversationId
-  ) {
-    setSkipRestoreConversationId(undefined);
+  const [previousId, setPreviousId] = useState(conversationId);
+  const [skipRestore, setSkipRestore] = useState(hasInputContentAtMount);
+  if (previousId !== conversationId) {
+    setPreviousId(conversationId);
+    setSkipRestore(false);
+    /* The input remounts on navigation, but its skill overlay lives in the view. */
+    resetSkillMentions();
   }
+  /* Apply the reset's empty message before restoring the incoming draft. */
+  useComposerSeedSource(skillMessageRevision, () =>
+    seedComposerSeed(skillMessage),
+  );
   const restoreDraft = useCallback(
     ({ text, skills }: ConversationDraft) => {
       if (skills.length > 0 && isSkillsSupported) {
         seedComposerSkillMentions(text, skills);
         return;
       }
+      onDraftChange(text);
       seedComposerSeed(text);
     },
-    [isSkillsSupported, seedComposerSkillMentions, seedComposerSeed],
+    [
+      isSkillsSupported,
+      seedComposerSkillMentions,
+      onDraftChange,
+      seedComposerSeed,
+    ],
   );
   const {
     handleTextChange: handleDraftTextChange,
@@ -124,7 +136,14 @@ export const useComposerDraftWiring = ({
       selectedDeployment == null &&
       isLoading
     ),
-    shouldSkipRestore: skipRestoreConversationId === conversationId,
+    shouldSkipRestore: skipRestore,
+  });
+  /*
+   * Menu edits place the caret and bypass the textarea's onChange.
+   * Restoring a draft or resetting after send leaves the caret unset.
+   */
+  useComposerSeedSource(skillMessageRevision, () => {
+    if (caretPositionOverride != null) handleDraftTextChange(skillMessage);
   });
   const handleDraftChange = useCallback(
     (text: string) => {
@@ -138,12 +157,17 @@ export const useComposerDraftWiring = ({
    * with the conversation id — the outgoing selection belongs to the previous
    * conversation and must not land in the next one's draft.
    */
-  const lastDraftSkillsRef = useRef(selectedSkills);
+  const lastDraftSkillsRef = useRef({ conversationId, selectedSkills });
   useEffect(() => {
-    if (lastDraftSkillsRef.current === selectedSkills) return;
-    lastDraftSkillsRef.current = selectedSkills;
+    const previous = lastDraftSkillsRef.current;
+    lastDraftSkillsRef.current = { conversationId, selectedSkills };
+    if (
+      previous.conversationId !== conversationId ||
+      previous.selectedSkills === selectedSkills
+    )
+      return;
     handleDraftSkillsChange(selectedSkills ?? []);
-  }, [selectedSkills, handleDraftSkillsChange]);
+  }, [conversationId, selectedSkills, handleDraftSkillsChange]);
   /* Overlay content already present at mount is the initial seed; persist it as the draft. */
   useEffect(() => {
     if (hasInputContentAtMount) handleDraftExternalContent(inputContent ?? '');
@@ -157,9 +181,6 @@ export const useComposerDraftWiring = ({
     seedComposerSeed(inputContent ?? '');
     handleDraftExternalContent(inputContent ?? '');
   });
-  useComposerSeedSource(skillMessageRevision, () =>
-    seedComposerSeed(skillMessage),
-  );
 
   return {
     composerSeedText,

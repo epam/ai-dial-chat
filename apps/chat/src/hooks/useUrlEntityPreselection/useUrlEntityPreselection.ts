@@ -41,8 +41,8 @@ const MAX_ECHOED_ID_LENGTH = 64;
 
 /** Sinks of the new-conversation route that the URL parameters are applied through. */
 export interface UrlPreselectionSinks {
-  /** Selects a deployment without saving it as the user's preference. */
-  restoreSelectedItemId: (id: string) => void;
+  /** Selects a deployment without saving it as the user's preference. Returns the normalised catalog id that was selected. */
+  restoreSelectedItemId: (id: string) => string;
   /** Adds a skill mention (named from the skill listings) to the message input. */
   selectSkillByUrl: (url: string) => void;
   /** Replaces the message input with `content` and tracks `entries` as its skill mentions. */

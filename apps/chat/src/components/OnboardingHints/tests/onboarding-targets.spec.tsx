@@ -118,9 +118,11 @@ const Page = ({ inertNav = false }: { inertNav?: boolean }) => (
   </>
 );
 
-/* Every other surface at once: the sidebar with its chats section and
+/*
+ * Every other surface at once: the sidebar with its chats section and
  * footer, a conversation, and the projects, project, scheduled tasks and
- * settings pages' controls. */
+ * settings pages' controls.
+ */
 const AppPage = () => (
   <>
     <nav aria-label="Main navigation">

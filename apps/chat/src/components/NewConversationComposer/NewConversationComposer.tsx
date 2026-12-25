@@ -59,6 +59,7 @@ import { useNotification } from '../../context/NotificationContext';
 import { useOptionalOverlay } from '../../context/overlay/OverlayContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useAttachmentCanvasResolvers } from '../../hooks/attachment/useAttachmentCanvasResolvers';
+import { useAttachmentLabels } from '../../hooks/attachment/useAttachmentLabels';
 import { useAttachmentUpload } from '../../hooks/conversation/useAttachmentUpload';
 import { useAudioTranscription } from '../../hooks/conversation/useAudioTranscription';
 import { useChatSettingsFormLabels } from '../../hooks/conversation/useChatSettingsFormLabels';
@@ -83,8 +84,10 @@ const DialFileManagerModal = lazy(async () => {
   return { default: module.default };
 });
 
-/* Lazy so the markdown renderer stays out of the empty screen's own chunk —
-   `show-agent-description` is off by default. */
+/*
+ * Lazy so the markdown renderer stays out of the empty screen's own chunk —
+ * `show-agent-description` is off by default.
+ */
 const AgentDescription = lazy(async () => {
   const module = await import('../AgentDescription/AgentDescription');
   return { default: module.default };
@@ -210,14 +213,17 @@ const NewConversationComposer: FC<Props> = ({
   layout = ComposerLayout.Welcome,
 }) => {
   const { t } = useTranslation();
+  const { composerLabels: attachmentLabels } = useAttachmentLabels();
   const { language } = useLanguage();
   const {
     config: { welcomeScreenDescription, maxAttachmentFileSizeBytes },
   } = useAppConfig();
   const isUsageLimitsControlEnabled = useFeatureFlag('usageLimitsControl');
   const overlay = useOptionalOverlay();
-  /* Exactly one usage surface is composed: the dial when the flag is on,
-     otherwise the banner above the input. */
+  /*
+   * Exactly one usage surface is composed: the dial when the flag is on,
+   * otherwise the banner above the input.
+   */
   const usageDeploymentId =
     selectedDeployment?.id ?? selectedDeploymentId ?? undefined;
   const { showErrorNotification, showSuccessNotification } = useNotification();
@@ -249,8 +255,10 @@ const NewConversationComposer: FC<Props> = ({
     () => ({
       ...inputStyles,
       typography: {
-        /* The greeting is light 36px by design; every kit `dial-display*-text`
-           step is semibold, so no scale class matches it. */
+        /*
+         * The greeting is light 36px by design; every kit `dial-display*-text`
+         * step is semibold, so no scale class matches it.
+         */
         welcomeClassName: 'font-light text-4xl',
         ...inputStyles?.typography,
       },
@@ -364,8 +372,10 @@ const NewConversationComposer: FC<Props> = ({
   const isEmptyChatSettingsEnabled = useUiFeature(
     OverlayFeature.EmptyChatSettings,
   );
-  /* `chat-settings` is the master switch for the settings entry on every screen;
-     `empty-chat-settings` narrows it to this one. Both must be on here. */
+  /*
+   * `chat-settings` is the master switch for the settings entry on every screen;
+   * `empty-chat-settings` narrows it to this one. Both must be on here.
+   */
   const isComposerChatSettingsEnabled =
     isChatSettingsEnabled && isEmptyChatSettingsEnabled;
   const isHideEmptyChatChangeAgentEnabled = useUiFeature(
@@ -443,10 +453,15 @@ const NewConversationComposer: FC<Props> = ({
 
   const handleSend = useCallback(
     async (text: string, attachments: Attachment[]) => {
-      if (isSending || !selectedDeploymentId) return;
-      /* The active event's secret phrase celebrates instead of
-         starting a conversation. A no-op unless an event is ready, so the phrase
-         otherwise sends as an ordinary message. */
+      if (isSending) return;
+      if (!selectedDeploymentId) {
+        throw new Error(t(ConversationI18nKeys.ModelUnavailableNotice));
+      }
+      /*
+       * The active event's secret phrase celebrates instead of
+       * starting a conversation. A no-op unless an event is ready, so the phrase
+       * otherwise sends as an ordinary message.
+       */
       if (consumeSecretPhrase(text)) return;
       setIsSending(true);
       try {
@@ -474,9 +489,11 @@ const NewConversationComposer: FC<Props> = ({
     ],
   );
 
-  /* The intro text and the starters move together: with
-     `starters-below-greeting` on they sit between the greeting and the input,
-     otherwise below the input. */
+  /*
+   * The intro text and the starters move together: with
+   * `starters-below-greeting` on they sit between the greeting and the input,
+   * otherwise below the input.
+   */
   const startersBlock =
     introText || children != null ? (
       <>
@@ -559,8 +576,10 @@ const NewConversationComposer: FC<Props> = ({
           message={message}
           messageRevision={messageRevision}
           textInsertion={inputInsertion}
-          /* `ConversationInput` renders the description only under a
-             greeting, so `hide-greeting` removes both. */
+          /*
+           * `ConversationInput` renders the description only under a
+           * greeting, so `hide-greeting` removes both.
+           */
           welcomeText={
             isGreetingHidden || !isWelcomeLayout
               ? undefined
@@ -598,6 +617,7 @@ const NewConversationComposer: FC<Props> = ({
           retryLabel={t(AttachmentsI18nKeys.RetryLabel)}
           uploadingLabel={t(AttachmentsI18nKeys.UploadingLabel)}
           imageLoadingLabel={t(AttachmentsI18nKeys.ImageLoadingLabel)}
+          attachmentLabels={attachmentLabels}
           expandLabel={t(AttachmentsI18nKeys.ExpandPastedText)}
           clickLabel={t(ButtonsI18nKeys.OpenInCanvas)}
           styles={composerStyles}
@@ -608,7 +628,9 @@ const NewConversationComposer: FC<Props> = ({
           onDeploymentChange={onDeploymentChange}
           isInputDisabled={isInputDisabled}
           isModelSelectorDisabled={isModelSelectorDisabled}
-          isSendDisabled={isDisabledSendEnabled || isSkillUnsupported}
+          isSendDisabled={
+            !selectedDeploymentId || isDisabledSendEnabled || isSkillUnsupported
+          }
           modelSelectorLabels={modelSelectorLabels}
           addMenuTitle={t(ButtonsI18nKeys.Add)}
           sendLabel={t(ChatI18nKeys.SendMessage)}

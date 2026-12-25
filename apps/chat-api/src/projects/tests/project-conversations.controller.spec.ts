@@ -26,7 +26,7 @@ import { parseProjectId } from '../utils/project-id.util';
 const USER = { sub: 'u', at: 'token', bucket: 'a1b2c3' } as SessionUser;
 const PROJECT_ID = 'projects/a1b2c3/q4';
 const ENCODED = encodeURIComponent(PROJECT_ID);
-const LOCATOR = `${PROJECT_ID}/conversations/gpt-4o__Hi__1`;
+const LOCATOR = `${PROJECT_ID}/.conversations/gpt-4o__Hi__1`;
 const PROJECT = parseProjectId(PROJECT_ID)!;
 
 describe('ProjectConversationsController', () => {
@@ -365,7 +365,7 @@ describe('ProjectConversationsService', () => {
 
     expect(created.folderId).toBe(PROJECT_ID);
     expect(created.id).toMatch(
-      /^projects\/a1b2c3\/q4\/conversations\/gpt-4o__Draft an article__/,
+      /^projects\/a1b2c3\/q4\/\.conversations\/gpt-4o__Draft an article__/,
     );
     expect(store.saveConversation).toHaveBeenCalledWith(
       created.id,
@@ -524,9 +524,11 @@ describe('ProjectConversationsService', () => {
     );
     await service.deleteConversation(shared, 'gpt-4o__Owner__1', 't', 'a1b2c3');
 
-    expect(created.id).toMatch(/^projects\/z9y8x7\/research\/conversations\//);
+    expect(created.id).toMatch(
+      /^projects\/z9y8x7\/research\/\.conversations\//,
+    );
     expect(store.deleteConversation).toHaveBeenCalledWith(
-      'projects/z9y8x7/research/conversations/gpt-4o__Owner__1',
+      'projects/z9y8x7/research/.conversations/gpt-4o__Owner__1',
       't',
     );
     expect(getSharedResources).toHaveBeenCalledTimes(2);
@@ -561,13 +563,16 @@ describe('ProjectConversationsService', () => {
     const { service } = makeService();
 
     expect(
-      service.resolveCompletionLocator(PROJECT, 'a1b2c3/q4/conversations/x'),
-    ).toBe('projects/a1b2c3/q4/conversations/x');
+      service.resolveCompletionLocator(PROJECT, 'a1b2c3/q4/.conversations/x'),
+    ).toBe('projects/a1b2c3/q4/.conversations/x');
     expect(() =>
-      service.resolveCompletionLocator(PROJECT, 'a1b2c3/other/conversations/x'),
+      service.resolveCompletionLocator(
+        PROJECT,
+        'a1b2c3/other/.conversations/x',
+      ),
     ).toThrow();
     expect(() =>
-      service.resolveCompletionLocator(PROJECT, 'a1b2c3/q4/conversations/a/b'),
+      service.resolveCompletionLocator(PROJECT, 'a1b2c3/q4/.conversations/a/b'),
     ).toThrow();
   });
 });

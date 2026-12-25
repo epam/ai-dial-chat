@@ -60,17 +60,24 @@ export interface UseOfflineCredentialsGateOptions {
     OfflineCredentialsApi,
     'getOfflineCredentials'
   >;
+  /** Whether the check runs. While `false` the hook sends no request and `status` stays as it was (`Checking` before any check settled); turning it off aborts an in-flight request. Defaults to `true`. */
+  isEnabled?: boolean;
 }
 
 /**
  * Offline-credentials status check behind a host's offline-credentials
- * surfaces (a login banner, a settings tab): fires on mount, cancels the
- * in-flight request on unmount, and never collapses a fetch failure into
- * `connected: false` — a failed check must not incorrectly trigger a
- * login-required surface. Re-fire the check at any time via `refetch`.
+ * surfaces (a login banner, a settings tab): fires when `isEnabled` is `true`
+ * (on mount, and again when it turns `true` or the client changes), and never
+ * collapses a fetch failure into `connected: false` — a failed check must not
+ * incorrectly trigger a login-required surface. While `isEnabled` is `false`
+ * the hook sends no request. Turning it off, like unmounting, aborts the
+ * in-flight request and keeps the last status the hook holds (`Checking` when
+ * no check has settled). `refetch` re-fires the check at any time, whatever
+ * `isEnabled` says.
  */
 export const useOfflineCredentialsGate = ({
   offlineCredentialsClient,
+  isEnabled = true,
 }: UseOfflineCredentialsGateOptions): UseOfflineCredentialsGateResult => {
   const [status, setStatus] = useState<OfflineCredentialsGateStatus>(
     OfflineCredentialsGateStatus.Checking,
@@ -127,20 +134,23 @@ export const useOfflineCredentialsGate = ({
         if (controller.signal.aborted) return null;
         setStatus(OfflineCredentialsGateStatus.Error);
         setConnect(undefined);
-        /* A failed check asserts no connection state, so the consent resets
-         * rather than surfacing a stale limited-access value. */
+        /*
+         * A failed check asserts no connection state, so the consent resets
+         * rather than surfacing a stale limited-access value.
+         */
         setSchedulerServiceConsent(SchedulerServiceConsentStatus.Unknown);
         return null;
       }
     }, [offlineCredentialsClient]);
 
   useEffect(() => {
+    if (!isEnabled) return;
     void fetchStatus();
 
     return () => {
       abortControllerRef.current?.abort();
     };
-  }, [fetchStatus]);
+  }, [fetchStatus, isEnabled]);
 
   return {
     status,

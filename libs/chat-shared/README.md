@@ -44,7 +44,7 @@ Peers:
 
 - `react` ^19.2.8
 - `react-dom` ^19.2.8 (`NotificationStack` portals into `document.body`)
-- `@epam/ai-dial-ui-kit` ^0.17.7
+- `@epam/ai-dial-ui-kit` ^0.17.10
 - `@epam/ai-dial-react-file-manager` ^0.5.6
 
 Installed for you as dependencies: `ag-grid-community`, `@tabler/icons-react`, `react-markdown`,
@@ -674,6 +674,48 @@ import { InitialsAvatar } from '@epam/ai-dial-chat-shared';
   name="Dial native"
   size={40}
   color={AVATAR_PALETTE[AvatarColor.Violet1]}
+/>;
+```
+
+### BudgetOptionLabel
+
+One budget as a line of a selector or a detail row: an optional package icon, the title and the cost object in secondary text. `icon` is `BudgetOptionIcon.Tinted` (a package on a tile coloured by `iconTint`, a `pickAvatarColor` pair), `Neutral` (an outline package, for the Default option) or `None` (default, for a budget the user no longer holds, which shows its raw id as `title` and no `costObject`). `prefix` and `suffix` wrap the title in primary text, so a host that translated "Default ({{name}})" renders `prefix="Default ("` and `suffix=")"` with the icon staying first. It has no strings of its own: the host passes every word. `colors` (`title`, `costObject`, `neutralIcon`) set `--bol-*` custom properties; typography is inherited unless `titleClassName` or `costObjectClassName` is passed. The line is cut with an ellipsis when it is wider than its container (the root is capped at the container width) and the kit `EllipsisTooltip` shows the full text, prefix and suffix included, only while it is clipped. The icons are decorative and not mirrored in RTL.
+
+```tsx
+import { BudgetOptionIcon, BudgetOptionLabel } from '@epam/ai-dial-chat-shared';
+
+<BudgetOptionLabel
+  title="Team A"
+  costObject="PRJ"
+  icon={BudgetOptionIcon.Tinted}
+  iconTint={{ background: '#d6edf9', foreground: '#1d4ed8' }}
+/>;
+
+<BudgetOptionLabel
+  title="Team A"
+  costObject="PRJ"
+  icon={BudgetOptionIcon.Neutral}
+  prefix="Default ("
+  suffix=")"
+/>;
+```
+
+#### Budget option builder
+
+One builder shared by every budget selector and read-only budget value, so the Default entry, the tinted held budgets and the raw id of a budget the user no longer holds look the same everywhere. `buildBudgetSelectOptions({ options, defaultOption?, colors?, titleClassName?, costObjectClassName? })` returns the kit `Select` options: the Default option first (value `BUDGET_DEFAULT_OPTION_VALUE`, the one Default sentinel), then one tinted option per held budget. `getBudgetSelectValue(value, options, hasDefaultOption)` gives the `value` and `customSelectedValue` for the `Select` (an unheld id is shown raw), and `toBudgetId(selected)` maps the reported value back to a budget id (`null` for Default). `getBudgetLabelProps` and the `BudgetValueLabel` component render one value as read-only text: a held budget with its tinted icon, an unheld id as its raw id with no icon, `null` as the Default wording (nothing when there is no `defaultOption`). The inputs are `BudgetChoice` (`id`, `title`, `costObject`, `iconTint`) and `BudgetDefaultOption` (`prefix`, `suffix`, `noneLabel`, optional `budget`); every word comes from the host.
+
+```tsx
+import {
+  BudgetValueLabel,
+  buildBudgetSelectOptions,
+} from '@epam/ai-dial-chat-shared';
+
+const selectOptions = buildBudgetSelectOptions({ options, defaultOption });
+
+<BudgetValueLabel
+  value={value}
+  options={options}
+  defaultOption={defaultOption}
 />;
 ```
 

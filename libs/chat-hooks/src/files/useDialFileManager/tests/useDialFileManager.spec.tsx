@@ -813,8 +813,10 @@ describe('useDialFileManager', () => {
     );
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-    // The outer grid is browsing "/My files/reports/" — a different folder
-    // than the one the destination-folder popup will create the new folder in.
+    /*
+     * The outer grid is browsing "/My files/reports/" — a different folder
+     * than the one the destination-folder popup will create the new folder in.
+     */
     act(() => result.current.onPathChange('/My files/reports/'));
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
@@ -1124,6 +1126,69 @@ describe('useDialFileManager', () => {
         reason: FileManagerNotificationReason.FilesDeletePartiallyFailed,
       }),
     );
+  });
+
+  it('removes a deleted file from active search results and keeps the one that failed', async () => {
+    const searchItem = (name: string): ListFilesItemDto => ({
+      name,
+      path: `reports/${name}`,
+      folderId: `${BUCKET}:reports/`,
+      nodeType: ListFilesItemDtoNodeTypeEnum.Item,
+      bucket: BUCKET,
+    });
+    let isDeleted = false;
+    mockListFiles.mockImplementation((query) =>
+      Promise.resolve({
+        bucket: BUCKET,
+        path: '',
+        items: query.recursive
+          ? [
+              ...(isDeleted ? [] : [searchItem('old.pdf')]),
+              searchItem('locked.pdf'),
+            ]
+          : [],
+        nextToken: undefined,
+      }),
+    );
+    mockDeleteFiles.mockImplementation(() => {
+      isDeleted = true;
+      return Promise.resolve({
+        results: [
+          { path: 'reports/old.pdf', success: true },
+          { path: 'reports/locked.pdf', success: false, error: 'Forbidden' },
+        ],
+      });
+    });
+
+    const { result } = renderHook(() =>
+      useDialFileManager(buildOptions({ bucket: BUCKET })),
+    );
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    act(() => result.current.onSearchFiles('/My files', 'pdf'));
+    await waitFor(() => expect(result.current.searchResults).toHaveLength(2));
+
+    act(() => {
+      result.current.onDeleteFiles(
+        [
+          {
+            sourceUrl: '/My files/reports/old.pdf',
+            nodeType: DialFileNodeType.ITEM,
+          },
+          {
+            sourceUrl: '/My files/reports/locked.pdf',
+            nodeType: DialFileNodeType.ITEM,
+          },
+        ],
+        '/My files/reports',
+      );
+    });
+
+    await waitFor(() =>
+      expect(result.current.searchResults?.map((file) => file.name)).toEqual([
+        'locked.pdf',
+      ]),
+    );
+    expect(result.current.isSearching).toBe(false);
   });
 
   it('uploads with overwrite mode when file name exists in cached listing', async () => {

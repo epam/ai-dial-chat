@@ -295,6 +295,32 @@ describe('ConversationPanelView', () => {
       });
     });
 
+    it('discarding the open conversation with a literal escape in its name navigates to root', async () => {
+      const listId = 'conversations/bucket/gpt-4__50%2525%20done%252FQ1__r1';
+      vi.mocked(useConversations).mockReturnValue({
+        ...baseContextValue,
+        conversations: [{ ...sharedConversation, id: listId }],
+        refreshConversations: vi.fn().mockResolvedValue(undefined),
+      } as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+
+      render(
+        <ConversationPanelView
+          {...defaultProps}
+          activeConversationId="conversations/bucket/gpt-4__50%2525%20done%252FQ1__r1"
+        />,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: UNSHARE_BUTTON }));
+      const dialog = screen.getByRole('dialog');
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: UNSHARE_BUTTON }),
+      );
+
+      await waitFor(() => {
+        expect(mockNavigate).toHaveBeenCalledWith('/');
+      });
+    });
+
     it('a refreshConversations rejection after a successful discard still shows success, not an error', async () => {
       const mockRefresh = vi
         .fn()
@@ -390,11 +416,13 @@ describe('ConversationPanelView', () => {
       await waitFor(() => expect(getShareRecipientsCount).toHaveBeenCalled());
     };
 
-    /* The default lookup resolves one recipient, so the menu entry carries the
+    /*
+     * The default lookup resolves one recipient, so the menu entry carries the
      * counted label; the confirmation's own button keeps the plain one. The
      * count arrives asynchronously after openRowMenu's own wait (which only
      * confirms the request was issued), so the counted label must be awaited
-     * here rather than queried synchronously. */
+     * here rather than queried synchronously.
+     */
     const openRevokeConfirmation = async () => {
       fireEvent.click(
         await screen.findByRole('button', { name: REVOKE_BUTTON_WITH_COUNT }),
@@ -557,9 +585,11 @@ describe('ConversationPanelView', () => {
         within(dialog).getByRole('button', { name: REVOKE_BUTTON }),
       );
 
-      /* The dialog closes last — after the refresh settles and the notification
+      /*
+       * The dialog closes last — after the refresh settles and the notification
        * is raised — so waiting on it is what makes the rest of the chain, the
-       * negative navigate assertion included, observable. */
+       * negative navigate assertion included, observable.
+       */
       await waitFor(() => {
         expect(screen.queryByRole('dialog')).toBeNull();
       });

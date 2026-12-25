@@ -152,37 +152,47 @@ where `quickAppStarters = getQuickAppConversationStarters(selectedDeployment?.co
 
 ### Requirement: App-edge derivation of isInputDisabled in ConversationView
 
-`apps/chat/src/components/ConversationView/ConversationView.tsx` SHALL read `selectedDeploymentConfiguration` from its `useDeployments()` destructuring and derive `isInputDisabled` (each value memoised with `useMemo`) as:
+Inside an open conversation, `apps/chat/src/components/ConversationView/ConversationView.tsx` SHALL derive `isInputDisabled` (memoised with `useMemo`) ONLY from the last message, via `isChatMessageInputDisabledByLastMessage(messages)` imported from `@epam/ai-dial-chat-hooks`, and pass it as `isInputDisabled={isInputDisabled}` to `ConversationInput`.
 
-```ts
-const hasQuickAppStarters =
-  getQuickAppConversationStarters(selectedDeployment?.conversationStarters)
-    .starters.length > 0;
-const isInputDisabled =
-  !hasQuickAppStarters &&
-  !!selectedDeploymentConfiguration?.isChatMessageInputDisabled;
-```
+The deployment-configuration flag `isChatMessageInputDisabled` SHALL NOT be read in `ConversationView`: it governs only the welcome screen (see "App-edge derivation of isInputDisabled in ConversationRoute") — before the first message is sent. Once a conversation exists, the input is blocked only by the message-level flag below.
 
-`getQuickAppConversationStarters` is imported from `@epam/ai-dial-chat-hooks`.
+#### Scenario: Last assistant message carries the flag — ConversationView passes isInputDisabled true
 
-and pass it as `isInputDisabled={isInputDisabled}` to `ConversationInput`, where `selectedDeployment` is the deployment resolved from `activeDeploymentId` (the `fixedModel` id when set, otherwise `selectedItemId`).
-
-`isChatMessageInputDisabled` is a deployment-configuration-schema flag meant to persist for the entire conversation, for form/schema-driven apps that always require a button- or `configuration_value`-driven message (they provide an ongoing interaction path via per-message embedded buttons, so the free-text path can stay blocked indefinitely). Quick Apps' `conversationStarters.chatMessageInputDisabled` (surfaced through the same underlying schema flag on some deployments) is, by contrast, only ever a welcome-screen nudge to pick a starter — once a conversation exists there is no further button-driven interaction to fall back on, so `ConversationView` MUST NOT keep the input disabled for a deployment that exposes Quick Apps starters, regardless of what the schema flag says.
-
-#### Scenario: Flag true, no Quick Apps starters — ConversationView passes isInputDisabled true
-
-- **WHEN** `selectedDeploymentConfiguration` contains `{ isChatMessageInputDisabled: true }` and the resolved deployment has no valid Quick Apps `conversationStarters`
+- **WHEN** the conversation's last message is an assistant message whose `custom_content.form_schema` has `dial:chatMessageInputDisabled: true`
 - **THEN** `ConversationInput` receives `isInputDisabled={true}` in `ConversationView`
 
-#### Scenario: Flag absent — ConversationView passes isInputDisabled false
+#### Scenario: Deployment flag true but no message flag — input stays enabled in the conversation
 
-- **WHEN** `selectedDeploymentConfiguration` is `null` or does not contain `isChatMessageInputDisabled`
+- **WHEN** `selectedDeploymentConfiguration` contains `{ isChatMessageInputDisabled: true }` AND the conversation's last message carries no `dial:chatMessageInputDisabled` flag
 - **THEN** `ConversationInput` receives `isInputDisabled={false}` in `ConversationView`
 
-#### Scenario: Flag true but deployment has Quick Apps starters — input stays enabled after the first message
+---
 
-- **WHEN** `selectedDeploymentConfiguration.isChatMessageInputDisabled` is `true` AND the resolved deployment has valid Quick Apps `conversationStarters`
-- **THEN** `ConversationInput` receives `isInputDisabled={false}` in `ConversationView`, so the user can send free-form follow-up messages after starting the conversation from a starter
+### Requirement: Message-level input-disable flag in the last assistant message
+
+An assistant message's `custom_content.form_schema` MAY carry `dial:chatMessageInputDisabled: true` at the schema top level (next to `properties`). When the LAST message of the conversation is an assistant message with this flag, the free-text input SHALL be disabled — the widgets the message carries (form, buttons) are the only reply path. Each subsequent assistant reply re-arms or lifts the block: a reply without the flag re-enables the input. A non-assistant last message (or an empty conversation) SHALL NEVER disable the input.
+
+The pure helpers `isChatMessageInputDisabledByFormSchema(schema)` (reads the flag off one schema) and `isChatMessageInputDisabledByLastMessage(messages)` (applies it to the last message only when it is assistant) SHALL live in `libs/chat-hooks/src/conversation/message-utils.ts` and be exported from `@epam/ai-dial-chat-hooks`.
+
+#### Scenario: Flag present on the last assistant message — input disabled
+
+- **WHEN** the last message is an assistant message with `form_schema['dial:chatMessageInputDisabled'] = true`
+- **THEN** `isChatMessageInputDisabledByLastMessage(messages)` returns `true` and the input is disabled
+
+#### Scenario: Next reply without the flag — input re-enabled
+
+- **WHEN** a later assistant message arrives whose `form_schema` has no `dial:chatMessageInputDisabled` flag
+- **THEN** `isChatMessageInputDisabledByLastMessage(messages)` returns `false` and the input is enabled
+
+#### Scenario: Last message is a user message — input enabled
+
+- **WHEN** the last message of the conversation is a user message
+- **THEN** `isChatMessageInputDisabledByLastMessage(messages)` returns `false` regardless of any earlier assistant flag
+
+#### Scenario: Empty conversation — input enabled
+
+- **WHEN** the conversation has no messages
+- **THEN** `isChatMessageInputDisabledByLastMessage([])` returns `false`
 
 ---
 

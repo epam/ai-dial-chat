@@ -106,7 +106,7 @@ The upload URL and the encoding are host-supplied values; the lib SHALL NOT hard
 
 ### Requirement: Chat-stream completion transport is a factory over an injected fetch and host capabilities
 
-`@epam/ai-dial-chat-hooks` SHALL export `createChatStreamApi(deps: CreateChatStreamApiDeps)` (`libs/chat-hooks/src/conversation/create-chat-stream-api.ts`; `deps: { getCsrfToken: () => string | null; setCsrfToken: (token: string | null) => void; completionsBasePath: string; getTimezone?: () => string | undefined; getLanguage?: () => string | undefined; fetchImpl?: typeof fetch; idleTimeoutMs?: number }`), returning `ChatStreamApi { streamCompletion, stopCompletion }`, which `apps/chat/src/server-api/chat-stream.api.ts` composes with `completionsBasePath: ApiEndpoints.CONVERSATIONS`, `getTimezone: getBrowserTimezone`, and `getLanguage` resolving the app's current UI language. Behavior: streamed completion parsing across partial chunks, comments/blank lines, `[DONE]`, malformed events (skipped), backend error chunks (a `conversation_save_failed` chunk's optional numeric `error.status` is exposed as `GenerationPersistenceError.status`, and is `undefined` when absent or not a number), aborts, missing bodies, non-2xx responses (including 401, reported generically with no distinct unauthorized handling; `409` is reported as `GenerationConflictError`), a rejected `fetch`, a failed read, or a stream silent past `idleTimeoutMs` (default `DEFAULT_STREAM_IDLE_TIMEOUT_MS = 45_000`) reported as `StreamInterruptedError`, the `X-Timezone` header (present only when `deps.getTimezone` resolves a non-empty value), the `X-Lang` header (present only when `deps.getLanguage` resolves a non-empty value), CSRF header attachment/rotation, and `clientChannelId` inclusion in the request body only when provided. `parseSSELine`'s decoding logic SHALL remain internal to this factory's module, not a separate public export.
+`@epam/ai-dial-chat-hooks` SHALL export `createChatStreamApi(deps: CreateChatStreamApiDeps)` (`libs/chat-hooks/src/conversation/create-chat-stream-api.ts`; `deps: { getCsrfToken: () => string | null; setCsrfToken: (token: string | null) => void; completionsBasePath: string; getTimezone?: () => string | undefined; getLanguage?: () => string | undefined; csrfRecovery?: ChatStreamCsrfRecovery; fetchImpl?: typeof fetch; idleTimeoutMs?: number }`), returning `ChatStreamApi { streamCompletion, stopCompletion }`, which `apps/chat/src/server-api/chat-stream.api.ts` composes with `completionsBasePath: ApiEndpoints.CONVERSATIONS`, `getTimezone: getBrowserTimezone`, `getLanguage` resolving the app's current UI language, and `csrfRecovery: chatStreamCsrfRecovery`; `apps/chat/src/hooks/projects/project-conversation-data-source.ts` passes the same `chatStreamCsrfRecovery` for project conversations. Behavior: streamed completion parsing across partial chunks, comments/blank lines, `[DONE]`, malformed events (skipped), backend error chunks (a `conversation_save_failed` chunk's optional numeric `error.status` is exposed as `GenerationPersistenceError.status`, and is `undefined` when absent or not a number), aborts, missing bodies, non-2xx responses (including 401, reported generically with no distinct unauthorized handling, except when `deps.csrfRecovery` is supplied, see the CSRF scenarios below; `409` is reported as `GenerationConflictError`), a rejected `fetch`, a failed read, or a stream silent past `idleTimeoutMs` (default `DEFAULT_STREAM_IDLE_TIMEOUT_MS = 45_000`) reported as `StreamInterruptedError`, the `X-Timezone` header (present only when `deps.getTimezone` resolves a non-empty value), the `X-Lang` header (present only when `deps.getLanguage` resolves a non-empty value), CSRF header attachment/rotation (and, when `deps.csrfRecovery` is supplied, the one-time refresh-and-replay below), and `clientChannelId` inclusion in the request body only when provided. `parseSSELine`'s decoding logic SHALL remain internal to this factory's module, not a separate public export.
 
 #### Scenario: Partial SSE chunks are buffered and parsed correctly
 - **WHEN** the response body delivers an SSE event split across multiple `fetch` stream reads
@@ -132,6 +132,18 @@ The upload URL and the encoding are host-supplied values; the lib SHALL NOT hard
 - **WHEN** the completion `fetch` resolves with `409` — the conversation already has an active generation, typically started by another browser tab of the same session
 - **THEN** `onError` is invoked with a `GenerationConflictError` (defaulting to `DEFAULT_GENERATION_CONFLICT_MESSAGE`) rather than the generic `Stream request failed with status …` error, so callers can present it as an expected state
 
+#### Scenario: A stale CSRF token is refreshed and the request replayed once
+- **WHEN** `deps.csrfRecovery` is supplied and a completion or stop `fetch` resolves with a `403` whose body `csrfRecovery.isInvalidCsrfErrorBody` classifies as invalid-CSRF
+- **THEN** the transport calls `csrfRecovery.refreshCsrfToken()` (skipping it when `deps.getCsrfToken()` already differs from the token the request sent) and replays the same request body exactly once with the refreshed token; a `'failed'` outcome is reported through the ordinary non-2xx path, and an `'unauthorized'` outcome, a `401` answering the first attempt, or a replay answered with a second invalid-CSRF `403` or a `401`, calls `csrfRecovery.notifyUnauthorized(url)` and reports the error built by `csrfRecovery.createUnauthorizedError(url)` through `onError` (never a `StreamInterruptedError`), while a stop request rejects with that error instead of a `StopCompletionError`
+
+#### Scenario: Without csrfRecovery a CSRF 403 stays a generic failure
+- **WHEN** `deps.csrfRecovery` is absent, or the `403` body is not classified invalid-CSRF
+- **THEN** the request is not replayed and `onError` receives the generic `Stream request failed with status 403` error; a `401` without `deps.csrfRecovery` is likewise the generic `Stream request failed with status 401` error
+
+#### Scenario: An abort during recovery stays silent
+- **WHEN** the caller aborts the completion's `signal` while the token refreshes or the `403` body is read, and the refresh ends `'ok'`, `'failed'` or `'unauthorized'`
+- **THEN** neither `onError` nor `onComplete` is invoked
+
 #### Scenario: Timezone header is present only when a timezone resolves
 - **WHEN** `deps.getTimezone` is omitted or returns an empty value
 - **THEN** the completion request omits the `X-Timezone` header entirely, matching the pre-move behavior
@@ -145,7 +157,7 @@ The upload URL and the encoding are host-supplied values; the lib SHALL NOT hard
 - **THEN** it sends a request to `${deps.completionsBasePath}/completions/stop` with the same body shape as the pre-move implementation, and throws when the response is not OK
 
 #### Scenario: A rejected stop exposes the HTTP status
-- **WHEN** the stop request resolves with a non-OK status
+- **WHEN** the stop request resolves with a non-OK status (other than the CSRF-recovery sign-out below)
 - **THEN** `stopCompletion` rejects with a `StopCompletionError` (message `stopCompletion failed: <status>`) whose `status` is that HTTP status, so callers can tell a `404` ("nothing active to stop") from other failures
 
 #### Scenario: A persistence error chunk exposes the rejected write's status
@@ -174,7 +186,7 @@ The upload URL and the encoding are host-supplied values; the lib SHALL NOT hard
 
 ### Requirement: API error and trace parsing are host-agnostic public exports
 
-`@epam/ai-dial-chat-hooks` SHALL export `isConversationNotFoundError`, `getApiErrorStatus`, `getApiErrorMessage`, and `getApiErrorDetails` from `libs/chat-hooks/src/api-error/api-error.ts` (also re-exported by the `./utils` entry point; `apps/chat` has no `server-api/api-error.ts` of its own), with `getApiErrorDetails` returning `ApiErrorDetails { status?, message, traceId?, code?, upstreamCode?, upstreamMessage? }`: resolving status/message/trace ID by duck-typing any error carrying a `response`-shaped object — a generated-client `ResponseError` or a raw `base.ts`-shaped error — reading the body through `response.clone()` so the original body is not consumed, validating any candidate `traceparent` (body first, then the `traceparent` response header) against the W3C Trace Context shape before returning a `traceId`.
+`@epam/ai-dial-chat-hooks` SHALL export `isConversationNotFoundError`, `getApiErrorStatus`, `getApiErrorMessage`, and `getApiErrorDetails` from `libs/chat-hooks/src/api-error/api-error.ts` (also re-exported by the `./utils` entry point; `apps/chat` has no `server-api/api-error.ts` of its own), with `getApiErrorDetails` returning `ApiErrorDetails { status?, message, traceId?, code?, field?, upstreamCode?, upstreamMessage? }`, where `field` is the body's `field` (what the error is about, such as a form field or the name of a rejected context file) and, like `code`, is present only when the body holds it as a non-empty string: resolving status/message/trace ID by duck-typing any error carrying a `response`-shaped object — a generated-client `ResponseError` or a raw `base.ts`-shaped error — reading the body through `response.clone()` so the original body is not consumed, validating any candidate `traceparent` (body first, then the `traceparent` response header) against the W3C Trace Context shape before returning a `traceId`.
 
 #### Scenario: Message and trace ID resolve from a generated-client error
 - **WHEN** `getApiErrorDetails` is called with a `@epam/ai-dial-chat-api-client` `ResponseError`-shaped error whose body includes a valid `traceparent`
@@ -191,6 +203,10 @@ The upload URL and the encoding are host-supplied values; the lib SHALL NOT hard
 #### Scenario: Response body is never consumed twice
 - **WHEN** `getApiErrorDetails` reads a response body to resolve `traceparent` and message
 - **THEN** no caller that later inspects the same response encounters a "body already used" error
+
+#### Scenario: The field an error is about is passed through
+- **WHEN** `getApiErrorDetails` reads a body with `code: 'unsupported-file-type'` and `field: 'bad.pdf'`
+- **THEN** it returns `field: 'bad.pdf'` alongside the code, and omits `field` when the body has none, an empty one, or a non-string one
 
 ### Requirement: Budget header middleware is a host-configurable factory
 

@@ -12,8 +12,10 @@ import type { ApplicationEditorContext } from '../../../models/application-edito
 import { getSchemaId } from '../../../utils/application-editor';
 import { PRIMARY_LOCALE } from '../../../utils/locale';
 
-/* Shared by the schema-based kinds (the embedded-editor quick app and the
-   schema form), which differ only in their Setup and how they persist it. */
+/*
+ * Shared by the schema-based kinds (the embedded-editor quick app and the
+ * schema form), which differ only in their Setup and how they persist it.
+ */
 
 export const SCHEMA_APP_DEFAULT_METADATA: DeploymentCreationFormValues = {
   name: '',

@@ -8,8 +8,10 @@ import ProjectRemoveFromListConfirmation from '../ProjectRemoveFromListConfirmat
 import ProjectRevokeAccessConfirmation from '../ProjectRevokeAccessConfirmation/ProjectRevokeAccessConfirmation';
 import ProjectShareOverlay from '../ProjectShareOverlay/ProjectShareOverlay';
 
-/* Lazy: the publish panel pulls the folder tree, the file manager and
-   ag-grid, and this component renders with the sidebar on every page. */
+/*
+ * Lazy: the publish panel pulls the folder tree, the file manager and
+ * ag-grid, and this component renders with the sidebar on every page.
+ */
 const PublishProjectPanelContainer = lazy(
   async () =>
     import('../PublishProjectPanelContainer/PublishProjectPanelContainer'),
@@ -41,8 +43,10 @@ const PinnedProjectActionOverlays: FC<Props> = ({
   const handleReload = useCallback(() => {
     if (deleteTargetId != null) onProjectChanged(deleteTargetId);
   }, [deleteTargetId, onProjectChanged]);
-  /* The action owns the dialog's open state: it opens the dialog, and any
-     way the dialog closes — cancel, success or a conflict — ends the action. */
+  /*
+   * The action owns the dialog's open state: it opens the dialog, and any
+   * way the dialog closes — cancel, success or a conflict — ends the action.
+   */
   const handleDeleteOpenChange = useCallback(
     (isOpen: boolean) => {
       if (!isOpen) onClose();
@@ -72,8 +76,10 @@ const PinnedProjectActionOverlays: FC<Props> = ({
     void confirmRemove();
   }, [confirmRemove]);
 
-  /* A project that left the tree (unpinned or deleted elsewhere) ends its
-     action, so it cannot reopen by itself if the project comes back. */
+  /*
+   * A project that left the tree (unpinned or deleted elsewhere) ends its
+   * action, so it cannot reopen by itself if the project comes back.
+   */
   const isActionOpen = action?.isOpen === true;
   const hasProject = project != null;
   useEffect(() => {
@@ -129,6 +135,7 @@ const PinnedProjectActionOverlays: FC<Props> = ({
         <ProjectDeleteConfirmation
           isOpen={isDeleteOpen}
           projectName={project.name}
+          conversationCount={conversationCount}
           isDeleting={isDeleting}
           onConfirm={handleConfirmDelete}
           onClose={cancelDelete}

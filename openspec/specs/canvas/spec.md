@@ -48,7 +48,7 @@ The canvas closes when the URL `pathname` changes (conversation switch, catalog 
 - **Download button**: shown only when `onDownload` is provided **and** `isDownloadable(content)` is `true`. `isDownloadable` returns `false` for `content.type === Unsupported` when `url` is `null`, `true` when `url` is present; and always `false` for `content.type === Error` with `errorType === Forbidden` (see "Error rendering" below).
 - **Close button**: calls `onClose` (`closeCanvas`).
 - **Resizability**: enabled on desktop, disabled on mobile (`isMobile` prop from `useIsMobile()`).
-- **Width defaults**: ~50% of the room the navigation sidebar leaves on desktop (the maximum panel width plus the minimum content area), full viewport on mobile. 600 px min. Width is not persisted between sessions. On the file manager page (`/files`) the app passes `minWidth` 400 px and opens the panel at about 33% of the viewport, kept between 400 and 640 px and under the maximum panel width (`resolveCanvasWidth` in `apps/chat/src/utils/canvas-width.ts`; the bounds are in `apps/chat/src/constants/layout.ts`). `AttachmentCanvasContainer` forwards an optional `minWidth` to `AttachmentCanvas` for this.
+- **Width defaults**: ~50% of the room the navigation sidebar leaves on desktop (the maximum panel width plus the minimum content area), full viewport on mobile. 600 px min. The canvas persists no width of its own between sessions, but when it replaces the open sources panel on tablet or desktop it opens at the width the user resized that panel to (see "A canvas that replaces the sources panel keeps the width the user gave the panel"). On the file manager page (`/files`) the app passes `minWidth` 400 px and opens the panel at about 33% of the viewport, kept between 400 and 640 px and under the maximum panel width (`resolveCanvasWidth` in `apps/chat/src/utils/canvas-width.ts`; the bounds are in `apps/chat/src/constants/layout.ts`). `AttachmentCanvasContainer` forwards an optional `minWidth` to `AttachmentCanvas` for this.
 - **Resize constraint shared with sidebar**: both `AttachmentCanvas` and `ConversationSourcesPanel` derive their `maxWidth` from the shared `usePanelMaxWidth(minContentAreaWidth)` hook exported from `@epam/ai-dial-chat-hooks`, reactive to window resize. The app passes `MIN_CONTENT_AREA_WIDTH` (400 px, from `apps/chat/src/constants/layout.ts`) so the chat area always retains that much space; for the canvas, `app.tsx` adds the desktop navigation sidebar's current width (`getNavigationSidebarWidth` in `apps/chat/src/utils/canvas-width.ts`: 336 px expanded, 72 px collapsed, none on mobile), so the canvas re-targets its width when the user toggles the sidebar. The reserved width is a host decision and is therefore a parameter, not a constant baked into the hook. The sidebar has its own `minWidth` of 312 px; the canvas has a separate `minWidth` of 600 px, which the `/files` route lowers to 400 px.
 - **Both panels**: `ConversationSourcesPanel` and `AttachmentCanvas` are mutually exclusive — opening either one closes the other. The primary path is synchronous: `useOpenAttachmentCanvas` calls the host-supplied `onBeforeOpen?.()` option before `openCanvasLoading`/`openCanvas` for `Image`, `File`, `Pasted` and `Prompt` attachments (never for `Audio`), before any async content resolution, so panels disappear on click rather than after the file fetch completes. The app's `onBeforeOpen` (from `useAttachmentCanvasResolvers`) is `closeSourcesPanel()`. `SourcesSidebarToggle` calls `closeCanvas()` synchronously before `handleOpen()` for the reverse direction. A `useEffect` in `useConversationPanelRouteState` that watches `isCanvasOpen` closes the sources panel for the few call sites that call `openCanvas` directly (citation preview, collapsed stage attachments).
 - **Navigation sidebar**: The canvas SHALL NOT collapse the navigation sidebar (`isPanelOpen`, managed by `ConversationPanelContext`), and expanding the sidebar SHALL NOT close the canvas — only the user's toggle changes the sidebar (see `navigation-sidebar`). Both stay open side by side; the canvas's width bound leaves the sidebar its room.
@@ -1407,3 +1407,100 @@ At 768px inclusive through less than 1280px, `AttachmentCanvasContainer` in `lib
 #### Scenario: Desktop restoration
 - **WHEN** an open canvas returns from tablet to 1280px
 - **THEN** existing desktop sizing and layout behavior resume within desktop bounds
+
+### Requirement: A canvas that replaces the sources panel keeps the width the user gave the panel
+
+On a tablet or desktop conversation route, when the attachment canvas opens while the conversation sources panel is open (opened from the panel, or from a message while the panel is open), the canvas SHALL open at the width the user last resized the sources panel to, clamped first to the panel's own bounds (`312 px` to `useSourcesPanelMaxWidth()`) and then to the canvas's minimum (the route's `minWidth`, `CONVERSATION_CANVAS_MIN_WIDTH` = 600 px on a conversation) and `usePanelMaxWidth()`. The width SHALL be read once, when the canvas opens, and kept until it opens again (`useSourcesPanelHandOffWidth`, `resolveCanvasHandOffWidth` in `apps/chat/src/utils/canvas-width.ts`).
+
+The canvas SHALL open at the route default from "Width defaults" when:
+
+- the user never resized the sources panel (no width is stored under `StorageKey.ConversationSourcesWidth`; the panel writes the key only on resize, never its default);
+- the sources panel was closed when the canvas opened;
+- the viewport is a phone, where both the panel and the canvas fill the viewport.
+
+This narrows "Width defaults" only: the canvas still persists no width of its own between sessions.
+
+The sources panel and the hand-off SHALL read the panel width from one source, `useSourcesPanelWidth` (`apps/chat/src/hooks/sources-sidebar/useSourcesPanelWidth.ts`): a stored finite number or numeric string is the width, anything else counts as not resized, and a width that storage rejects is kept in memory for the session.
+
+#### Scenario: A resized panel hands its width to the canvas
+
+- **GIVEN** the user resized the sources panel to 814 px on a desktop conversation
+- **WHEN** they open an attachment from the panel
+- **THEN** the panel closes and the canvas opens at 814 px
+
+#### Scenario: An untouched panel leaves the canvas at its default
+
+- **GIVEN** the user never resized the sources panel
+- **WHEN** they open an attachment from the open panel
+- **THEN** the canvas opens at the route default width
+
+#### Scenario: A closed panel leaves the canvas at its default
+
+- **GIVEN** the sources panel is closed
+- **WHEN** the user opens an attachment from a message
+- **THEN** the canvas opens at the route default width
+
+#### Scenario: The hand-off survives a storage failure
+
+- **GIVEN** storage rejects writes
+- **WHEN** the user resizes the sources panel and then opens an attachment from it
+- **THEN** the canvas opens at the width the user resized the panel to
+
+### Requirement: The canvas can switch to full width on desktop
+
+`AttachmentCanvasProvider` (`libs/attachment-canvas/src/context/AttachmentCanvasContext.tsx`) SHALL own the full-width state: `useAttachmentCanvas()` SHALL expose `isFullWidth` (initially `false`) and a stable `toggleFullWidth()` that flips it. `closeCanvas()` SHALL reset `isFullWidth` to `false`; `openCanvas` and `openCanvasLoading` SHALL leave it unchanged, so replacing the content of an open canvas keeps the mode.
+
+`AttachmentCanvas` SHALL accept optional `isFullWidth` and `onToggleFullWidth` props and SHALL render a header toggle button when `onToggleFullWidth` is supplied, `isMobile` is `false` and `isBoundedOverlay` is `false` — including while content loads. The button SHALL be a kit `GhostIconButton`, the last of the header's content actions and directly before the close button, showing `IconArrowsMaximize` with the `fullWidthLabel` (default `"Expand to full width"`) when not full width and `IconArrowsMinimize` with the `exitFullWidthLabel` (default `"Exit full width"`) when full width; the current label SHALL be both its `aria-label` and its tooltip, it SHALL NOT carry `aria-pressed`, and its icon SHALL carry `stroke={DIAL_KIT_ICON_STROKE}`. While `isFullWidth` is `true` on desktop, the panel SHALL NOT be resizable and SHALL fill the remaining width of its flex row. Leaving full width SHALL restore the width the panel had before, including a width the user dragged. Switching in either direction SHALL NOT remount the panel's content, so an iframe does not reload and a document keeps its position.
+
+`AttachmentCanvasContainer` SHALL forward `isFullWidth` and `toggleFullWidth` from the context only when its `isFullWidthToggleEnabled` prop is `true` (default `false`), so a host that does not opt in shows no toggle.
+
+`apps/chat/src/app/app.tsx` SHALL opt in, fill the labels with `t(AttachmentCanvasI18nKeys.FullWidthLabel)` (`attachmentCanvas.fullWidthLabel`, "Expand to full width") and `t(AttachmentCanvasI18nKeys.ExitFullWidthLabel)` (`attachmentCanvas.exitFullWidthLabel`, "Exit full width"), and, while the canvas is rendered (mounted on a route that allows it: the file manager, a project page, or a conversation with the attachments-manager overlay feature on), open, full width and the viewport is desktop, SHALL hide `<main id="main-content">` with the `hidden` attribute (`display: none`), so the conversation, the `/files` page or the project page is neither visible, focusable nor exposed to assistive tech. The navigation sidebar SHALL stay as the user left it. The hidden content SHALL stay mounted, and a hidden conversation SHALL keep its scroll position: `useConversationScroll` ignores resize observations while its scroller has no layout. If the canvas stops being rendered while full width (for example an overlay host turns the attachments manager off), `<main>` SHALL show again.
+
+The feature SHALL NOT be gated behind `ENABLED_FEATURES`; it follows the canvas's existing rendering rules. RTL: the panel stays physically right-anchored and the maximize/minimize icons SHALL NOT be mirrored. No server-loaded surface is added, so no loading skeleton changes.
+
+#### Scenario: The desktop header offers full width
+
+- **GIVEN** the viewport is desktop and the host passes `isFullWidthToggleEnabled`
+- **WHEN** the canvas is open, with content or still loading
+- **THEN** the header shows a button labelled "Expand to full width" before the close button, reachable by Tab
+
+#### Scenario: Expanding fills the area beside the navigation sidebar
+
+- **WHEN** the user activates "Expand to full width"
+- **THEN** the panel fills the whole width to the inline-end of the navigation sidebar and has no resize handle
+- **AND** `<main id="main-content">` is not displayed, so none of its controls is focusable
+- **AND** the button now reads "Exit full width" and keeps focus
+
+#### Scenario: Exiting restores the previous width
+
+- **GIVEN** the user dragged the panel to 800 px and then expanded it
+- **WHEN** the user activates "Exit full width"
+- **THEN** the panel returns to 800 px, is resizable again, and the conversation is shown in the state it was left in
+
+#### Scenario: Switching keeps the content mounted
+
+- **GIVEN** the canvas shows an MCP App, an HTML page or a PDF
+- **WHEN** the user expands it to full width and back
+- **THEN** the panel's `role="complementary"` element and its content are the same DOM nodes throughout, so nothing reloads
+
+#### Scenario: Closing or navigating leaves full width
+
+- **GIVEN** the canvas is full width
+- **WHEN** the user closes the canvas or the `pathname` changes
+- **THEN** `closeCanvas()` resets `isFullWidth` to `false`, `<main>` is shown, and the next opening starts in the side-panel layout
+
+#### Scenario: Opening another attachment keeps full width
+
+- **GIVEN** the canvas is full width
+- **WHEN** `openCanvasLoading` or `openCanvas` replaces its content
+- **THEN** `isFullWidth` stays `true`
+
+#### Scenario: No toggle on phones or the tablet overlay
+
+- **WHEN** the canvas is open with `isMobile` true or `isBoundedOverlay` true
+- **THEN** no full-width button is rendered and `<main>` is not hidden by the canvas, even if `isFullWidth` was set on desktop
+
+#### Scenario: Hosts that do not opt in see no toggle
+
+- **WHEN** `AttachmentCanvasContainer` is rendered without `isFullWidthToggleEnabled`
+- **THEN** no full-width button is rendered

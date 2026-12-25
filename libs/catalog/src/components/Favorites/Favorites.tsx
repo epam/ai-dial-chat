@@ -118,9 +118,12 @@ export const Favorites: FC<FavoritesProps> = ({
   );
 
   const [favPage, setFavPage] = useState(1);
-  const favColumns = useFavColumns();
-  /* Below the desktop breakpoint every favorite sits in one row the user
-   * swipes through; a page is then one card, and the pager scrolls the row. */
+  const sectionRef = useRef<HTMLElement>(null);
+  const favColumns = useFavColumns(sectionRef);
+  /*
+   * Below the desktop breakpoint every favorite sits in one row the user
+   * swipes through; a page is then one card, and the pager scrolls the row.
+   */
   const isRow = useIsMobile();
   const isPaged = !isPaginationHidden && !isRow;
   const favPerPage = favColumns * FAV_ROWS;
@@ -147,7 +150,6 @@ export const Favorites: FC<FavoritesProps> = ({
    * paint → no visible flash).
    */
   const sectionWrapperRef = useRef<HTMLDivElement>(null);
-  const sectionRef = useRef<HTMLElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const [lockedGridHeight, setLockedGridHeight] = useState<
     number | undefined
@@ -196,8 +198,10 @@ export const Favorites: FC<FavoritesProps> = ({
     }
   }, [favTotalPages, lockedGridHeight, lockedSectionHeight]);
 
-  /* Capture both heights while on the first (full) page; skip if already
-   * locked. A row is one card tall on every page, so it never needs the lock. */
+  /*
+   * Capture both heights while on the first (full) page; skip if already
+   * locked. A row is one card tall on every page, so it never needs the lock.
+   */
   useLayoutEffect(() => {
     if (
       !gridRef.current ||
@@ -242,8 +246,10 @@ export const Favorites: FC<FavoritesProps> = ({
       w.style.transition = '';
     }
 
-    /* In a row, paging only scrolls it, and page-absolute rects ignore the
-     * row's own scroll offset, so its cards are never FLIPped. */
+    /*
+     * In a row, paging only scrolls it, and page-absolute rects ignore the
+     * row's own scroll offset, so its cards are never FLIPped.
+     */
     const pageChanged = isRow || prevFavPageForFlipRef.current !== favPage;
     const columnsChanged = prevFavColumnsForFlipRef.current !== favColumns;
     prevFavPageForFlipRef.current = favPage;
@@ -564,9 +570,11 @@ export const Favorites: FC<FavoritesProps> = ({
           ref={gridRef}
           className={mergeClasses(
             'grid content-start',
-            /* Let the next card peek through the host's 16px mobile gutter.
-               Compensated padding preserves alignment; the vertical mask fades
-               only the shadow in that padding, avoiding a hard scroll-box edge. */
+            /*
+             * Let the next card peek through the host's 16px mobile gutter.
+             * Compensated padding preserves alignment; the vertical mask fades
+             * only the shadow in that padding, avoiding a hard scroll-box edge.
+             */
             isRow
               ? '-m-4 snap-x snap-mandatory scroll-p-4 scrollbar-none auto-cols-[328px] grid-flow-col gap-2 overflow-x-auto mask-[linear-gradient(to_bottom,transparent,black_16px,black_calc(100%-16px),transparent)] p-4 *:snap-start'
               : 'gap-5',
@@ -583,8 +591,10 @@ export const Favorites: FC<FavoritesProps> = ({
           onPointerDown={isRow ? handleRowScrollRelease : undefined}
         >
           {favSlice.map((item) => {
-            /* A paged grid remounts its cards per page to replay the
-               fade-in; a row keeps them, or every swipe would re-animate. */
+            /*
+             * A paged grid remounts its cards per page to replay the
+             * fade-in; a row keeps them, or every swipe would re-animate.
+             */
             const cardKey = isPaged ? `${favPage}-${item.id}` : item.id;
             if (renderFavoriteCard) {
               return (

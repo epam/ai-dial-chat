@@ -1,74 +1,41 @@
 ---
 name: figma
-description: Design-to-code workflow for Figma designs. Use when the user shares a Figma URL or asks to implement a design into the codebase.
+description: Design-to-code workflow for Figma designs. Use when the user shares a figma.com URL or asks to implement a Figma design, screen, or component in this repo.
 ---
 
-# Figma Design-to-Code
+# Figma design to code
 
-## Overview
+Turn a Figma frame into code that uses `@epam/ai-dial-ui-kit` 2.0 components and the DIAL theme. Semantics and accessibility matter more than pixel-perfect fidelity. TypeScript, TSX, a11y, RTL, i18n and library-isolation rules apply as usual; this skill adds only what is specific to reading a design.
 
-Translate Figma designs into production-ready React components that match project conventions: React 19, Tailwind CSS, TypeScript, and `@epam/ai-dial-ui-kit`.
+## 1. Fetch the design
 
-## When to Use
+This needs the `figma` MCP server. If it is not connected or not authorized, say so and ask for screenshots or a description — do not guess the design from the URL.
 
-- User shares a `figma.com` URL
-- User says "implement this design" or "build this screen"
-- User asks to match a Figma component or layout
+- `figma.com/design/:fileKey/…?node-id=:nodeId` → call `get_design_context` with `fileKey` and `nodeId`, replacing `-` with `:` in the node id. `figma.com/board/:fileKey/…` is FigJam → `get_figjam`.
+- Prefer **Code Connect** snippets when the context returns them: they map design components to code components directly.
+- Call `get_screenshot` for the same node; step 4 compares against it.
+- Look for sibling mobile and desktop frames and follow "Figma alignment" in the `responsive-design` skill.
+- List the states the frame shows and the ones it lacks (hover, focus, disabled, loading, empty, error). Ask about missing states that matter instead of inventing them.
 
-## Workflow
+## 2. Map the design before writing code
 
-### Step 1 — Fetch the design
+- **Buttons, inputs, popups, menus, tabs, …** — a kit 2.0 component, found with the kit MCP tools `searchEntity` / `getEntityDetails`.
+- **Icons** — `@tabler/icons-react` with `stroke={DIAL_KIT_ICON_STROKE}`.
+- **Colors** — never a hex from Figma. In `apps/*` a theme utility (`bg-layer-*`, `text-primary`, `text-secondary`, `border-primary`, …); in `libs/*` a `*Colors` field (`.claude/rules/libs.md`). No matching token → ask.
+- **Typography** — never a font size from Figma. A kit `dial-*-text` class (`getEntityDetails("typography")`); in `libs/*` the default of a `*ClassName` prop.
+- **Layout and spacing** — Tailwind flex/grid and spacing utilities with logical properties; absolute positioning only when flex/grid cannot express the design.
+- **Existing patterns** — search `libs/` and `apps/chat/src/components` before building a new component.
 
-Call `get_design_context` with the `fileKey` and `nodeId` extracted from the URL.
+State the mapping briefly, including any part the kit does not cover. Do not add a dependency without asking.
 
-URL parsing rules:
+## 3. Build
 
-- `figma.com/design/:fileKey/...?node-id=:nodeId` → replace `-` with `:` in nodeId
-- `figma.com/board/:fileKey/...` → FigJam file, use `get_figjam` instead
+- When the screen renders server-loaded data, build its skeleton in the same change (`.claude/rules/loading-skeleton.md`).
+- Every visible string and accessible name goes through i18n (`.claude/rules/all-tsx.md`, `npm run validate:i18n`).
+- Put tests next to the code you changed — in the lib or in `apps/chat`.
 
-If the design context includes **Code Connect** snippets, prefer those — they map directly to codebase components.
+## 4. Verify
 
-**Responsive variants.** Before writing code, look for separate mobile and desktop frames and follow "Figma alignment" in the `responsive-design` skill: fetch both, reconcile the divergences, and ask before deriving a missing mobile version.
-
-### Step 2 — Map to project components
-
-Before writing any new code, check whether ui-kit or existing project components cover the need:
-
-| Design need                    | Check first                          |
-| ------------------------------ | ------------------------------------ |
-| Buttons, inputs, modals, icons | `@epam/ai-dial-ui-kit`               |
-| Generic icons                  | `@tabler/icons-react`                |
-| Layout, spacing                | Tailwind CSS classes                 |
-| Project-specific patterns      | `libs/` and `apps/` in this monorepo |
-
-Look up kit components only through the `@epam/ai-dial-ui-kit` MCP tools (`searchEntity`, `getEntityDetails`) and use 2.0 components over legacy `Dial*` (`.claude/rules/all-tsx.md`). Grep the monorepo for project components before building from scratch:
-
-```
-Grep("ComponentName", path="libs/")
-```
-
-### Step 3 — Implement
-
-- Write TypeScript + JSX; no plain JS
-- Use `async`/`await` with `try`/`catch`/`finally` for frontend async flows; avoid Promise chains with `.then()`/`.catch()`
-- Use Tailwind for layout and spacing; no inline styles except dynamic computed values
-- Do not copy raw hex colors or font sizes from Figma. In `apps/*` map a color to a theme token; in `libs/*` every color is a `*Colors` field read as `var(--<prefix>-x, fallback)` in the component's `.module.scss` (`lib-theming` skill). Typography is a kit `dial-*-text` class — look it up with `getEntityDetails("typography")`; in `libs/*` it is the default of a `*ClassName` prop
-- Every user-visible string goes through i18n: `t()` in the app, a `*Labels` prop with an English default in a lib (`i18n-strings` skill)
-- Match the naming conventions of surrounding files; the path-scoped `.claude/rules/*.md` (TypeScript, TSX, event-handler naming, a11y, RTL) apply as usual
-- Keep components small and focused — split at logical boundaries, not at line count
-- Under `libs/*`, keep the component host-agnostic (`AGENTS.md` "Library isolation"): app behavior arrives through props, callbacks and resolved values
-
-### Step 4 — Verify
-
-After implementation:
-
-1. Run `npm exec nx lint <project>` — fix any lint errors before reporting done
-2. If the component has logic, add a unit test in the same lib
-3. If the dev server is running, open the component in the browser and compare with the Figma screenshot at the widths the `responsive-design` skill's Verification section lists
-
-## Constraints
-
-- Never use absolute positioning unless the Figma design explicitly requires it and no flex/grid alternative exists
-- Do not add new dependencies without asking — check if the need is already met
-- Pixel-perfect fidelity matters less than semantic correctness and accessibility
-- If the design is ambiguous or missing states (hover, disabled, error), flag them explicitly rather than guessing
+- Run checks through the `lean-verification` skill.
+- When the app runs, compare the screen with the Figma screenshot at the widths in the `responsive-design` skill's "Verification" section.
+- Report deliberate differences (a kit component that draws slightly differently) separately from defects.

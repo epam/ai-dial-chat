@@ -201,14 +201,22 @@ An always-mounted panel `LiveRegion` SHALL announce `labels.loadingLabel` (defau
 
 The overlays that map favorites for the panel (`useDeploymentSelectorOverlay.tsx`, `useDeploymentSelectorFieldOverlay.tsx`) SHALL pass the same `isToolsetTabEnabled` value the catalog uses, so an MCP-only application is excluded exactly when the catalog lists it only under Toolsets.
 
+The host MAY additionally restrict deployments for a particular chat context before mapping favorites, pinned/current items and full catalog results. In a project view or an open project chat (including one selected from the chat panel), `useDeploymentSelectorOverlay` (`apps/chat/src/components/DeploymentSelector/useDeploymentSelectorOverlay.tsx`) SHALL receive the project deployment filter: models remain available and the Models tab is unchanged, while only Quick Apps are offered as agents. The same filter SHALL reach `CatalogPicker` and `CatalogView` so browsing the full catalog cannot offer an incompatible application. This project-specific classification stays in the app, not `libs/catalog`; regular chats and fixed-model application previews remain unchanged.
+
 The currently selected item is not dropped when it is `isHidden` — an existing conversation can still point at a model the operator hid afterwards (Issue #9183). Its row SHALL instead render disabled (it cannot be re-picked), carry the `deploymentSelector.unavailableLabel` translation key as its description, and offer no favorite toggle.
 
 This filter SHALL be memoised on the favorites list and `pinnedItem`, and the search query SHALL be applied on top of the already-filtered list rather than over the raw favorites.
 
-#### Scenario: Favorited application appears in the selector
+#### Scenario: Favorited application appears in an unrestricted selector
 
-- **WHEN** the user has favorited an item mapped to `CatalogEntityType.Agent` whose membership includes Agent
+- **WHEN** the user has favorited an item mapped to `CatalogEntityType.Agent` whose membership includes Agent and the host applies no additional context filter
 - **THEN** it appears as a selectable entry alongside favorited models
+
+#### Scenario: Project selector filters agents without hiding models
+
+- **WHEN** a user opens the selector or full catalog from a project view or an open project chat
+- **THEN** models and Quick Apps remain available, including among favorites and pinned/current selections
+- **AND** Custom Apps, Code Apps and other non-Quick Apps are not offered as agents
 
 #### Scenario: Favorited model appears in the selector
 
@@ -243,7 +251,7 @@ A selector row renders the entity name followed by its version label. Because fa
 
 `DeploymentSelectorPanel.tsx` SHALL lay the pair out in a wrapping flex line: the name keeps its natural width and truncates with its overflow tooltip when it alone exceeds the row, and the version takes the width the name leaves. When the pair no longer fits on one line, the version SHALL move onto a line of its own at full width rather than truncate — the row grows, and nothing is hidden behind a hover.
 
-The version SHALL therefore carry no `max-w-*` cap and no `truncate`. This is a deliberate departure from the fixed-height rules used for cards and headers: `ItemHeader` caps the version at 30% of the row, and `AppIdentity` (catalog and Favorites cards) lays name and version out as a flex row whose items grow from 0 in a 66:34 ratio (`flex-[66_1_0%]` / `flex-[34_1_0%]`), each capped at its own content width (`max-w-max`), so a short side keeps only its own width and the other gets the rest, and the name stops at 66% of the row only when both overflow; the version truncates (`min-w-0`) while the name wraps onto at most two lines (`line-clamp-2`, via the lib's `ClampedName`) and shows the full name in a tooltip only once it is clipped, and the name takes the whole row when there is no version. Favorites cards (`AppIdentity` size `lg`) are narrower still, so there the version leaves the name row for the meta row below it, alongside the last-used time and the favorite star, and the name always takes the whole row ([#9325](https://github.com/epam/ai-dial-chat/issues/9325)). The catalog list's Name cell (`NameCellRenderer`) wraps a long name the same way within its 60px row instead of truncating it to one line ([#9121](https://github.com/epam/ai-dial-chat/issues/9121)). A selector row is `h-auto` and can spend a second line instead.
+The version SHALL therefore carry no `max-w-*` cap and no `truncate`. This is a deliberate departure from the fixed-height rules used for cards and headers: `ItemHeader` caps the version at 30% of the row, and `AppIdentity` (catalog and Favorites cards) gives the name the whole row and puts the version on the meta row below it, on one line and truncated with its overflow tooltip. In Browse cards (`AppIdentity` size `sm`) the name wraps onto at most two lines (`line-clamp-2`, via the lib's `ClampedName`) and no type label is drawn above it; in Favorites cards (size `lg`) the type label stays, the name stays on one line (the kit `Highlight` with `maxLines={1}`), the version shares its row with the favorite star only, and no last-used time is shown. Either shows the full name in a tooltip only once it is clipped. The catalog list's Name cell (`NameCellRenderer`) wraps a long name the same way within its 60px row instead of truncating it to one line ([#9121](https://github.com/epam/ai-dial-chat/issues/9121)). A selector row is `h-auto` and can spend a second line instead.
 
 #### Scenario: A version that fits is shown in full
 

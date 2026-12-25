@@ -81,8 +81,10 @@ export const CreateButton: FC<CreateButtonProps> = ({
       aria-hidden
     />
   );
-  /* The plain button has always shown a `+`; dropdown variants show an icon
-   * only when the host passes one. */
+  /*
+   * The plain button has always shown a `+`; dropdown variants show an icon
+   * only when the host passes one.
+   */
   const plainIcon = icon === undefined ? plusIcon : icon;
   const dropdownIcon = icon;
 
@@ -95,8 +97,10 @@ export const CreateButton: FC<CreateButtonProps> = ({
     />
   );
 
-  /* The kit's FabButton is a neutral surface; the floating Create keeps the
-   * header button's colour variant, so it is that Button shaped as a circle. */
+  /*
+   * The kit's FabButton is a neutral surface; the floating Create keeps the
+   * header button's colour variant, so it is that Button shaped as a circle.
+   */
   const floatingShapeProps = {
     iconBefore: (
       <IconPlus
@@ -109,8 +113,10 @@ export const CreateButton: FC<CreateButtonProps> = ({
     className: 'size-12 rounded-full px-0',
   };
 
-  /* Side flyouts do not fit phone screens. Floating triggers retain their
-   * shape on tablets but use the same anchored menu as other triggers. */
+  /*
+   * Side flyouts do not fit phone screens. Floating triggers retain their
+   * shape on tablets but use the same anchored menu as other triggers.
+   */
   if (isPhone && (search || options?.length)) {
     const handleSheetClose = () => {
       setIsOpen(false);

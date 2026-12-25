@@ -1,11 +1,33 @@
-import { Controller, Get, Header, Query, Req } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  Header,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
+import { type HttpRequest } from '../http';
 import { GetUserUsageHistoryQueryDto } from './dto/get-user-usage-history-query.dto';
 import { UserUsageHistoryResponseDto } from './dto/user-usage-history-response.dto';
 import { toBudgetRequest } from './queries/usage-history.queries';
+import type { UsageHistorySpan } from './types/usage-history-span';
 import { UsageHistoryService } from './usage-history.service';
+
+/*
+ * The DTO lets exactly one of `period` and the pair `from` and `to` through;
+ * the throw only keeps the span total without a cast.
+ */
+const toSpan = ({
+  period,
+  from,
+  to,
+}: GetUserUsageHistoryQueryDto): UsageHistorySpan => {
+  if (from !== undefined && to !== undefined) return { from, to };
+  if (period !== undefined) return period;
+  throw new BadRequestException('period, or from and to, is required');
+};
 
 /*
  * Mounted at `user` beside UserLimitsController, which proxies DIAL Core's
@@ -22,10 +44,13 @@ export class UserUsageHistoryController {
   @Header('Cache-Control', 'private, no-store')
   @ApiOperation({
     summary:
-      "Get the caller's own usage history for the current UTC day, week or month",
+      "Get the caller's own usage history for the current UTC day, week or month, or a range of " +
+      'UTC dates',
     description:
       "Returns the signed-in user's spend and request counts from DIAL Analytics (ADAS) for the " +
-      'current UTC day, ISO week (Monday start) or month, from its start to the request time: ' +
+      'current UTC day, ISO week (Monday start) or month, from its start to the request time, or ' +
+      'with `from` and `to` instead for a range of at most 31 UTC dates, both inclusive, from the ' +
+      'first day of the previous UTC month through the current date: ' +
       'totals, one zero-filled entry per UTC date, the top 10 root deployments by spend plus an ' +
       '`other` remainder, and the split by client type when the `usage_client_identity` ' +
       'enrichment is available. Each user request counts once (root spans only), with its ' +
@@ -52,21 +77,24 @@ export class UserUsageHistoryController {
   @ApiResponse({
     status: 400,
     description:
-      'Missing or unknown `period`, only one of `costObject` and `policy`, `budget` with either ' +
-      'of them, an empty or over-long one, or an unexpected query parameter',
+      'Neither or both of `period` and the range; an unknown `period`; only one of `from` and ' +
+      '`to`; a repeated, malformed or impossible date, `from` after `to`, `to` after the current ' +
+      'UTC date, `from` before the first day of the previous UTC month, or more than 31 dates; ' +
+      'only one of `costObject` and `policy`, `budget` with either of them, an empty or over-long ' +
+      'one; or an unexpected query parameter. The messages name the parameters at fault',
   })
   @ApiResponse({
     status: 401,
     description: 'Not authenticated — valid session cookie required',
   })
   getUserUsageHistory(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() query: GetUserUsageHistoryQueryDto,
   ): Promise<UserUsageHistoryResponseDto> {
     const { at } = req.user as SessionUser;
     return this.usageHistoryService.getUsageHistory(
       at,
-      query.period,
+      toSpan(query),
       toBudgetRequest(query),
     );
   }

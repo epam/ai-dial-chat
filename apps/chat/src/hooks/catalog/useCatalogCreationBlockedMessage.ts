@@ -37,8 +37,10 @@ export const useCatalogCreationBlockedMessage = (
     decision === CatalogCreationDecision.Allowed
       ? undefined
       : t(getCatalogCreationBlockedMessageKey(decision));
-  /* Assigned in a layout effect: committed before any user event can reach
-   * the panel's Save. */
+  /*
+   * Assigned in a layout effect: committed before any user event can reach
+   * the panel's Save.
+   */
   const messageRef = useRef(message);
   useLayoutEffect(() => {
     messageRef.current = message;

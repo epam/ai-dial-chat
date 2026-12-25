@@ -13,6 +13,7 @@ import {
 } from '@epam/ai-dial-chat-hooks/attachments';
 import {
   getEffectiveDeploymentIds,
+  isChatMessageInputDisabledByLastMessage,
   normalizeResponseFormat,
   useChatSettingsFormConfig,
   useMessageSelectionReply,
@@ -79,6 +80,7 @@ import { useUser } from '../../context/auth/UserContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useOptionalOverlay } from '../../context/overlay/OverlayContext';
 import { useAttachmentCanvasResolvers } from '../../hooks/attachment/useAttachmentCanvasResolvers';
+import { useAttachmentLabels } from '../../hooks/attachment/useAttachmentLabels';
 import { useAnchoredMessageActions } from '../../hooks/conversation/useAnchoredMessageActions';
 import { useChatSettingsFormLabels } from '../../hooks/conversation/useChatSettingsFormLabels';
 import { useComposerDraftWiring } from '../../hooks/conversation/useComposerDraftWiring';
@@ -151,6 +153,13 @@ interface Props {
   isVoiceRecordingSupported?: boolean;
   onTranscribeAudio?: (file: File, signal: AbortSignal) => Promise<string>;
   conversation: Conversation;
+  /**
+   * Id the composer draft is kept under: the page's route id, encoded like a
+   * list id. Defaults to `conversation.id`, the stored body id, which a
+   * scheduler writes as plain text, so a name holding a literal `%25` would be
+   * decoded a second time when the draft store canonicalises it.
+   */
+  draftConversationId?: string;
   onConversationChange: (conv: Conversation) => void;
   /**
    * Externally-driven text to seed into the message input (e.g. overlay
@@ -241,6 +250,7 @@ const ConversationView: FC<Props> = ({
   isVoiceRecordingSupported = false,
   onTranscribeAudio,
   conversation,
+  draftConversationId,
   onConversationChange,
   fixedModel,
   inputContent,
@@ -255,20 +265,19 @@ const ConversationView: FC<Props> = ({
   hasMessageTimestamps = false,
 }) => {
   const isModelFixed = !!fixedModel;
-  const {
-    renderOverlay,
-    catalogModal,
-    onOpenChange: onModelPickerOpenChange,
-  } = useDeploymentSelectorOverlay();
   const { t } = useTranslation();
-  /* The view's first commit is the first screen: deferred overlays and
+  const { composerLabels: attachmentLabels } = useAttachmentLabels();
+  /*
+   * The view's first commit is the first screen: deferred overlays and
    * preloads wait for it (`scheduleAfterLoadIdle`), so they stay out of the
-   * render that paints the greeting or the messages. */
+   * render that paints the greeting or the messages.
+   */
   useEffect(() => {
     markFirstScreenRendered();
   }, []);
   const {
     items,
+    deploymentFilter,
     setSelectedItemId,
     isLoading,
     toolsets,
@@ -278,9 +287,31 @@ const ConversationView: FC<Props> = ({
     usageDeploymentId,
     deploymentItems,
     fixedDeploymentItems,
-    isInputDisabled,
     modelSelectorLabels,
-  } = useConversationDeploymentState({ fixedModel });
+    isGenerationDisabled: isProjectGenerationDisabled,
+  } = useConversationDeploymentState({
+    fixedModel,
+    conversationId: draftConversationId ?? conversation.id,
+  });
+  const isProjectSelectionUnavailable =
+    isProjectGenerationDisabled && !isLoading;
+  const {
+    renderOverlay,
+    catalogModal,
+    onOpenChange: onModelPickerOpenChange,
+  } = useDeploymentSelectorOverlay({ deploymentFilter });
+  /*
+   * The last assistant message is the single authority for the in-conversation
+   * input: its `form_schema` may carry `dial:chatMessageInputDisabled`, making
+   * the widgets it carries (form, buttons, ...) the only reply path, and the
+   * next reply without the flag re-enables the input. The configuration
+   * endpoint's flag governs the welcome screen only — see the
+   * `chat-input-disabled-state` spec.
+   */
+  const isInputDisabled = useMemo(
+    () => isChatMessageInputDisabledByLastMessage(messages),
+    [messages],
+  );
   /* Set only while the reload notification is shown. */
   const retryConversationReload = hasConversationReloadError
     ? onRetryConversationReload
@@ -381,13 +412,15 @@ const ConversationView: FC<Props> = ({
     handleDraftChange,
     sendWithDraft,
   } = useComposerDraftWiring({
-    conversationId: conversation.id,
+    conversationId: draftConversationId ?? conversation.id,
     inputContent,
     inputContentRevision,
     selectedDeployment,
     isLoading,
     onDraftChange,
+    resetSkillMentions,
     seedComposerSkillMentions,
+    caretPositionOverride,
     selectedSkills,
     skillMessage,
     skillMessageRevision,
@@ -442,9 +475,11 @@ const ConversationView: FC<Props> = ({
   const { resolvers, options } = useAttachmentCanvasResolvers();
   const { openAttachmentCanvas } = useOpenAttachmentCanvas(resolvers, options);
   const startCanvasRequest = useLatestCanvasRequest();
-  /* Applies to existing messages as well as new ones, which is what the
-     chat-settings hint promises — the format is a property of the
-     conversation, not of the message it was chosen before. */
+  /*
+   * Applies to existing messages as well as new ones, which is what the
+   * chat-settings hint promises — the format is a property of the
+   * conversation, not of the message it was chosen before.
+   */
   const responseFormat = normalizeResponseFormat(conversation.responseFormat);
   const fallbackCitationGroups = useConversationAnnotationPool(conversation);
   const { mcpAppCache, openMcpAppCanvas, mcpAppTools } = useConversationMcpApps(
@@ -752,21 +787,41 @@ const ConversationView: FC<Props> = ({
                     responseFormat={responseFormat}
                     fallbackCitationGroups={fallbackCitationGroups}
                     editingMessageIndexes={editingMessageIndexes}
-                    onSelectStarter={onSelectStarter}
-                    /* A read-only conversation is not the viewer's to continue,
-                       so its form buttons stay visible but inert (#6878). */
-                    isStarterSelectionDisabled={isReadOnly}
+                    onSelectStarter={
+                      isProjectGenerationDisabled ? undefined : onSelectStarter
+                    }
+                    /*
+                     * A read-only conversation is not the viewer's to continue,
+                     * so its starter buttons stay visible but inert (#6878).
+                     */
+                    isStarterSelectionDisabled={
+                      isReadOnly || isProjectGenerationDisabled
+                    }
                     isInlineHtmlWidgetsEnabled={isInlineHtmlWidgetsEnabled}
-                    onVisualizerSendMessage={onVisualizerSendMessage}
-                    onStartEdit={isReadOnly ? undefined : handleStartEdit}
+                    onVisualizerSendMessage={
+                      isProjectGenerationDisabled
+                        ? undefined
+                        : onVisualizerSendMessage
+                    }
+                    onStartEdit={
+                      isReadOnly || isProjectGenerationDisabled
+                        ? undefined
+                        : handleStartEdit
+                    }
                     onDeleteMessage={isReadOnly ? undefined : onDeleteMessage}
                     onRegenerateMessage={
-                      isReadOnly ? undefined : handleRegenerateMessageWithAnchor
+                      isReadOnly || isProjectGenerationDisabled
+                        ? undefined
+                        : handleRegenerateMessageWithAnchor
                     }
                     onRateMessage={isReadOnly ? undefined : onRateMessage}
                     onDislikeMessage={isReadOnly ? undefined : onDislikeMessage}
                     onCancelEdit={handleCancelEdit}
-                    onEditMessage={handleEditMessageWithAnchor}
+                    onEditMessage={
+                      isProjectGenerationDisabled
+                        ? undefined
+                        : handleEditMessageWithAnchor
+                    }
                     editMessage={editMessage}
                     editMessageRevision={editMessageRevision}
                     editActiveMentions={editActiveMentions}
@@ -921,11 +976,14 @@ const ConversationView: FC<Props> = ({
               as={LiveRegionElement.P}
               className={mergeClasses(
                 'dial-small-text text-center text-secondary',
-                isSelectedModelHidden && 'pb-2',
+                (isSelectedModelHidden || isProjectSelectionUnavailable) &&
+                  'pb-2',
               )}
             >
-              {isSelectedModelHidden &&
-                t(ConversationI18nKeys.ModelUnavailableNotice)}
+              {isProjectSelectionUnavailable
+                ? t(ConversationI18nKeys.ProjectModelUnavailableNotice)
+                : isSelectedModelHidden &&
+                  t(ConversationI18nKeys.ModelUnavailableNotice)}
             </LiveRegion>
             <Suspense fallback={null}>
               <ConversationInput
@@ -945,6 +1003,7 @@ const ConversationView: FC<Props> = ({
                 retryLabel={t(AttachmentsI18nKeys.RetryLabel)}
                 uploadingLabel={t(AttachmentsI18nKeys.UploadingLabel)}
                 imageLoadingLabel={t(AttachmentsI18nKeys.ImageLoadingLabel)}
+                attachmentLabels={attachmentLabels}
                 expandLabel={t(AttachmentsI18nKeys.ExpandPastedText)}
                 clickLabel={t(ButtonsI18nKeys.OpenInCanvas)}
                 deployments={
@@ -958,7 +1017,8 @@ const ConversationView: FC<Props> = ({
                 isSendDisabled={
                   isDisabledSendEnabled ||
                   isSkillUnsupported ||
-                  isSelectedModelHidden
+                  isSelectedModelHidden ||
+                  isProjectGenerationDisabled
                 }
                 isInputDisabled={isInputDisabled}
                 modelSelectorLabels={modelSelectorLabels}

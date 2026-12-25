@@ -48,6 +48,10 @@ export interface AttachmentCanvasContextValue {
   closeCanvas: () => void;
   /** Re-opens the current attachment after a load error; unset when the opener gave no retry. */
   retryCanvas: (() => void) | undefined;
+  /** Whether the panel is in full-width mode; `closeCanvas` resets it, opening new content keeps it. */
+  isFullWidth: boolean;
+  /** Switches the panel between full-width mode and its side-panel width. */
+  toggleFullWidth: () => void;
 }
 
 const AttachmentCanvasContext = createContext<
@@ -90,6 +94,11 @@ export const AttachmentCanvasProvider = ({
   const [retryCanvas, setRetryCanvas] = useState<(() => void) | undefined>(
     undefined,
   );
+  const [isFullWidth, setIsFullWidth] = useState(false);
+
+  const toggleFullWidth = useCallback(() => {
+    setIsFullWidth((wasFullWidth) => !wasFullWidth);
+  }, []);
 
   const openCanvasLoading = useCallback(
     (
@@ -133,11 +142,14 @@ export const AttachmentCanvasProvider = ({
     setLoadingContentType(undefined);
     setAttachmentId(undefined);
     setRetryCanvas(undefined);
+    setIsFullWidth(false);
   }, []);
 
-  /* Revokes the outgoing content's object URL whenever it is replaced by new
+  /*
+   * Revokes the outgoing content's object URL whenever it is replaced by new
    * content, and on unmount — otherwise every opened image/PDF blob URL leaks
-   * for the lifetime of the page. */
+   * for the lifetime of the page.
+   */
   useEffect(() => {
     return () => {
       const url = getRevocableObjectUrl(content);
@@ -159,6 +171,8 @@ export const AttachmentCanvasProvider = ({
           openCanvas,
           closeCanvas,
           retryCanvas,
+          isFullWidth,
+          toggleFullWidth,
         }),
         [
           isOpen,
@@ -171,6 +185,8 @@ export const AttachmentCanvasProvider = ({
           openCanvas,
           closeCanvas,
           retryCanvas,
+          isFullWidth,
+          toggleFullWidth,
         ],
       )}
     >

@@ -129,8 +129,10 @@ export const mockConversationPanel = async (
           >
             {headerActions}
             {panelConversations?.map((item) => {
-              /* Captures the trigger button via a ref callback instead of looking
-             it up through the DOM, so the mock stays within React APIs. */
+              /*
+               * Captures the trigger button via a ref callback instead of looking
+               * it up through the DOM, so the mock stays within React APIs.
+               */
               let triggerRef: HTMLButtonElement | null = null;
 
               return (
@@ -448,7 +450,6 @@ export const mockUsePinnedProjectsPanel = () => ({
           projects: [],
           onSelectProject: () => undefined,
           onSelectConversation: () => undefined,
-          onSeeAll: () => undefined,
           isLoading: true,
           loadingCount: 1,
         }

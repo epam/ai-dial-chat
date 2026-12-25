@@ -44,9 +44,11 @@ export default defineConfig(() => ({
   ],
   resolve: {
     alias: {
-      /* remark-math resolves math delimiters through micromark-extension-math, which only
+      /*
+       * remark-math resolves math delimiters through micromark-extension-math, which only
        * recognizes `$...$`/`$$...$$`. This fork additionally recognizes the `\(...\)`/`\[...\]`
-       * delimiters that LLMs commonly emit. */
+       * delimiters that LLMs commonly emit.
+       */
       'micromark-extension-math': 'micromark-extension-llm-math',
       '@epam/ai-dial-chat-shared/file-manager': path.resolve(
         import.meta.dirname,
@@ -56,14 +58,16 @@ export default defineConfig(() => ({
         import.meta.dirname,
         '../../libs/chat-shared/src/index.ts',
       ),
-      /* `@epam/ai-dial-chat-hooks` ships one root barrel plus 24 dependency-scoped
+      /*
+       * `@epam/ai-dial-chat-hooks` ships one root barrel plus 24 dependency-scoped
        * subpaths (see `libs/chat-hooks/package.json#exports`). Vite's alias matcher
        * treats a plain string `find` as a prefix match (`importee === find ||
        * importee.startsWith(find + '/')`), so a bare `@epam/ai-dial-chat-hooks`
        * entry would also swallow every subpath import and rewrite it onto
        * `src/index.ts/<subpath>` — a path that does not exist. Listing each
        * subpath's own explicit alias before the general one (object key order is
-       * preserved and checked in order) makes the more specific match win. */
+       * preserved and checked in order) makes the more specific match win.
+       */
       '@epam/ai-dial-chat-hooks/viewport-layout': path.resolve(
         import.meta.dirname,
         '../../libs/chat-hooks/src/entry-points/viewport-layout.ts',

@@ -13,7 +13,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
-import type { Request, Response } from 'express';
+import type { Request } from 'express';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthSource } from '../../auth/auth-source.enum';
@@ -23,6 +23,11 @@ import type { SessionUser } from '../../auth/session/session.types';
 import { AUTH_STRATEGIES } from '../../auth/strategies/auth-strategies.token';
 import type { AuthStrategy } from '../../auth/strategies/auth-strategy.interface';
 import type { EnvironmentVariables } from '../../config/environment.config';
+import {
+  setResponseHeader,
+  type HttpRequest,
+  type HttpResponse,
+} from '../../http';
 import { CustomApiAdmissionService } from '../custom-api-admission.service';
 import {
   CustomApiBody,
@@ -84,13 +89,13 @@ const buildController = async (overrides?: {
 };
 
 const requestWith = (user: SessionUser, body: unknown = {}) =>
-  ({ user, body }) as unknown as Request;
+  ({ user, body }) as unknown as HttpRequest;
 
 /* Minimal response double: an emitter whose `close` simulates a disconnect. */
 const fakeResponse = () =>
   Object.assign(new EventEmitter(), {
     writableEnded: false,
-  }) as unknown as Response & EventEmitter;
+  }) as unknown as HttpResponse & EventEmitter;
 
 describe('CustomApiController', () => {
   it('resolves a configured ID and returns its data envelope', async () => {
@@ -281,16 +286,22 @@ class FakeCookieStrategy implements AuthStrategy {
     return typeof req.headers['x-test-cookie-user'] === 'string';
   }
 
-  async authenticate(req: Request, res: Response): Promise<SessionUser | null> {
+  async authenticate(
+    req: HttpRequest,
+    res: HttpResponse,
+  ): Promise<SessionUser | null> {
     const { refreshed, ...user } = JSON.parse(
       req.headers['x-test-cookie-user'] as string,
     ) as FakeCookiePayload;
 
     if (refreshed) {
-      /* Simulates CookieSessionStrategy writing a renewed session cookie
+      /*
+       * Simulates CookieSessionStrategy writing a renewed session cookie
        * during transparent refresh — a BFF-owned header the custom API
-       * surface must never strip or overwrite. */
-      res.setHeader(
+       * surface must never strip or overwrite.
+       */
+      setResponseHeader(
+        res,
         'Set-Cookie',
         '__Host-chat.sess=refreshed-session-value; Path=/; HttpOnly; Secure; SameSite=Lax',
       );
@@ -439,8 +450,10 @@ describe('CustomApiController (real guards, integration)', () => {
       .set('x-test-cookie-user', headerUser(user))
       .expect(200);
 
-    // POST: mutating method, no CSRF — real CsrfGuard rejects before the
-    // controller's own method-rejection logic ever runs.
+    /*
+     * POST: mutating method, no CSRF — real CsrfGuard rejects before the
+     * controller's own method-rejection logic ever runs.
+     */
     await request(app.getHttpServer())
       .post(PATH)
       .set('x-test-cookie-user', headerUser(user))

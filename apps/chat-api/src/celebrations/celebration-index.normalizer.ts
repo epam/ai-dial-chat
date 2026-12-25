@@ -68,8 +68,10 @@ const normalizePack = (
   ) {
     return { error: `packs[${index}].manifest is invalid` };
   }
-  /* The path is kept as published: the reader rejects one that leaves the
-   * celebrations directory, which makes only that pack unavailable. */
+  /*
+   * The path is kept as published: the reader rejects one that leaves the
+   * celebrations directory, which makes only that pack unavailable.
+   */
   return {
     value: {
       packId,

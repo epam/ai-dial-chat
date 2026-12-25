@@ -1,7 +1,13 @@
-import { ResponseError } from '@epam/ai-dial-chat-api-client';
+import {
+  ResponseError,
+  type DeploymentItemDto,
+} from '@epam/ai-dial-chat-api-client';
 import { useProjectConversations } from '@epam/ai-dial-chat-hooks/project';
-import { render, screen, waitFor } from '@testing-library/react';
+import type { DeploymentItem } from '@epam/ai-dial-chat-shared';
+import { ProjectOutputs } from '@epam/ai-dial-projects';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -41,16 +47,24 @@ const { composerMenus } = vi.hoisted(() => ({
   },
 }));
 
+const { composerProps, overlayOptions } = vi.hoisted(() => ({
+  composerProps: vi.fn(),
+  overlayOptions: vi.fn(),
+}));
+
 vi.mock('../../../hooks/conversation/useComposerMenus', () => ({
   useComposerMenus: () => composerMenus,
 }));
 vi.mock('../../../context/DeploymentsContext');
 vi.mock('../../../context/NotificationContext');
 vi.mock('../../DeploymentSelector/useDeploymentSelectorOverlay', () => ({
-  useDeploymentSelectorOverlay: () => ({
-    renderOverlay: () => null,
-    catalogModal: null,
-  }),
+  useDeploymentSelectorOverlay: (options: unknown) => {
+    overlayOptions(options);
+    return {
+      renderOverlay: () => null,
+      catalogModal: null,
+    };
+  },
 }));
 vi.mock('@epam/ai-dial-chat-hooks/conversation', async (importOriginal) => ({
   ...(await importOriginal<
@@ -67,6 +81,7 @@ vi.mock('../../NewConversationComposer/NewConversationComposer', () => ({
   default: ({
     placeholder,
     onCreateConversation,
+    ...props
   }: {
     placeholder: string;
     onCreateConversation: (
@@ -74,19 +89,24 @@ vi.mock('../../NewConversationComposer/NewConversationComposer', () => ({
       attachments: unknown[],
       settings: Record<string, unknown>,
     ) => Promise<void>;
-  }) => (
-    <button
-      type="button"
-      onClick={() => {
-        onCreateConversation('Draft an article', [], {
-          systemPrompt: 'Be brief',
-          temperature: 0.5,
-        }).catch(() => undefined);
-      }}
-    >
-      {placeholder}
-    </button>
-  ),
+    deployments: DeploymentItem[];
+    selectedDeploymentId: string | null;
+  }) => {
+    composerProps(props);
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          onCreateConversation('Draft an article', [], {
+            systemPrompt: 'Be brief',
+            temperature: 0.5,
+          }).catch(() => undefined);
+        }}
+      >
+        {placeholder}
+      </button>
+    );
+  },
 }));
 vi.mock('../../../server-api/project-conversations.api', () => ({
   listProjectConversations: vi.fn(),
@@ -98,14 +118,20 @@ vi.mock('../../../server-api/project-conversations.api', () => ({
 }));
 
 const PROJECT_ID = 'projects/a1b2c3/q4';
-const CHAT_ID = `${PROJECT_ID}/conversations/gpt-4o__Old__1`;
+const CHAT_ID = `${PROJECT_ID}/.conversations/gpt-4o__Old__1`;
 const showNotification = vi.fn();
 const restoreDefaultSelection = vi.fn();
 const onChatCreateStart = vi.fn();
 const onChatCreateFailed = vi.fn();
 
 /* The page owns the list state; the harness plays the page. */
-const SectionHarness = ({ canEdit }: { canEdit: boolean }) => {
+const SectionHarness = ({
+  canEdit,
+  outputs,
+}: {
+  canEdit: boolean;
+  outputs?: ReactNode;
+}) => {
   const conversations = useProjectConversations(projectsClient, PROJECT_ID);
   return (
     <ProjectConversationsSection
@@ -113,18 +139,19 @@ const SectionHarness = ({ canEdit }: { canEdit: boolean }) => {
       projectName="Q4 launch"
       canEdit={canEdit}
       conversations={conversations}
+      outputs={outputs}
       onChatCreateStart={onChatCreateStart}
       onChatCreateFailed={onChatCreateFailed}
     />
   );
 };
 
-const renderSection = (canEdit = true) => {
+const renderSection = (canEdit = true, outputs?: ReactNode) => {
   const router = createMemoryRouter(
     [
       {
         path: '/projects/view/:bucket/*',
-        element: <SectionHarness canEdit={canEdit} />,
+        element: <SectionHarness canEdit={canEdit} outputs={outputs} />,
       },
       { path: '/projects/chat/:bucket/*', element: <p>project chat</p> },
     ],
@@ -142,6 +169,13 @@ describe('ProjectConversationsSection', () => {
     );
     vi.mocked(useDeployments).mockReturnValue(
       createDeploymentsContextValue({
+        items: [
+          {
+            id: 'gpt-4o',
+            displayName: 'GPT-4o',
+            type: 'model',
+          },
+        ],
         selectedItemId: 'gpt-4o',
         restoreDefaultSelection,
       }),
@@ -156,6 +190,89 @@ describe('ProjectConversationsSection', () => {
         },
       ],
     });
+  });
+
+  it('keeps models available and only offers Quick Apps as agents in the input and picker overlay', () => {
+    const model: DeploymentItemDto = {
+      id: 'model',
+      displayName: 'Model',
+      type: 'model',
+    };
+    const quickApp: DeploymentItemDto = {
+      id: 'quick-app',
+      displayName: 'Quick App',
+      type: 'application',
+      applicationTypeSchemaId: 'schema-1',
+    };
+    const customApp: DeploymentItemDto = {
+      id: 'custom-app',
+      type: 'application',
+      displayName: 'Custom App',
+    };
+    const codeApp: DeploymentItemDto = {
+      id: 'code-app',
+      type: 'application',
+      displayName: 'Code App',
+      applicationTypeSchemaId: 'custom_app',
+    };
+    vi.mocked(useDeployments).mockReturnValue(
+      createDeploymentsContextValue({
+        items: [model, quickApp, customApp, codeApp],
+        schemas: [{ id: 'schema-1', displayName: 'Quick app 2.0' }],
+        selectedItemId: 'quick-app',
+        restoreDefaultSelection,
+      }),
+    );
+
+    renderSection();
+
+    expect(composerProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        deployments: [
+          expect.objectContaining({ id: 'model' }),
+          expect.objectContaining({ id: 'quick-app' }),
+        ],
+        selectedDeploymentId: 'quick-app',
+      }),
+    );
+    const deploymentFilter =
+      overlayOptions.mock.lastCall?.[0]?.deploymentFilter;
+    expect(deploymentFilter?.(model)).toBe(true);
+    expect(overlayOptions.mock.lastCall?.[0]?.visibleTypes).toBeUndefined();
+    expect(deploymentFilter?.(quickApp)).toBe(true);
+    expect(deploymentFilter?.(customApp)).toBe(false);
+    expect(deploymentFilter?.(codeApp)).toBe(false);
+  });
+
+  it('does not send with an incompatible global selection', async () => {
+    vi.mocked(useDeployments).mockReturnValue(
+      createDeploymentsContextValue({
+        items: [
+          { id: 'custom-app', type: 'application', displayName: 'Custom App' },
+          {
+            id: 'other-model',
+            displayName: 'Other Model',
+            type: 'model',
+            reference: 'custom-app',
+          },
+        ],
+        selectedItemId: 'custom-app',
+        restoreDefaultSelection,
+      }),
+    );
+    renderSection();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: ChatI18nKeys.Placeholder }),
+    );
+
+    expect(composerProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        deployments: [expect.objectContaining({ id: 'other-model' })],
+        selectedDeploymentId: null,
+      }),
+    );
+    expect(createProjectConversation).not.toHaveBeenCalled();
   });
 
   it('renders the last-used time from the listed chat metadata', async () => {
@@ -179,7 +296,7 @@ describe('ProjectConversationsSection', () => {
 
       await waitFor(() =>
         expect(router.state.location.pathname).toBe(
-          '/projects/chat/a1b2c3/q4/conversations/gpt-4o__Old__1',
+          '/projects/chat/a1b2c3/q4/.conversations/gpt-4o__Old__1',
         ),
       );
     } finally {
@@ -209,14 +326,14 @@ describe('ProjectConversationsSection', () => {
 
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(
-        '/projects/chat/a1b2c3/q4/conversations/gpt-4o__Old__1',
+        '/projects/chat/a1b2c3/q4/.conversations/gpt-4o__Old__1',
       ),
     );
     expect(markProjectConversationViewed).toHaveBeenCalledWith(CHAT_ID);
   });
 
   it('opens the new chat after the first message', async () => {
-    const created = { id: `${PROJECT_ID}/conversations/gpt-4o__Draft__2` };
+    const created = { id: `${PROJECT_ID}/.conversations/gpt-4o__Draft__2` };
     vi.mocked(createProjectConversation).mockResolvedValue(created as never);
     vi.mocked(saveProjectConversation).mockResolvedValue(created as never);
     const { router } = renderSection();
@@ -229,7 +346,7 @@ describe('ProjectConversationsSection', () => {
 
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(
-        '/projects/chat/a1b2c3/q4/conversations/gpt-4o__Draft__2',
+        '/projects/chat/a1b2c3/q4/.conversations/gpt-4o__Draft__2',
       ),
     );
     expect(createProjectConversation).toHaveBeenCalledWith(
@@ -252,7 +369,7 @@ describe('ProjectConversationsSection', () => {
   });
 
   it('tells the page a chat is being created before the first request goes out', async () => {
-    const created = { id: `${PROJECT_ID}/conversations/gpt-4o__Draft__2` };
+    const created = { id: `${PROJECT_ID}/.conversations/gpt-4o__Draft__2` };
     vi.mocked(createProjectConversation).mockImplementation(async () => {
       expect(onChatCreateStart).toHaveBeenCalledOnce();
       return created as never;
@@ -268,14 +385,14 @@ describe('ProjectConversationsSection', () => {
 
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(
-        '/projects/chat/a1b2c3/q4/conversations/gpt-4o__Draft__2',
+        '/projects/chat/a1b2c3/q4/.conversations/gpt-4o__Draft__2',
       ),
     );
     expect(createProjectConversation).toHaveBeenCalledOnce();
   });
 
   it('still opens the new chat when saving its settings fails, without an error toast', async () => {
-    const created = { id: `${PROJECT_ID}/conversations/gpt-4o__Draft__2` };
+    const created = { id: `${PROJECT_ID}/.conversations/gpt-4o__Draft__2` };
     vi.mocked(createProjectConversation).mockResolvedValue(created as never);
     vi.mocked(saveProjectConversation).mockRejectedValue(new Error('save'));
     const { router } = renderSection();
@@ -288,7 +405,7 @@ describe('ProjectConversationsSection', () => {
 
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(
-        '/projects/chat/a1b2c3/q4/conversations/gpt-4o__Draft__2',
+        '/projects/chat/a1b2c3/q4/.conversations/gpt-4o__Draft__2',
       ),
     );
     expect(showNotification).not.toHaveBeenCalled();
@@ -369,19 +486,56 @@ describe('ProjectConversationsSection', () => {
     ).toBeTruthy();
   });
 
-  it('shows the empty state', async () => {
+  it('shows separate empty states in the Outputs and Chats sections', async () => {
     vi.mocked(listProjectConversations).mockResolvedValue({
       items: [],
     });
-    renderSection();
+    renderSection(
+      true,
+      <ProjectOutputs items={[]} onOpenOutput={vi.fn()} isEmptyStateShown />,
+    );
 
-    /* Drawn once visibly and once in the section's live region. */
+    const outputs = screen.getByRole('region', { name: 'Outputs' });
+    const chats = await screen.findByRole('region', {
+      name: ProjectsI18nKeys.ChatsTitle,
+    });
+
+    expect(within(outputs).getByText('No outputs yet')).toBeTruthy();
     expect(
-      (await screen.findAllByText(ProjectsI18nKeys.ChatsEmpty)).length,
+      within(chats).getByRole('heading', { name: ProjectsI18nKeys.ChatsTitle }),
+    ).toBeTruthy();
+    expect(
+      (await within(chats).findAllByText(ProjectsI18nKeys.ChatsEmpty)).length,
     ).toBeGreaterThan(0);
     expect(
-      screen.getAllByText(ProjectsI18nKeys.ChatsEmptyDescription).length,
+      within(chats).getAllByText(ProjectsI18nKeys.ChatsEmptyDescription).length,
     ).toBeGreaterThan(0);
+  });
+
+  it('shows the read-only Chats empty state even with an output', async () => {
+    vi.mocked(listProjectConversations).mockResolvedValue({ items: [] });
+    renderSection(
+      false,
+      <ProjectOutputs
+        items={[{ name: 'summary.pdf', contentType: 'application/pdf' }]}
+        onOpenOutput={vi.fn()}
+        isEmptyStateShown
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Preview summary.pdf' }),
+    ).toBeTruthy();
+    expect(
+      (
+        await screen.findAllByText(
+          ProjectsI18nKeys.ChatsEmptyReadOnlyDescription,
+        )
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.queryByText(ProjectsI18nKeys.ChatsEmptyDescription),
+    ).toBeNull();
   });
 
   it('renames a chat from its row menu', async () => {

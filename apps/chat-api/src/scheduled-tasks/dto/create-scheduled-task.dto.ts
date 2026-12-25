@@ -18,6 +18,7 @@ import {
   ENTITY_NAME_MAX_LENGTH,
 } from '../../common/validators/entity-field-limits';
 import { ScheduleTriggerDto } from './schedule-trigger.dto';
+import { ScheduledTaskDialDto } from './scheduled-task-dial.dto';
 import { ScheduledTaskDto } from './scheduled-task.dto';
 import { IsValidSkillPathLength } from './skill-path-length.validator';
 import {
@@ -101,6 +102,17 @@ export class CreateScheduledTaskBodyDto {
   @IsString()
   @MaxLength(500)
   description?: string;
+
+  @ApiPropertyOptional({
+    type: ScheduledTaskDialDto,
+    description:
+      'DIAL settings of the task. Omitted on create, the task follows the Scheduled tasks default; omitted on update, the task keeps its budget.',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject()
+  @ValidateNested()
+  @Type(() => ScheduledTaskDialDto)
+  dial?: ScheduledTaskDialDto;
 }
 
 export class CreatedScheduledTaskDto extends ScheduledTaskDto {}

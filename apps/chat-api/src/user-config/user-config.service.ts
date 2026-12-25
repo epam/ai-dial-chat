@@ -6,6 +6,7 @@ import {
   describeUpstreamFailureForLog,
   redactStackForLog,
 } from '../common/utils/log-safe';
+import { safeDecodeURIComponent } from '../common/utils/uri';
 import { DialClientService } from '../dial/dial-client.service';
 import { toUploadBody } from '../dial/upload-body';
 import {
@@ -329,11 +330,19 @@ export class UserConfigService {
       ? config.projects.pinnedIds
       : config.conversations.pinnedIds;
 
+    /*
+     * A pinned id may be stored in a different encoding than the one sent
+     * now (DIAL Core keeps `:`, `&` and friends raw; `encodeURIComponent`
+     * escapes them), so ids are matched after decoding each once.
+     */
+    const target = safeDecodeURIComponent(resourceId);
+    const matches = (id: string) => safeDecodeURIComponent(id) === target;
     if (isPinned) {
-      if (!ids.includes(resourceId)) ids.push(resourceId);
+      if (!ids.some(matches)) ids.push(resourceId);
     } else {
-      const index = ids.indexOf(resourceId);
-      if (index !== -1) ids.splice(index, 1);
+      for (let index = ids.length - 1; index >= 0; index -= 1) {
+        if (matches(ids[index])) ids.splice(index, 1);
+      }
     }
 
     await this.writeConfig(
@@ -477,5 +486,40 @@ export class UserConfigService {
       token,
       bucket,
     );
+  }
+
+  /**
+   * Reads the config, changes only `chat.budget` and/or `scheduler.budget` and
+   * writes the whole file back. A string sets `budget` on the stored object
+   * (creating it when the file lacks it), `null` removes the `budget` key, an
+   * omitted field is left alone; every other sub-key and top-level key is kept.
+   * @param changes - new Chats and/or Scheduled tasks budget
+   * @param token - session access token
+   * @param bucket - the user's bucket
+   * @returns both stored budgets after the write, `null` for an unset one
+   */
+  async updateBudgets(
+    changes: { chat?: string | null; scheduler?: string | null },
+    token: string,
+    bucket: string,
+  ): Promise<{ chat: string | null; scheduler: string | null }> {
+    const config = await this.readConfig(token, bucket);
+    const next: UserConfig = { ...config, version: CURRENT_CONFIG_VERSION };
+    for (const key of ['chat', 'scheduler'] as const) {
+      const budget = changes[key];
+      if (budget === undefined) continue;
+      if (budget === null) {
+        if (next[key] === undefined) continue;
+        const { budget: _removed, ...rest } = next[key];
+        next[key] = rest;
+      } else {
+        next[key] = { ...next[key], budget };
+      }
+    }
+    await this.writeConfig(next, token, bucket);
+    return {
+      chat: next.chat?.budget ?? null,
+      scheduler: next.scheduler?.budget ?? null,
+    };
   }
 }

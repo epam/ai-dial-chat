@@ -6,10 +6,11 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import type { Request, Response } from 'express';
+import type { Request } from 'express';
 import { errors as oidcErrors } from 'openid-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { redactStackForLog } from '../../../common/utils/log-safe';
+import type { HttpResponse } from '../../../http';
 import { BucketService } from '../../bucket/bucket.service';
 import { GenerationCredentialsService } from '../../credentials/generation-credentials.service';
 import { createGenerationCredentialsService } from '../../credentials/tests/generation-credentials.fixtures';
@@ -117,7 +118,7 @@ describe('CookieSessionStrategy', () => {
     req.cookies[`${COOKIE_NAME}.1`] = 'chunk1';
 
     await expect(
-      strategy.authenticate(req, res as unknown as Response),
+      strategy.authenticate(req, res as unknown as HttpResponse),
     ).rejects.toThrow(UnauthorizedException);
     expect(refreshService.refresh).not.toHaveBeenCalled();
     expect(bucketService.getUserBucket).not.toHaveBeenCalled();
@@ -137,13 +138,13 @@ describe('CookieSessionStrategy', () => {
       makePayload({ rt: '', at_exp: now + 30 }),
     );
     await expect(
-      strategy.authenticate(req, res as unknown as Response),
+      strategy.authenticate(req, res as unknown as HttpResponse),
     ).resolves.toMatchObject({ sub: 'user-1' });
     sessionService.decryptFromRequest.mockResolvedValue(
       makePayload({ rt: '', at_exp: now }),
     );
     await expect(
-      strategy.authenticate(req, res as unknown as Response),
+      strategy.authenticate(req, res as unknown as HttpResponse),
     ).rejects.toThrow(UnauthorizedException);
     expect(refreshService.refresh).not.toHaveBeenCalled();
   });
@@ -160,7 +161,7 @@ describe('CookieSessionStrategy', () => {
     });
     const { req, res } = makeReqRes('valid');
     await expect(
-      strategy.authenticate(req, res as unknown as Response),
+      strategy.authenticate(req, res as unknown as HttpResponse),
     ).rejects.toThrow(UnauthorizedException);
     expect(res.cookie).not.toHaveBeenCalledWith(
       COOKIE_NAME,
@@ -186,7 +187,7 @@ describe('CookieSessionStrategy', () => {
       };
     });
     const { req, res } = makeReqRes('valid');
-    await strategy.authenticate(req, res as unknown as Response);
+    await strategy.authenticate(req, res as unknown as HttpResponse);
     expect(res.cookie).toHaveBeenCalledWith(
       COOKIE_NAME,
       'new-encrypted-token',
@@ -217,7 +218,7 @@ describe('CookieSessionStrategy', () => {
 
       const user = await strategy.authenticate(
         req,
-        res as unknown as Response,
+        res as unknown as HttpResponse,
         headroom,
       );
 
@@ -231,7 +232,7 @@ describe('CookieSessionStrategy', () => {
       sessionService.decryptFromRequest.mockResolvedValue(halfSpent());
       const { req, res } = makeReqRes('valid');
 
-      await strategy.authenticate(req, res as unknown as Response);
+      await strategy.authenticate(req, res as unknown as HttpResponse);
 
       expect(refreshService.refresh).not.toHaveBeenCalled();
     });
@@ -243,7 +244,11 @@ describe('CookieSessionStrategy', () => {
       );
       const { req, res } = makeReqRes('valid');
 
-      await strategy.authenticate(req, res as unknown as Response, headroom);
+      await strategy.authenticate(
+        req,
+        res as unknown as HttpResponse,
+        headroom,
+      );
 
       expect(refreshService.refresh).not.toHaveBeenCalled();
     });
@@ -261,7 +266,7 @@ describe('CookieSessionStrategy', () => {
 
       const user = await strategy.authenticate(
         req,
-        res as unknown as Response,
+        res as unknown as HttpResponse,
         headroom,
       );
 
@@ -288,7 +293,7 @@ describe('CookieSessionStrategy', () => {
 
       const user = await strategy.authenticate(
         req,
-        res as unknown as Response,
+        res as unknown as HttpResponse,
         headroom,
       );
 
@@ -309,7 +314,7 @@ describe('CookieSessionStrategy', () => {
       const { req, res } = makeReqRes('valid');
 
       await expect(
-        strategy.authenticate(req, res as unknown as Response, headroom),
+        strategy.authenticate(req, res as unknown as HttpResponse, headroom),
       ).rejects.toThrow(UnauthorizedException);
     });
 
@@ -320,7 +325,11 @@ describe('CookieSessionStrategy', () => {
       );
       const { req, res } = makeReqRes('valid');
 
-      await strategy.authenticate(req, res as unknown as Response, headroom);
+      await strategy.authenticate(
+        req,
+        res as unknown as HttpResponse,
+        headroom,
+      );
 
       expect(refreshService.refresh).not.toHaveBeenCalled();
     });
@@ -342,7 +351,7 @@ describe('CookieSessionStrategy', () => {
       });
       const { req, res } = makeReqRes('valid');
 
-      await strategy.authenticate(req, res as unknown as Response);
+      await strategy.authenticate(req, res as unknown as HttpResponse);
 
       expect(credentials.bind).toHaveBeenCalledWith(req, refreshed);
       expect(credentials.offer).toHaveBeenCalledWith(
@@ -357,7 +366,7 @@ describe('CookieSessionStrategy', () => {
       sessionService.decryptFromRequest.mockResolvedValue(payload);
       const { req, res } = makeReqRes('valid');
 
-      await strategy.authenticate(req, res as unknown as Response);
+      await strategy.authenticate(req, res as unknown as HttpResponse);
 
       expect(credentials.offer).toHaveBeenCalledWith(
         `c:${payload.sid}`,
@@ -371,7 +380,7 @@ describe('CookieSessionStrategy', () => {
       const { req, res } = makeReqRes('tampered');
 
       await expect(
-        strategy.authenticate(req, res as unknown as Response),
+        strategy.authenticate(req, res as unknown as HttpResponse),
       ).rejects.toThrow();
 
       expect(credentials.bind).not.toHaveBeenCalled();
@@ -397,10 +406,12 @@ describe('CookieSessionStrategy', () => {
   it.each(['session', 'refresh token'])(
     'renews before the %s deadline even when the access token is still fresh',
     async (deadline) => {
-      /* Fake timers pin the clock: the cookie maxAge is computed from
-         `session_exp - now`, and on the real clock a tick into the next
-         epoch second between this test's `now` and the strategy's own
-         clock read shortens maxAge by a full 1000ms (2591999000). */
+      /*
+       * Fake timers pin the clock: the cookie maxAge is computed from
+       * `session_exp - now`, and on the real clock a tick into the next
+       * epoch second between this test's `now` and the strategy's own
+       * clock read shortens maxAge by a full 1000ms (2591999000).
+       */
       vi.useFakeTimers();
       const now = Math.floor(Date.now() / 1000);
       const payload = makePayload({
@@ -414,7 +425,7 @@ describe('CookieSessionStrategy', () => {
       });
 
       const { req, res } = makeReqRes('valid');
-      await strategy.authenticate(req, res as unknown as Response);
+      await strategy.authenticate(req, res as unknown as HttpResponse);
 
       expect(refreshService.refresh).toHaveBeenCalledWith(payload);
       expect(res.cookie).toHaveBeenCalledWith(
@@ -431,7 +442,7 @@ describe('CookieSessionStrategy', () => {
     );
     const { req, res } = makeReqRes();
     await expect(
-      strategy.authenticate(req, res as unknown as Response),
+      strategy.authenticate(req, res as unknown as HttpResponse),
     ).rejects.toThrow(UnauthorizedException);
   });
 
@@ -441,7 +452,7 @@ describe('CookieSessionStrategy', () => {
     );
     const { req, res } = makeReqRes('tampered.bad.token');
     await expect(
-      strategy.authenticate(req, res as unknown as Response),
+      strategy.authenticate(req, res as unknown as HttpResponse),
     ).rejects.toThrow(UnauthorizedException);
   });
 
@@ -450,7 +461,10 @@ describe('CookieSessionStrategy', () => {
     sessionService.decryptFromRequest.mockResolvedValue(payload);
     const { req, res } = makeReqRes('valid-token');
 
-    const user = await strategy.authenticate(req, res as unknown as Response);
+    const user = await strategy.authenticate(
+      req,
+      res as unknown as HttpResponse,
+    );
     expect(user).toMatchObject({ sub: 'user-1', sid: payload.sid });
     expect(refreshService.refresh).not.toHaveBeenCalled();
   });
@@ -468,7 +482,7 @@ describe('CookieSessionStrategy', () => {
 
     const { req, res } = makeReqRes('valid-token');
 
-    await strategy.authenticate(req, res as unknown as Response);
+    await strategy.authenticate(req, res as unknown as HttpResponse);
     expect(refreshService.refresh).toHaveBeenCalledWith(payload);
     expect(sessionService.encrypt).toHaveBeenCalledWith(refreshed);
     expect(res.cookie).toHaveBeenCalledWith(
@@ -492,7 +506,7 @@ describe('CookieSessionStrategy', () => {
 
     const { req, res } = makeReqRes('valid-token');
     await expect(
-      strategy.authenticate(req, res as unknown as Response),
+      strategy.authenticate(req, res as unknown as HttpResponse),
     ).rejects.toThrow(UnauthorizedException);
     /* Preserve a winning pod's cookie for the frontend recovery probe. */
     expect(res.cookie).not.toHaveBeenCalled();
@@ -508,7 +522,7 @@ describe('CookieSessionStrategy', () => {
 
     const { req, res } = makeReqRes('valid-token');
     await expect(
-      strategy.authenticate(req, res as unknown as Response),
+      strategy.authenticate(req, res as unknown as HttpResponse),
     ).rejects.toThrow(UnauthorizedException);
     /*
      * The session was valid when the request started; the deadline only
@@ -527,7 +541,7 @@ describe('CookieSessionStrategy', () => {
 
     const { req, res } = makeReqRes('valid-token');
     await expect(
-      strategy.authenticate(req, res as unknown as Response),
+      strategy.authenticate(req, res as unknown as HttpResponse),
     ).rejects.toThrow(UnauthorizedException);
   });
 
@@ -548,7 +562,7 @@ describe('CookieSessionStrategy', () => {
 
     const { req, res } = makeReqRes('valid-token');
     await expect(
-      strategy.authenticate(req, res as unknown as Response),
+      strategy.authenticate(req, res as unknown as HttpResponse),
     ).rejects.toThrow(UnauthorizedException);
 
     expect(errorSpy.mock.calls).toEqual([
@@ -580,7 +594,10 @@ describe('CookieSessionStrategy', () => {
     });
 
     const { req, res } = makeReqRes('valid-token');
-    const user = await strategy.authenticate(req, res as unknown as Response);
+    const user = await strategy.authenticate(
+      req,
+      res as unknown as HttpResponse,
+    );
 
     expect(user.csrf).toBe(payload.csrf);
     expect(res.setHeader).toHaveBeenCalledWith('X-CSRF-Token', payload.csrf);
@@ -642,13 +659,15 @@ describe('CookieSessionStrategy', () => {
       const { req: reqA, res: resA } = makeReqRes('cookie-v0');
 
       await expect(
-        strategyA.authenticate(reqA, resA as unknown as Response),
+        strategyA.authenticate(reqA, resA as unknown as HttpResponse),
       ).resolves.toMatchObject({ sub: payload.sub, sid: payload.sid });
 
       expect(resA.cookie).toHaveBeenCalled();
 
-      // Pod B: same stale payload/cookie, but the IdP has already consumed
-      // this refresh token via Pod A — it rejects with invalid_grant.
+      /*
+       * Pod B: same stale payload/cookie, but the IdP has already consumed
+       * this refresh token via Pod A — it rejects with invalid_grant.
+       */
       const podBClient = {
         refresh: vi.fn().mockRejectedValue({ error: 'invalid_grant' }),
       };
@@ -658,7 +677,7 @@ describe('CookieSessionStrategy', () => {
       const { req: reqB, res: resB } = makeReqRes('cookie-v0');
 
       await expect(
-        strategyB.authenticate(reqB, resB as unknown as Response),
+        strategyB.authenticate(reqB, resB as unknown as HttpResponse),
       ).resolves.toMatchObject({ sub: payload.sub, sid: payload.sid });
       expect(resB.cookie).not.toHaveBeenCalled();
       expect(sessionB.encrypt).not.toHaveBeenCalled();
@@ -677,7 +696,7 @@ describe('CookieSessionStrategy', () => {
       const { req: reqB, res: resB } = makeReqRes('cookie-v0');
 
       await expect(
-        strategyB.authenticate(reqB, resB as unknown as Response),
+        strategyB.authenticate(reqB, resB as unknown as HttpResponse),
       ).rejects.toThrow(UnauthorizedException);
     });
 
@@ -704,11 +723,11 @@ describe('CookieSessionStrategy', () => {
       const users = await Promise.all([
         strategyInstance.authenticate(
           first.req,
-          first.res as unknown as Response,
+          first.res as unknown as HttpResponse,
         ),
         strategyInstance.authenticate(
           second.req,
-          second.res as unknown as Response,
+          second.res as unknown as HttpResponse,
         ),
       ]);
 
@@ -741,7 +760,7 @@ describe('CookieSessionStrategy', () => {
       const { req, res } = makeReqRes('stale');
 
       await expect(
-        strategyInstance.authenticate(req, res as unknown as Response),
+        strategyInstance.authenticate(req, res as unknown as HttpResponse),
       ).rejects.toThrow(UnauthorizedException);
       expect(res.cookie).not.toHaveBeenCalled();
     });
@@ -756,7 +775,10 @@ describe('CookieSessionStrategy', () => {
       });
 
       const { req, res } = makeReqRes('valid-token');
-      const user = await strategy.authenticate(req, res as unknown as Response);
+      const user = await strategy.authenticate(
+        req,
+        res as unknown as HttpResponse,
+      );
 
       expect(bucketService.getUserBucket).toHaveBeenCalledWith('access-token');
       expect(sessionService.encrypt).toHaveBeenCalledWith(
@@ -779,7 +801,7 @@ describe('CookieSessionStrategy', () => {
 
       const { req, res } = makeReqRes('valid-token');
       await expect(
-        strategy.authenticate(req, res as unknown as Response),
+        strategy.authenticate(req, res as unknown as HttpResponse),
       ).rejects.toThrow(ServiceUnavailableException);
     });
 
@@ -795,7 +817,7 @@ describe('CookieSessionStrategy', () => {
 
       const { req, res } = makeReqRes('valid-token');
       await expect(
-        strategy.authenticate(req, res as unknown as Response),
+        strategy.authenticate(req, res as unknown as HttpResponse),
       ).rejects.toThrow(ServiceUnavailableException);
 
       expect(errorSpy.mock.calls).toEqual([
@@ -811,7 +833,7 @@ describe('CookieSessionStrategy', () => {
       sessionService.decryptFromRequest.mockResolvedValue(payload);
 
       const { req, res } = makeReqRes('valid-token');
-      await strategy.authenticate(req, res as unknown as Response);
+      await strategy.authenticate(req, res as unknown as HttpResponse);
       expect(bucketService.getUserBucket).not.toHaveBeenCalled();
     });
   });

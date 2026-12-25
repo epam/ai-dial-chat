@@ -26,6 +26,7 @@ import {
 export const SERVER_OWNED_MESSAGE_FIELDS = [
   'content',
   'custom_content',
+  'custom_fields',
   'responseId',
   'backgroundGeneration',
   'foregroundGeneration',

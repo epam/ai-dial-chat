@@ -404,8 +404,10 @@ describe('SkillEditor', () => {
   });
 
   it('disables Cancel and Create while submitting', () => {
-    // Both the desktop header and the mobile sticky footer render their own
-    // copy of the actions, toggled purely by CSS — both must be disabled.
+    /*
+     * Both the desktop header and the mobile sticky footer render their own
+     * copy of the actions, toggled purely by CSS — both must be disabled.
+     */
     renderEditor({ isSubmitting: true });
 
     for (const button of screen.getAllByRole('button', { name: 'Cancel' })) {
@@ -493,8 +495,10 @@ describe('SkillEditor', () => {
   it('exposes the Name field via an accessible role so keyboard users can reach it', () => {
     renderEditor();
 
-    // A field reachable only via getByRole (not getByTestId/querySelector)
-    // confirms it carries a real accessible name for keyboard/AT users.
+    /*
+     * A field reachable only via getByRole (not getByTestId/querySelector)
+     * confirms it carries a real accessible name for keyboard/AT users.
+     */
     expect(screen.getByRole('textbox', { name: /Name/ })).toBeTruthy();
   });
 

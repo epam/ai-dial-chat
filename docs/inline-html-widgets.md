@@ -77,7 +77,7 @@ A self-contained HTML document that follows every rule on this page: inline styl
 
 ### Size limit
 
-The HTML text may be at most 1 MiB (1,048,576 characters after decoding). A larger text, or an attachment with no text to read, is not drawn as a widget: it stays in the message as an ordinary attachment tile. A file that cannot be fetched (for example the user may not read it) still gets the widget frame, with the message "Failed to load HTML content" and the **Open in canvas** and **Download** buttons.
+The HTML text may be at most 1 MiB (1,048,576 characters after decoding). A larger text, an empty or whitespace-only text, or an attachment with no text to read, is not drawn as a widget: it stays in the message as an ordinary attachment tile. A file that cannot be fetched (for example the user may not read it) still gets the widget frame, with the message "Failed to load HTML content" and the **Open in canvas** and **Download** buttons.
 
 ## When a widget appears
 
@@ -93,7 +93,9 @@ The HTML is rendered as given: the chat does not sanitize it. It runs in an ifra
 **Allowed**
 
 - Inline `<script>` and `<style>`, and `style` attributes.
-- Images, fonts, stylesheets (`<link rel="stylesheet">`) and audio or video from `https:` URLs, and from `data:` URLs (also `blob:` for images and media). Requesting an image from a host tells that host the widget was opened.
+- Images, fonts and audio or video from `https:` URLs and from `data:` URLs (also `blob:` for images and media).
+- Stylesheets (`<link rel="stylesheet">`) from `https:` URLs only — a `data:` stylesheet is blocked, so put generated CSS in a `<style>` element instead.
+- Requesting any of these from a host tells that host the widget was opened.
 
 **Not possible**
 

@@ -60,8 +60,10 @@ describe('PDF vendor stylesheet containment', () => {
   });
 
   it('keeps Preflight inside the layer', () => {
-    /* Tailwind Preflight's opening rule — unlayered, it restyles every
-       element in the host application. */
+    /*
+     * Tailwind Preflight's opening rule — unlayered, it restyles every
+     * element in the host application.
+     */
     expect(inside).toContain('border:0 solid');
     expect(outside).not.toContain('border:0 solid');
   });

@@ -21,8 +21,10 @@ interface SceneProps {
   children: ReactNode;
 }
 
-/* A bounded stage keeps both the character and its particles on screen.
-   Placement is sampled once, so notification/context renders never move it. */
+/*
+ * A bounded stage keeps both the character and its particles on screen.
+ * Placement is sampled once, so notification/context renders never move it.
+ */
 const SecretScene: FC<SceneProps> = ({ scene, children }) => {
   const reducedMotion = useReducedMotion();
   const { anchors } = useCelebrationEnvironment();

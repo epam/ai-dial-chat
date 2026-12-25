@@ -171,6 +171,17 @@ export interface Message {
   responseId?: string;
   /** Extra DIAL API payload; present on user requests and assistant responses. */
   custom_content?: MessageCustomContent;
+  /**
+   * Raw custom fields in the DIAL wire format. `configuration` carries a
+   * key→value dictionary an assistant message uses to set tools-menu toggle
+   * values (keys must exist in the deployment's configuration schema).
+   */
+  custom_fields?: {
+    /** Raw annotations in the DIAL wire format; must be normalized before use. */
+    annotations?: unknown[];
+    /** App-provided configuration overrides, keyed by setting name. */
+    configuration?: Record<string, unknown>;
+  };
   /** User-submitted rating for this message. */
   rating?: MessageRating;
   /** Deployment ID on `MessageRole.Assistant` and `MessageRole.Status` messages. */
@@ -320,6 +331,8 @@ export interface StreamChunkDelta {
   custom_fields?: {
     /** Raw annotations in the DIAL wire format; must be normalized before use. */
     annotations?: unknown[];
+    /** App-provided configuration overrides streamed in a delta; overwrites any previous value. */
+    configuration?: Record<string, unknown>;
   };
 }
 

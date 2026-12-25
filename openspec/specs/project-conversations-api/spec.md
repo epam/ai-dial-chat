@@ -2,42 +2,49 @@
 
 ## Purpose
 
-The BFF side of chats stored inside a project: the `projects/{bucket}/{path}/conversations/{name}` locator, `ProjectConversationStore` behind `ConversationPersistenceService`, the flag-gated endpoints under `/api/v1/projects/:id/conversations`, writable by the owner and by recipients with `WRITE`, completions through the regular generation pipeline, and the `x-project-id` header that is the only project context a model call carries.
+The BFF side of chats stored inside a project: the `projects/{bucket}/{path}/.conversations/{name}` locator, `ProjectConversationStore` behind `ConversationPersistenceService`, the flag-gated endpoints under `/api/v1/projects/:id/conversations`, writable by the owner and by recipients with `WRITE`, completions through the regular generation pipeline, and the `x-project-id` header that is the only project context a model call carries.
 
 ## Requirements
 
 ### Requirement: A project conversation is a file in the project's conversations folder
 
-A project conversation SHALL be stored as the file `conversations/{name}` inside the DIAL Core complex resource `projects/{bucket}/{projectPath}`, next to `PROJECT.md` and `context/`:
+A project conversation SHALL be stored as the file `.conversations/{name}` inside the DIAL Core complex resource `projects/{bucket}/{projectPath}`, next to `PROJECT.md` and `context/`:
 
 - **Body:** the same JSON body as a top-level conversation (`ConversationResponseDto`).
-- **Name:** the file-name convention of a top-level conversation, `{deploymentKey}__{title}__{uuid}` (`CONVERSATION_NAME_SEPARATOR`, `getConversationName`, `prepareEntityName` in `apps/chat-api/src/conversations/utils/conversation.utils.ts`), where `deploymentKey` is `toProjectConversationDeploymentKey(deploymentId)` (`apps/chat-api/src/projects/utils/project-conversation-id.util.ts`): `/`, `\` and `%` become `_` and runs of `_` collapse. A custom application's id is a versioned path (`applications/{bucket}/{name}__{version}`), and the file must stay one segment directly in `conversations/` with no `__` inside the key; the body's `model.id` keeps the real deployment id. A title can therefore be derived from the name with `getConversationTitleFromName`, as for the sidebar.
-- **Folder:** `conversations/` is flat. A nested path under it is not a project conversation (the snapshot keeps it in `otherEntries`).
+- **Name:** the file-name convention of a top-level conversation, `{deploymentKey}__{title}__{uuid}` (`CONVERSATION_NAME_SEPARATOR`, `getConversationName`, `prepareEntityName` in `apps/chat-api/src/conversations/utils/conversation.utils.ts`), where `deploymentKey` is `toProjectConversationDeploymentKey(deploymentId)` (`apps/chat-api/src/projects/utils/project-conversation-id.util.ts`): `/`, `\` and `%` become `_` and runs of `_` collapse. A custom application's id is a versioned path (`applications/{bucket}/{name}__{version}`), and the file must stay one segment directly in `.conversations/` with no `__` inside the key; the body's `model.id` keeps the real deployment id. A title can therefore be derived from the name with `getConversationTitleFromName`, as for the sidebar.
+- **Folder:** `.conversations/` is flat. A nested path under it is not a project conversation (the snapshot keeps it in `otherEntries`).
 - **Ids:**
-  - The **locator** `projects/{bucket}/{projectPath}/conversations/{name}` is the conversation's id. It is stored in the body's `id`, and the body's `folderId` is the project id.
+  - The **locator** `projects/{bucket}/{projectPath}/.conversations/{name}` is the conversation's id. It is stored in the body's `id`, and the body's `folderId` is the project id.
   - The locator is sent to Core as `X-CONVERSATION-ID`, so analytics can tell project chats apart.
   - It is the persistence path every conversation service receives.
-- **Parser:** `parseProjectConversationLocator(value)` in `apps/chat-api/src/projects/utils/project-conversation-id.util.ts` returns `{ project: ParsedProjectId, name, filePath: 'conversations/{name}' }`, or `null`.
-  - The second-to-last segment must be `conversations`.
+- **Parser:** `parseProjectConversationLocator(value)` in `apps/chat-api/src/projects/utils/project-conversation-id.util.ts` returns `{ project: ParsedProjectId, name, filePath: '.conversations/{name}' }`, or `null`.
+  - The second-to-last segment must be `.conversations`.
   - Everything before it must pass `parseProjectId`.
-  - `name` must pass `isValidDialEntityName`.
+  - `name` must pass the existing safe stored-path-segment validation.
   - So no empty, `.` or `..` segment, control character or backslash reaches Core.
 - **Isolation:** a project conversation is never a `conversations/{bucket}/…` resource. The sidebar listing, conversation search, the title-cache key (`parseConversationResourceId`), bulk delete and conversation pins never see it.
 
 #### Scenario: Locator round trip
 
-- **WHEN** `parseProjectConversationLocator('projects/a1b2c3/marketing/q4/conversations/gpt-4o__Summary__1b2c')` is called
-- **THEN** it returns the project `projects/a1b2c3/marketing/q4`, `name: 'gpt-4o__Summary__1b2c'` and `filePath: 'conversations/gpt-4o__Summary__1b2c'`
+- **WHEN** `parseProjectConversationLocator('projects/a1b2c3/marketing/q4/.conversations/gpt-4o__Summary__1b2c')` is called
+- **THEN** it returns the project `projects/a1b2c3/marketing/q4`, `name: 'gpt-4o__Summary__1b2c'` and `filePath: '.conversations/gpt-4o__Summary__1b2c'`
 
 #### Scenario: Nested conversation path is rejected
 
-- **WHEN** the locator is `projects/a1b2c3/q4/conversations/a/b`
-- **THEN** the parser returns `null`, because `conversations/a` names a sub-folder, not a project path followed by `conversations`
+- **WHEN** the locator is `projects/a1b2c3/q4/.conversations/a/b`
+- **THEN** the parser returns `null`, because `.conversations/a` names a sub-folder, not a project path followed by `.conversations`
 
 #### Scenario: Traversal is rejected
 
-- **WHEN** the locator is `projects/a1b2c3/q4/conversations/..`
+- **WHEN** the locator is `projects/a1b2c3/q4/.conversations/..`
 - **THEN** the parser returns `null`
+
+**Clean-switch compatibility.** Only `.conversations/` SHALL identify a project conversation. The system SHALL NOT migrate, redirect or fall back to the former `conversations/` folder. Top-level conversation resources SHALL remain unchanged.
+
+#### Scenario: Former project-chat locator is rejected
+
+- **WHEN** a project conversation parser receives `projects/a1b2c3/q4/conversations/x`
+- **THEN** it returns no project conversation rather than resolving it to `.conversations/x`
 
 ### Requirement: ConversationPersistenceService routes project locators to ProjectConversationStore
 
@@ -79,7 +86,7 @@ A project conversation SHALL be stored as the file `conversations/{name}` inside
 
 #### Scenario: Shared project conversation is read from its own bucket
 
-- **WHEN** a user whose session bucket is `a1b2c3` reads `projects/z9y8x7/research/conversations/x`
+- **WHEN** a user whose session bucket is `a1b2c3` reads `projects/z9y8x7/research/.conversations/x`
 - **THEN** `downloadProjectFile` is called with bucket `z9y8x7`
 
 #### Scenario: Project storage full
@@ -96,7 +103,7 @@ A project conversation SHALL be stored as the file `conversations/{name}` inside
   - `:id` is validated by `ProjectIdParamDto`.
   - `:conversationName` is validated by `ProjectConversationParamDto` (`apps/chat-api/src/projects/conversations/dto/project-conversation-param.dto.ts`), which uses `IsSafeDialPathSegment` and a `DIAL_PATH_SEGMENT_MAX_BYTES` (1024-byte) UTF-8 cap. The entity-name rule does not fit a stored file name: the deployment id may contain `:`, and a chat created before titles were cut to `getConversationTitleMaxBytes` wraps a title of up to 255 bytes in the deployment id and a UUID, so its name is longer. A new chat's file name is at most `DIAL_STORED_FILE_NAME_MAX_BYTES` (218) bytes.
   - The BFF builds the locator from both.
-- **Completion bodies.** The `path` in completion, stop and attach bodies SHALL equal the locator without its leading `projects/`, i.e. `{bucket}/{projectPath}/conversations/{name}`, which is the path the app's stream hook derives from the conversation id. The BFF re-prefixes it and requires the result to parse as a locator under `:id`, otherwise `400`. The path is also the generation-registry key, so stop and attach find the generation.
+- **Completion bodies.** The `path` in completion, stop and attach bodies SHALL equal the locator without its leading `projects/`, i.e. `{bucket}/{projectPath}/.conversations/{name}`, which is the path the app's stream hook derives from the conversation id. The BFF re-prefixes it and requires the result to parse as a locator under `:id`, otherwise `400`. The path is also the generation-registry key, so stop and attach find the generation.
 - **Writes.** Create, save, rename, delete, completions, stop and attach SHALL first await `ProjectAccessService.assertCanWrite(project, sessionBucket, accessToken)` (see the `project-detail-api` capability). That is the same rule as `canEdit` in `GET /api/v1/projects/:id`:
   - the owner passes with no Core call;
   - an organization project is `403` with no Core call;
@@ -143,12 +150,12 @@ A project conversation SHALL be stored as the file `conversations/{name}` inside
 
 #### Scenario: Path outside the addressed project
 
-- **WHEN** `POST /api/v1/projects/projects%2Fa1b2c3%2Fq4/conversations/completions` carries `path: 'a1b2c3/other/conversations/x'`
+- **WHEN** `POST /api/v1/projects/projects%2Fa1b2c3%2Fq4/conversations/completions` carries `path: 'a1b2c3/other/.conversations/x'`
 - **THEN** the response is `400`
 
 #### Scenario: A regular route is given a project locator
 
-- **WHEN** `POST /api/v1/conversations/completions` carries `path: 'projects/a1b2c3/q4/conversations/x'`
+- **WHEN** `POST /api/v1/conversations/completions` carries `path: 'projects/a1b2c3/q4/.conversations/x'`
 - **THEN** the response is `400`, and no Core call is made
 
 #### Scenario: Traversal in the conversation name
@@ -158,9 +165,9 @@ A project conversation SHALL be stored as the file `conversations/{name}` inside
 
 ### Requirement: GET /api/v1/projects/:id/conversations lists a project's conversations
 
-`listProjectConversations` (`ProjectConversationsListService`, `apps/chat-api/src/projects/conversations/project-conversations-list.service.ts`) SHALL page through `listProjectFileMetadata(bucket, path, 'conversations/')` (non-recursive, following `nextToken` with `limit: 1000`). It then:
+`listProjectConversations` (`ProjectConversationsListService`, `apps/chat-api/src/projects/conversations/project-conversations-list.service.ts`) SHALL page through `listProjectFileMetadata(bucket, path, '.conversations/')` (non-recursive, following `nextToken` with `limit: 1000`). It then:
 
-1. keeps file items that are direct children of `conversations/`;
+1. keeps file items that are direct children of `.conversations/`;
 2. sorts them by `updatedAt`, newest first, then by name;
 3. returns all of them. DIAL Core cannot page the folder in this order, so the endpoint takes no `limit` or `offset` and has no `hasMore`; the client pages the list locally.
 
@@ -200,7 +207,7 @@ Example `200` response:
 {
   "items": [
     {
-      "id": "projects/a1b2c3/support-quality/conversations/gpt-4o__Weekly support health summary__7c1d",
+      "id": "projects/a1b2c3/support-quality/.conversations/gpt-4o__Weekly support health summary__7c1d",
       "name": "gpt-4o__Weekly support health summary__7c1d",
       "title": "Write a weekly support health summary for the VP of Customer Success.",
       "author": "Valery Tester",
@@ -208,7 +215,7 @@ Example `200` response:
       "isUnread": false
     },
     {
-      "id": "projects/a1b2c3/support-quality/conversations/gpt-4o__Billing reply template__91aa",
+      "id": "projects/a1b2c3/support-quality/.conversations/gpt-4o__Billing reply template__91aa",
       "name": "gpt-4o__Billing reply template__91aa",
       "title": "Billing reply template",
       "updatedAt": 1792000000000,
@@ -223,14 +230,14 @@ Status codes:
 
 | Status | When |
 | --- | --- |
-| `200` | Listed. A project with no `conversations/` folder lists `items: []`. |
+| `200` | Listed. A project with no `.conversations/` folder lists `items: []`. |
 | `400` | Invalid `:id`. |
 | `401` | No valid session. |
 | `403` | The flag is off, or Core denied read access. |
 | `404` | No such project. |
 | `429` / `502` / `503` | Upstream, through `handleDialSdkError`. |
 
-**Generated-client impact:** operationId `listProjectConversations`, so `ProjectsApi.listProjectConversations({ id })` returns `ProjectConversationListResponseDto`. Callers use the normal method. The former `limit`/`offset` query and `hasMore` field are removed; the only caller is `apps/chat` through `libs/chat-hooks`, which changes in the same commit.
+**Generated-client impact:** operationId `listProjectConversations`, so `ProjectsApi.listProjectConversations({ id })` returns `ProjectConversationListResponseDto`. Callers use the normal method. Query parameters and DTO fields remain unchanged; only the folder segment in returned conversation IDs and the generated descriptions/examples changes. Application and reusable-library callers move together.
 
 #### Scenario: Newest first with titles
 
@@ -264,8 +271,16 @@ Status codes:
 
 #### Scenario: Empty project
 
-- **WHEN** Core answers the listing with `404` for `conversations/` on an existing project
+- **WHEN** Core answers the listing with `404` for `.conversations/` on an existing project
 - **THEN** the response is `200` with `items: []`
+
+The upstream listing SHALL be `GET {DIAL_CORE_URL}/v2/metadata/projects/{bucket}/{projectPath}/files/.conversations/?limit=1000&recursive=false`, with the caller's bearer token and a continuation token on later pages. The BFF path and generated method `ProjectsApi.listProjectConversations` SHALL remain unchanged, with normal JSON access and the existing response shape.
+
+#### Scenario: Only the hidden folder is listed
+
+- **GIVEN** a project contains both `.conversations/new-chat` and the former `conversations/old-chat`
+- **WHEN** its chats are listed
+- **THEN** only `new-chat` is returned, with id `projects/{bucket}/{projectPath}/.conversations/new-chat`, and no request lists the former folder
 
 ### Requirement: POST /api/v1/projects/:id/conversations/titles resolves pending titles
 
@@ -321,7 +336,7 @@ Status codes:
 | `POST /api/v1/projects/:id/conversations/:conversationName/generate-title` | `generateProjectConversationTitle` | none | `200` `GenerateTitleResponseDto` (`name`; not persisted) |
 | `DELETE /api/v1/projects/:id/conversations/:conversationName` | `deleteProjectConversation` | – | `204` |
 
-- **Create** builds the name as `ConversationLifecycleService` does for a top-level conversation, in the project's `conversations/`. It writes with `If-Match: *`, because the trailing UUID makes a collision negligible, and returns the stored body.
+- **Create** builds the name as `ConversationLifecycleService` does for a top-level conversation, in the project's `.conversations/`. It writes with `If-Match: *`, because the trailing UUID makes a collision negligible, and returns the stored body.
 - **Save** uses `updateConversationUnlessPending`, so a client save never overwrites a pending background message. This is the semantics of `PUT /api/v1/conversations`.
 - **Generate title** awaits `assertCanWrite`, then suggests a title with the same utility model and naming prompt as `POST /api/v1/conversations/generate-title`, which itself rejects project locators. It saves nothing.
 - **Rename** rewrites the body's `name` (with `llmNamingDone: true`) at the same file name, as a top-level rename does: Core cannot move a file inside a complex resource.
@@ -338,7 +353,7 @@ Content-Type: application/json
 
 ```json
 {
-  "id": "projects/a1b2c3/support-quality/conversations/gpt-4o__Draft a help center article__3f9a",
+  "id": "projects/a1b2c3/support-quality/.conversations/gpt-4o__Draft a help center article__3f9a",
   "folderId": "projects/a1b2c3/support-quality",
   "name": "Draft a help center article",
   "model": { "id": "gpt-4o" },
@@ -364,7 +379,7 @@ Status codes:
 #### Scenario: Create from the first message
 
 - **WHEN** the owner creates a conversation in `projects/a1b2c3/support-quality`
-- **THEN** `uploadProjectFile` is called for `conversations/{deployment}__{title}__{uuid}` with `If-Match: *`, and the response's `id` is that locator
+- **THEN** `uploadProjectFile` is called for `.conversations/{deployment}__{title}__{uuid}` with `If-Match: *`, and the response's `id` is that locator
 
 #### Scenario: Rename keeps the file name
 
@@ -373,7 +388,7 @@ Status codes:
 
 #### Scenario: An editor deletes a chat the owner started
 
-- **WHEN** a recipient with `WRITE` deletes `projects/z9y8x7/research/conversations/x`, which the owner created
+- **WHEN** a recipient with `WRITE` deletes `projects/z9y8x7/research/.conversations/x`, which the owner created
 - **THEN** `deleteProjectFile` is called with bucket `z9y8x7`, and the response is `204`
 
 #### Scenario: Delete a missing conversation
@@ -397,7 +412,7 @@ Watching (`POST /api/v1/conversations/watch`) is not offered for project convers
 
 #### Scenario: Stop finds the project generation
 
-- **WHEN** a completion is streaming with `path: 'a1b2c3/q4/conversations/x'`, and stop is called with the same path
+- **WHEN** a completion is streaming with `path: 'a1b2c3/q4/.conversations/x'`, and stop is called with the same path
 - **THEN** the generation registered under that path is stopped
 
 #### Scenario: Completion on a view-only project
@@ -408,7 +423,7 @@ Watching (`POST /api/v1/conversations/watch`) is not offered for project convers
 #### Scenario: An editor's completion streams
 
 - **WHEN** the listed permissions are `['READ', 'WRITE']`
-- **THEN** the completion streams as for the owner, and the answer is saved into `projects/z9y8x7/research/conversations/{name}`
+- **THEN** the completion streams as for the owner, and the answer is saved into `projects/z9y8x7/research/.conversations/{name}`
 
 ### Requirement: Project completions carry only the project id
 
@@ -440,7 +455,7 @@ The BFF SHALL NOT add anything else to a project completion: no system message f
 
 ### Requirement: Project conversation list items carry isUnread
 
-`ProjectConversationItemDto` (`apps/chat-api/src/projects/conversations/dto/project-conversation-list-response.dto.ts`) SHALL gain a required `isUnread: boolean` (`@ApiProperty`, `@IsBoolean`). It is computed for the caller by the rule of the `project-conversation-read-state` capability, and is present on every item.
+`ProjectConversationItemDto` (`apps/chat-api/src/projects/conversations/dto/project-conversation-list-response.dto.ts`) SHALL retain its required `isUnread: boolean` (`@ApiProperty`, `@IsBoolean`). It is computed for the caller by the rule of the `project-conversation-read-state` capability, and is present on every item.
 
 `ProjectConversationsListService` (`apps/chat-api/src/projects/conversations/project-conversations-list.service.ts`) SHALL:
 
@@ -448,7 +463,7 @@ The BFF SHALL NOT add anything else to a project completion: no system message f
 - take each item's content version from the same body read that resolves its title. The `CachedTitle` entry (`projects:conversation-title:{locator}`, TTL 10 minutes) gains `version: string`. It stays valid only while the listing's `updatedAt` is unchanged, and the write endpoints still evict it. A cache hit therefore costs no extra read, and a miss costs the read the title already needs;
 - when the title read fails (the file-name title fallback), leave the version unknown and report `isUnread: false`.
 
-The response stays `200` with `Cache-Control: private, no-store`, and logs still carry counts only. The generated client's `ProjectConversationItemDto` gains `isUnread`. `toListItems` in `libs/chat-hooks/src/project/use-project-conversations.ts` maps it to `ProjectConversationListItem.isUnread`.
+The response stays `200` with `Cache-Control: private, no-store`, and logs still carry counts only. The generated client's `ProjectConversationItemDto` retains `isUnread`. `toListItems` in `libs/chat-hooks/src/project/use-project-conversations.ts` maps it to `ProjectConversationListItem.isUnread`.
 
 **Example response:**
 
@@ -456,7 +471,7 @@ The response stays `200` with `Cache-Control: private, no-store`, and logs still
 {
   "items": [
     {
-      "id": "projects/a1b2c3/q4-launch/conversations/gpt-4o__Summary__7c1d",
+      "id": "projects/a1b2c3/q4-launch/.conversations/gpt-4o__Summary__7c1d",
       "name": "gpt-4o__Summary__7c1d",
       "title": "Weekly support health summary",
       "author": "Valery Tester",

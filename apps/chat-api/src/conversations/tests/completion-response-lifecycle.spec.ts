@@ -1,15 +1,16 @@
 import http from 'node:http';
 import net from 'node:net';
 import { Writable } from 'node:stream';
-import type {
-  Request as ExpressRequest,
-  Response as ExpressResponse,
-} from 'express';
+import type { ConfigService } from '@nestjs/config';
+import type { Request as ExpressRequest } from 'express';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthSource } from '../../auth/auth-source.enum';
 import { SSE_RELEASE_TIMEOUT_MS } from '../../common/utils/sse';
+import type { EnvironmentVariables } from '../../config/environment.config';
+import type { HttpResponse } from '../../http';
 import { ConversationService } from '../conversation.service';
 import type { SendCompletionDto } from '../dto/send-completion.dto';
+import type { StopCompletionDto } from '../dto/stop-completion.dto';
 import {
   ConversationGenerationService,
   GenerationStatus,
@@ -107,7 +108,7 @@ const makeStreamingService = (
  * a single callback is outstanding no matter how much is queued behind it.
  */
 const createStalledResponse = (): {
-  res: ExpressResponse;
+  res: HttpResponse;
   resume: () => void;
 } => {
   const pendingCallbacks: Array<() => void> = [];
@@ -124,7 +125,7 @@ const createStalledResponse = (): {
   });
   Object.assign(writable, { setHeader: vi.fn(), flushHeaders: vi.fn() });
   return {
-    res: writable as unknown as ExpressResponse,
+    res: writable as unknown as HttpResponse,
     resume: () => {
       isStalled = false;
       pendingCallbacks.splice(0).forEach((callback) => callback());
@@ -133,7 +134,7 @@ const createStalledResponse = (): {
 };
 
 /** Records `end`/`destroy` calls while still invoking the real implementation. */
-const spyOnTermination = (res: ExpressResponse, events: string[]) => {
+const spyOnTermination = (res: HttpResponse, events: string[]) => {
   const writable = res as unknown as Writable;
   const originalEnd = writable.end.bind(writable);
   const originalDestroy = writable.destroy.bind(writable);
@@ -217,8 +218,10 @@ describe('completion-response-lifecycle', () => {
       // (b) Persistence settled before the response was released.
       expect(events.indexOf('persisted')).toBeLessThan(events.indexOf('end'));
 
-      // Graceful end alone cannot complete — `write` never calls back, so
-      // `'finish'` never fires and the bounded fallback must take over.
+      /*
+       * Graceful end alone cannot complete — `write` never calls back, so
+       * `'finish'` never fires and the bounded fallback must take over.
+       */
       expect(termination.destroy).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(SSE_RELEASE_TIMEOUT_MS);
       await handled;
@@ -252,8 +255,10 @@ describe('completion-response-lifecycle', () => {
       );
 
       await waitUntil(() => events.includes('end'), 'the response to be ended');
-      // The peer starts reading again after `end()`, so the queue drains and
-      // `'finish'` arrives well inside `SSE_RELEASE_TIMEOUT_MS`.
+      /*
+       * The peer starts reading again after `end()`, so the queue drains and
+       * `'finish'` arrives well inside `SSE_RELEASE_TIMEOUT_MS`.
+       */
       resume();
       await handled;
 
@@ -278,7 +283,7 @@ describe('completion-response-lifecycle', () => {
         },
       });
       Object.assign(writable, { setHeader: vi.fn(), flushHeaders: vi.fn() });
-      const res = writable as unknown as ExpressResponse;
+      const res = writable as unknown as HttpResponse;
       const termination = spyOnTermination(res, events);
       const generationService = makeGenerationService();
       const streamingService = makeStreamingService(events, CHUNKS_PAST_LIMIT);
@@ -337,6 +342,180 @@ describe('completion-response-lifecycle', () => {
     });
   });
 
+  describe('streamCompletion — client disconnect never cancels the generation', () => {
+    it('stops writing on close, consumes the generation to its terminal outcome and never aborts the upstream signal', async () => {
+      const events: string[] = [];
+      const { res } = createStalledResponse();
+      const upstream = new AbortController();
+      const generationService = makeGenerationService();
+      generationService.register.mockReturnValue(upstream);
+      const writeSpy = vi.spyOn(res as unknown as Writable, 'write');
+      const emitClose = () => (res as unknown as Writable).emit('close');
+      const streamingService = makeStreamingService(
+        events,
+        CHUNKS_PAST_LIMIT,
+        emitClose,
+      );
+
+      await makeController(
+        streamingService,
+        generationService,
+      ).streamCompletion(
+        TEST_REQUEST,
+        res,
+        VALID_COMPLETION_BODY,
+        undefined,
+        undefined,
+        undefined,
+      );
+
+      const writesAtResolution = writeSpy.mock.calls.length;
+      expect(writesAtResolution).toBeLessThan(CHUNKS_PAST_LIMIT + 1);
+      /* The generator ran to its terminal save, so the message was persisted. */
+      expect(events).toContain('persisted');
+      expect(upstream.signal.aborted).toBe(false);
+      expect(generationService.abort).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('attachToGeneration — closing an attach response', () => {
+    it('does not start a replay if the subscriber closes while the plan is loading', async () => {
+      const { res } = createStalledResponse();
+      const response = res as unknown as Writable;
+      const write = vi.spyOn(response, 'write');
+      const replay = vi.fn();
+      async function* events() {
+        replay();
+        yield { type: 'snapshot' };
+      }
+      const resolveBackgroundAttach = vi.fn(
+        async (
+          _path: string,
+          _token: string,
+          _bucket: string,
+          _signal: AbortSignal,
+        ) => ({ kind: 'stream', events: events() }),
+      );
+      const controller = createConversationGenerationController(
+        { resolveBackgroundAttach },
+        makeGenerationService(),
+      );
+      const handling = controller.attachToGeneration(TEST_REQUEST, res, {
+        path: VALID_COMPLETION_BODY.path,
+      });
+      const signal = resolveBackgroundAttach.mock.calls[0][3];
+      response.emit('close');
+      const cancelledBeforePlan = signal.aborted;
+      await handling;
+
+      expect(cancelledBeforePlan).toBe(true);
+      expect(replay).not.toHaveBeenCalled();
+      expect(write).not.toHaveBeenCalled();
+      expect(response.listenerCount('close')).toBe(0);
+    });
+
+    it('skips the background lookup for an already destroyed response', async () => {
+      const { res } = createStalledResponse();
+      (res as unknown as Writable).destroy();
+      const resolveBackgroundAttach = vi
+        .fn()
+        .mockResolvedValue({ kind: 'not_found' });
+      const controller = createConversationGenerationController(
+        { resolveBackgroundAttach },
+        makeGenerationService(),
+      );
+      await controller.attachToGeneration(TEST_REQUEST, res, {
+        path: VALID_COMPLETION_BODY.path,
+      });
+      expect(resolveBackgroundAttach).not.toHaveBeenCalled();
+    });
+
+    it('stops forwarding local events without cancelling the original generation', async () => {
+      const generationService = new ConversationGenerationService({
+        get: () => undefined,
+      } as unknown as ConfigService<EnvironmentVariables>);
+      const controller = createConversationGenerationController(
+        {
+          resolveBackgroundAttach: vi.fn().mockResolvedValue(null),
+        },
+        generationService,
+      );
+      const lease = generationService.register(
+        'c:test-sid',
+        'test-bucket/gpt-4o__Hello__uuid',
+        VALID_COMPLETION_BODY.generationId,
+      );
+      generationService.seedAssembledMessage(lease, {
+        role: 'assistant',
+        content: '',
+        timestamp: '2026-01-01T00:00:00.000Z',
+      } as never);
+      const { res } = createStalledResponse();
+      const writeSpy = vi.spyOn(res as unknown as Writable, 'write');
+
+      await controller.attachToGeneration(TEST_REQUEST, res, {
+        path: 'test-bucket/gpt-4o__Hello__uuid',
+      } as never);
+      (res as unknown as Writable).emit('close');
+      const writesAtClose = writeSpy.mock.calls.length;
+      generationService.applyChunk(
+        lease,
+        { choices: [{ delta: { content: 'later' } }] },
+        {
+          role: 'assistant',
+          content: 'later',
+          timestamp: '2026-01-01T00:00:00.000Z',
+        } as never,
+      );
+
+      /* Nothing replayed after the close; the generation was not cancelled. */
+      expect(writeSpy.mock.calls.length).toBe(writesAtClose);
+      expect(lease.abortController.signal.aborted).toBe(false);
+      expect(generationService.getAssembledMessage(lease)?.content).toBe(
+        'later',
+      );
+    });
+  });
+
+  describe('stopCompletion — explicit Stop', () => {
+    const STOP_DTO = {
+      generationId: VALID_COMPLETION_BODY.generationId,
+      path: 'test-bucket/gpt-4o__Hello__uuid',
+    } as unknown as StopCompletionDto;
+
+    const makeStopResponse = () =>
+      ({
+        status: vi.fn().mockReturnThis(),
+        end: vi.fn(),
+      }) as unknown as HttpResponse;
+
+    it('cancels a running generation while a client connection is open', async () => {
+      const generationService = makeGenerationService();
+      generationService.hasLocalForegroundGeneration.mockReturnValue(true);
+      const client = createStalledResponse();
+
+      await makeController(
+        makeStreamingService([], 0),
+        generationService,
+      ).stopCompletion(TEST_REQUEST, makeStopResponse(), STOP_DTO);
+
+      expect((client.res as unknown as Writable).destroyed).toBe(false);
+      expect(generationService.abort).toHaveBeenCalledOnce();
+    });
+
+    it('cancels a running generation when no client connection is open', async () => {
+      const generationService = makeGenerationService();
+      generationService.hasLocalForegroundGeneration.mockReturnValue(true);
+
+      await makeController(
+        makeStreamingService([], 0),
+        generationService,
+      ).stopCompletion(TEST_REQUEST, makeStopResponse(), STOP_DTO);
+
+      expect(generationService.abort).toHaveBeenCalledOnce();
+    });
+  });
+
   describe('streamCompletion — viewed-id removal ordering', () => {
     it('finishes removing the viewed id before the first chunk reaches the client', async () => {
       const order: string[] = [];
@@ -358,7 +537,7 @@ describe('completion-response-lifecycle', () => {
         makeGenerationService(),
       ).streamCompletion(
         TEST_REQUEST,
-        writable as unknown as ExpressResponse,
+        writable as unknown as HttpResponse,
         VALID_COMPLETION_BODY,
         undefined,
         undefined,
@@ -400,7 +579,7 @@ describe('completion-response-lifecycle', () => {
           makeGenerationService(),
         ).streamCompletion(
           TEST_REQUEST,
-          writable as unknown as ExpressResponse,
+          writable as unknown as HttpResponse,
           VALID_COMPLETION_BODY,
           undefined,
           undefined,
@@ -427,7 +606,7 @@ describe('completion-response-lifecycle', () => {
         },
       });
       Object.assign(writable, { setHeader: vi.fn(), flushHeaders: vi.fn() });
-      return { res: writable as unknown as ExpressResponse, written };
+      return { res: writable as unknown as HttpResponse, written };
     };
 
     const countKeepalives = (written: string[]) =>
@@ -704,7 +883,7 @@ describe('completion-response-lifecycle', () => {
         handled = makeController(streamingService, generationService)
           .streamCompletion(
             req as unknown as ExpressRequest,
-            res as unknown as ExpressResponse,
+            res as unknown as HttpResponse,
             VALID_COMPLETION_BODY,
             undefined,
             undefined,
@@ -733,10 +912,12 @@ describe('completion-response-lifecycle', () => {
         await handled;
 
         expect(serverResponse?.destroyed).toBe(true);
-        // The bytes still queued for the aborted in-flight write are released
-        // as part of destroying the socket, the same as a real stalled
-        // connection — not left buffered on an object nothing references
-        // anymore.
+        /*
+         * The bytes still queued for the aborted in-flight write are released
+         * as part of destroying the socket, the same as a real stalled
+         * connection — not left buffered on an object nothing references
+         * anymore.
+         */
         expect(serverResponse?.writableLength).toBe(0);
         expect(generationService.abort).not.toHaveBeenCalled();
         expect(events).toContain('persisted');
