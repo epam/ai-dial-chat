@@ -288,7 +288,7 @@ describe('toUpstreamSchedulePayload', () => {
 
       expect(readTaskBudget(upstream)).toBe('PRJ/team-a');
       expect(fromUpstreamSchedule(upstream)).toMatchObject({
-        dial: { budget: 'PRJ/team-a' },
+        properties: { dial: { budget: 'PRJ/team-a' } },
       });
     });
 
@@ -332,7 +332,7 @@ describe('toUpstreamSchedulePayload', () => {
       expect(readTaskBudget(detail({}))).toBeNull();
     });
 
-    it('omits dial for a list item, which has no properties', () => {
+    it('omits properties for a list item, which has no properties', () => {
       const task = fromUpstreamSchedule({
         id: 'sched_1',
         display_name: 'Daily summary',
@@ -340,8 +340,8 @@ describe('toUpstreamSchedulePayload', () => {
         trigger_type: 'date',
       });
 
+      expect(task).not.toHaveProperty('properties');
       expect(task).not.toHaveProperty('dial');
-      expect(task).not.toHaveProperty('budget');
     });
   });
 

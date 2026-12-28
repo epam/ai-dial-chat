@@ -1346,7 +1346,7 @@ describe('ScheduledTaskEditPage', () => {
     it('sends no budget when the user holds none', async () => {
       getScheduledTaskMock.mockResolvedValue({
         ...baseTask,
-        dial: { budget: 'ORG/personal' },
+        properties: { dial: { budget: 'ORG/personal' } },
       });
       updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
       renderEditPage();
@@ -1357,7 +1357,7 @@ describe('ScheduledTaskEditPage', () => {
         screen.getByRole('button', { name: 'buttons.save' }),
       );
 
-      expect(lastUpdateBody()).not.toHaveProperty('dial');
+      expect(lastUpdateBody()).not.toHaveProperty('properties');
     });
 
     it('shows no field and sends no budget while the scheduled-task budgets feature is off', async () => {
@@ -1367,7 +1367,7 @@ describe('ScheduledTaskEditPage', () => {
       holdBudgets([personal, teamA]);
       getScheduledTaskMock.mockResolvedValue({
         ...baseTask,
-        dial: { budget: 'ORG/personal' },
+        properties: { dial: { budget: 'ORG/personal' } },
       });
       updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
       renderEditPage();
@@ -1378,14 +1378,14 @@ describe('ScheduledTaskEditPage', () => {
         screen.getByRole('button', { name: 'buttons.save' }),
       );
 
-      expect(lastUpdateBody()).not.toHaveProperty('dial');
+      expect(lastUpdateBody()).not.toHaveProperty('properties');
     });
 
     it('hydrates a task that follows Default and omits the unchanged budget on save', async () => {
       holdBudgets([personal, teamA]);
       getScheduledTaskMock.mockResolvedValue({
         ...baseTask,
-        dial: { budget: null },
+        properties: { dial: { budget: null } },
       });
       updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
       renderEditPage();
@@ -1395,14 +1395,14 @@ describe('ScheduledTaskEditPage', () => {
         screen.getByRole('button', { name: 'buttons.save' }),
       );
 
-      expect(lastUpdateBody()).not.toHaveProperty('dial');
+      expect(lastUpdateBody()).not.toHaveProperty('properties');
     });
 
     it('hydrates an explicit budget and sends the new choice when it changes', async () => {
       holdBudgets([personal, teamA]);
       getScheduledTaskMock.mockResolvedValue({
         ...baseTask,
-        dial: { budget: 'ORG/personal' },
+        properties: { dial: { budget: 'ORG/personal' } },
       });
       updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
       renderEditPage();
@@ -1416,14 +1416,16 @@ describe('ScheduledTaskEditPage', () => {
         screen.getByRole('button', { name: 'buttons.save' }),
       );
 
-      expect(lastUpdateBody().dial).toEqual({ budget: 'PRJ/team-a' });
+      expect(lastUpdateBody().properties).toEqual({
+        dial: { budget: 'PRJ/team-a' },
+      });
     });
 
     it('sends null when the user moves an explicit task back to Default', async () => {
       holdBudgets([personal, teamA]);
       getScheduledTaskMock.mockResolvedValue({
         ...baseTask,
-        dial: { budget: 'ORG/personal' },
+        properties: { dial: { budget: 'ORG/personal' } },
       });
       updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
       renderEditPage();
@@ -1437,14 +1439,16 @@ describe('ScheduledTaskEditPage', () => {
         screen.getByRole('button', { name: 'buttons.save' }),
       );
 
-      expect(lastUpdateBody().dial).toEqual({ budget: null });
+      expect(lastUpdateBody().properties).toEqual({
+        dial: { budget: null },
+      });
     });
 
     it('keeps a revoked budget as the field value and sends nothing for it', async () => {
       holdBudgets([personal, teamA]);
       getScheduledTaskMock.mockResolvedValue({
         ...baseTask,
-        dial: { budget: 'PRJ/old' },
+        properties: { dial: { budget: 'PRJ/old' } },
       });
       updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
       renderEditPage();
@@ -1454,14 +1458,14 @@ describe('ScheduledTaskEditPage', () => {
         screen.getByRole('button', { name: 'buttons.save' }),
       );
 
-      expect(lastUpdateBody()).not.toHaveProperty('dial');
+      expect(lastUpdateBody()).not.toHaveProperty('properties');
     });
 
     it('shows one budget read-only and sends no budget', async () => {
       holdBudgets([personal]);
       getScheduledTaskMock.mockResolvedValue({
         ...baseTask,
-        dial: { budget: 'ORG/personal' },
+        properties: { dial: { budget: 'ORG/personal' } },
       });
       updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
       renderEditPage();
@@ -1471,7 +1475,7 @@ describe('ScheduledTaskEditPage', () => {
         screen.getByRole('button', { name: 'buttons.save' }),
       );
 
-      expect(lastUpdateBody()).not.toHaveProperty('dial');
+      expect(lastUpdateBody()).not.toHaveProperty('properties');
     });
   });
 

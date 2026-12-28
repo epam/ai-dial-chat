@@ -99,22 +99,37 @@ describe('scheduled-task timezone', () => {
   });
 });
 
-describe('scheduled-task dial budget', () => {
-  it('accepts a body without dial', async () => {
-    expect(await invalidProperties(BASE_BODY)).toEqual([]);
-  });
+describe('scheduled-task properties.dial budget', () => {
+  it.each([undefined, {}])(
+    'accepts properties %j without dial, which leaves the budget unset',
+    async (properties) => {
+      expect(await invalidProperties({ ...BASE_BODY, properties })).toEqual([]);
+    },
+  );
 
-  it('rejects a dial without budget, so dial alone says whether the budget is set', async () => {
-    expect(await invalidProperties({ ...BASE_BODY, dial: {} })).toEqual([
-      'dial',
-    ]);
-  });
+  it.each([
+    null,
+    'PRJ/team-a',
+    { dial: null },
+    { dial: {} },
+    { dial: 'PRJ/team-a' },
+  ])(
+    'rejects malformed properties or a dial without budget, so properties.dial alone says whether the budget is set (%j)',
+    async (properties) => {
+      expect(await invalidProperties({ ...BASE_BODY, properties })).toEqual([
+        'properties',
+      ]);
+    },
+  );
 
   it.each([null, 'PRJ/team-a', 'ORG/personal', 'A.b-c/d_e:f@1'])(
-    'accepts a null or valid dial budget id %j',
+    'accepts a null or valid budget id %j',
     async (budget) => {
       expect(
-        await invalidProperties({ ...BASE_BODY, dial: { budget } }),
+        await invalidProperties({
+          ...BASE_BODY,
+          properties: { dial: { budget } },
+        }),
       ).toEqual([]);
     },
   );
@@ -130,16 +145,21 @@ describe('scheduled-task dial budget', () => {
     `${'a'.repeat(128)}/${'b'.repeat(128)}`,
     {},
     ['PRJ/team-a'],
-  ])('rejects malformed dial budget %j', async (budget) => {
-    expect(await invalidProperties({ ...BASE_BODY, dial: { budget } })).toEqual(
-      ['dial'],
-    );
+  ])('rejects a malformed budget %j', async (budget) => {
+    expect(
+      await invalidProperties({
+        ...BASE_BODY,
+        properties: { dial: { budget } },
+      }),
+    ).toEqual(['properties']);
   });
 
   it.each([null, 'PRJ/team-a', ['PRJ/team-a']])(
-    'rejects a dial that is not an object (%j)',
-    async (dial) => {
-      expect(await invalidProperties({ ...BASE_BODY, dial })).toEqual(['dial']);
+    'rejects properties that are not an object (%j)',
+    async (properties) => {
+      expect(await invalidProperties({ ...BASE_BODY, properties })).toEqual([
+        'properties',
+      ]);
     },
   );
 });

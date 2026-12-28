@@ -13,21 +13,21 @@ import { useFeatureFlag } from '../../context/AppConfigContext';
 import { useUserBudgetsContext } from '../../context/UserBudgetsContext';
 
 /**
- * Prepares the Budget row of the task detail page from the task's `dial.budget`
+ * Prepares the Budget row of the task detail page from the task's `properties.dial.budget`
  * (`null` follows Default, which names the Scheduled tasks default) and the budgets the user holds. It returns `undefined`, so no row renders,
  * while the scheduled-task budgets feature is off, while the task is not loaded, when the user holds no budget,
- * and when the task carries no `dial.budget`.
+ * and when the task carries no `properties`.
  * @param task - the loaded task, or `null` before it loads
  */
 export const useScheduledTaskBudgetDisplay = (
-  task: Pick<ScheduledTaskDto, 'dial'> | null,
+  task: Pick<ScheduledTaskDto, 'properties'> | null,
 ): ScheduledTaskBudgetDisplay | undefined => {
   const { t } = useTranslation() as {
     t: (key: string, params?: Record<string, unknown>) => string;
   };
   const isEnabled = useFeatureFlag('scheduledTaskBudgetsEnabled');
   const { budgets, tasksDefaultBudget } = useUserBudgetsContext();
-  const budget = task?.dial?.budget;
+  const budget = task?.properties?.dial.budget;
   const followsDefault = budget === null;
   const hasTask = task != null;
 

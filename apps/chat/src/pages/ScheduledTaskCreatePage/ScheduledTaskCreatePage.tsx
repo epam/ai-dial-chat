@@ -161,7 +161,7 @@ const ScheduledTaskCreatePage: FC = () => {
 
   /** Prepares the create body from the current values; `null` when validation fails (field errors already applied). */
   const prepareCreateBody = useCallback(() => {
-    /* Without the Budget field the body carries no `dial`; an untouched field is Default. */
+    /* Without the Budget field the body carries no `properties`; an untouched field is Default. */
     const prepared = prepareScheduledTaskCreateBody(
       {
         ...values,

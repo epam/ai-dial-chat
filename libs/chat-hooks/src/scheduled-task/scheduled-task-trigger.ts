@@ -202,7 +202,9 @@ export const mapFormValuesToCreateBody = (
       ? { skillUrls: [...new Set(values.skillUrls)] }
       : {}),
     ...(trimmedDescription ? { description: trimmedDescription } : {}),
-    ...(values.budget !== undefined ? { dial: { budget: values.budget } } : {}),
+    ...(values.budget !== undefined
+      ? { properties: { dial: { budget: values.budget } } }
+      : {}),
   };
 };
 
@@ -488,18 +490,21 @@ const mapScheduleFields = (
  * {@link buildCronWindowBoundary}. Fails closed — returning a reason instead
  * of a value — whenever the task's trigger or required fields cannot be
  * represented losslessly by the editor, so an unsupported schedule is never
- * silently coerced and re-submitted. A DTO that carries `dial` also yields
+ * silently coerced and re-submitted. A DTO that carries `properties` also yields
  * `budget`: `null` for a task that follows Default, else its budget id.
  */
 export const mapScheduledTaskDtoToFormValues = (
   dto: ScheduledTaskDto,
 ): ScheduledTaskDtoMappingResult => {
   const mapped = mapScheduleFields(dto);
-  if (!mapped.ok || dto.dial == null) {
+  if (!mapped.ok || dto.properties == null) {
     return mapped;
   }
   return {
     ...mapped,
-    values: { ...mapped.values, budget: toTaskBudgetDraft(dto.dial) },
+    values: {
+      ...mapped.values,
+      budget: toTaskBudgetDraft(dto.properties.dial),
+    },
   };
 };
