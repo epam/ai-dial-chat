@@ -248,7 +248,7 @@ open SHALL keep them on screen and update them in place. When a reload changes t
 
 ### Requirement: Package tab accessibility, direction and layout
 The tab SHALL meet these accessibility, direction and layout rules.
-- **Structure.** "Budgets" and "Assignments" are section headings of the tab; the card list is a list
+- **Structure.** "Assignments" and "Budgets" are section headings of the tab; the card list is a list
   (`settings.budgets.listLabel`, "Budgets") of non-interactive items, each exposing title, subtitle and month line
   as text.
 - **Assignment rows.** Each row's selector is named by the row label ("Chats", "Scheduled tasks"); a read-only row
@@ -304,7 +304,7 @@ pick, or a pick not in the list, the line SHALL be absent. The collapsed (avatar
 
 ### Requirement: Assignments block and its draft state
 
-Below the cards the tab SHALL show the heading `settings.budgets.assignmentsTitle` ("Assignments") and these rows:
+Above the cards the tab SHALL show the heading `settings.budgets.assignmentsTitle` ("Assignments") and these rows:
 
 - **Chats**, labelled `settings.budgets.chats` ("Chats"), always present;
 - **Scheduled tasks**, labelled `settings.budgets.scheduledTasks` ("Scheduled tasks"), present only while both the Scheduled Tasks feature (`useFeatureFlag('scheduledTasksEnabled')`, the existing `SCHEDULED_TASKS_ENABLED` / `SCHEDULED_TASKS_ENABLED_ROLES` gate) and the scheduled-task budgets feature (`features.scheduledTaskBudgetsEnabled`, env `SCHEDULED_TASK_BUDGETS_ENABLED`, default off, capability `scheduled-tasks-api`) are on for the user. With either off there is no Scheduled tasks row, no "Change for each task" link and no per-task subview, and no scheduled-tasks budget request is sent. The Chats row is not under `features.scheduledTaskBudgetsEnabled`.
