@@ -243,8 +243,14 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
   const [openSubmenuItemId, setOpenSubmenuItemId] = useState<string | null>(
     null,
   );
+  const [openSubmenuPlacement, setOpenSubmenuPlacement] = useState<
+    'left-start' | 'right-start'
+  >('right-start');
   const backButtonRef = useRef<HTMLButtonElement>(null);
   const phoneSubmenuChevronRefs = useRef(new Map<string, HTMLButtonElement>());
+  const desktopSubmenuChevronRefs = useRef(
+    new Map<string, HTMLButtonElement>(),
+  );
   const restorePhoneChevronItemIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -515,9 +521,22 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
                       <Dropdown
                         trigger={[DropdownTrigger.Hover, DropdownTrigger.Click]}
                         open={openSubmenuItemId === item.id}
-                        onOpenChange={(open) =>
-                          setOpenSubmenuItemId(open ? item.id : null)
-                        }
+                        placement={openSubmenuPlacement}
+                        onOpenChange={(open) => {
+                          if (open) {
+                            const trigger =
+                              desktopSubmenuChevronRefs.current.get(item.id);
+                            const direction = window.getComputedStyle(
+                              trigger ?? document.documentElement,
+                            ).direction;
+                            setOpenSubmenuPlacement(
+                              direction === 'rtl'
+                                ? 'left-start'
+                                : 'right-start',
+                            );
+                          }
+                          setOpenSubmenuItemId(open ? item.id : null);
+                        }}
                         overlayAriaLabel={useWithLabel}
                         listClassName="w-80 max-w-[calc(100vw-2rem)]"
                         renderOverlay={() => (
@@ -542,6 +561,16 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
                         )}
                       >
                         <GhostIconButton
+                          ref={(node) => {
+                            if (node) {
+                              desktopSubmenuChevronRefs.current.set(
+                                item.id,
+                                node,
+                              );
+                            } else {
+                              desktopSubmenuChevronRefs.current.delete(item.id);
+                            }
+                          }}
                           icon={
                             <IconChevronRight
                               size={DIAL_ICON_SIZE.SM}

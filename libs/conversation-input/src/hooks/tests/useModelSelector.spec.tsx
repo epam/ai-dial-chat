@@ -5,7 +5,13 @@ import {
   SKELETON_MIN_DURATION_MS,
   SKELETON_REVEAL_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
-import { act, render, renderHook, screen } from '@testing-library/react';
+import {
+  act,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -560,6 +566,37 @@ describe('useModelSelector — orchestrator model submenu', () => {
       'model-b',
     );
     expect(onRequestClose).toHaveBeenCalledOnce();
+  });
+
+  it('opens the desktop submenu toward inline-end under RTL', async () => {
+    const user = userEvent.setup({ delay: null });
+    const { result } = renderHook(() =>
+      useModelSelector({
+        deployments: multiModelDeployments,
+        modelSelectorLabels: { useWithLabel: 'Use with' },
+      }),
+    );
+    const { rerender } = render(
+      <div dir="rtl">{result.current.menuItems[0].rightControl}</div>,
+    );
+    const trigger = screen.getByRole('button', { name: 'Use with' });
+    // eslint-disable-next-line testing-library/no-node-access -- Stub the floating trigger geometry to verify physical placement under RTL.
+    const anchor = trigger.parentElement;
+    if (!anchor) throw new Error('Expected a Dropdown trigger wrapper');
+    vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(500, 80, 32, 32),
+    );
+
+    await user.click(trigger);
+    rerender(<div dir="rtl">{result.current.menuItems[0].rightControl}</div>);
+    const menu = await screen.findByRole('menu', { name: 'Use with' });
+
+    await waitFor(() => {
+      const translatedX = Number.parseFloat(
+        menu.style.transform.match(/translate\((-?[\d.]+)px/)?.[1] ?? 'NaN',
+      );
+      expect(translatedX).toBeLessThan(500);
+    });
   });
 
   it('supports keyboard selection from the model submenu', async () => {

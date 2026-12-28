@@ -35,6 +35,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { CONVERSATION_INPUT_CLASS } from '../constants/public-class-names';
@@ -118,6 +119,11 @@ export const useModelSelector = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [openOrchestratorDeploymentId, setOpenOrchestratorDeploymentId] =
     useState<string | null>(null);
+  const [orchestratorSubmenuPlacement, setOrchestratorSubmenuPlacement] =
+    useState<'left-start' | 'right-start'>('right-start');
+  const orchestratorSubmenuTriggerRefs = useRef(
+    new Map<string, HTMLButtonElement>(),
+  );
   const useWithLabel = modelSelectorLabels?.useWithLabel ?? 'Use with';
 
   const handleOrchestratorModelPick = useCallback(
@@ -335,9 +341,21 @@ export const useModelSelector = ({
               <Dropdown
                 trigger={[DropdownTrigger.Hover, DropdownTrigger.Click]}
                 open={openOrchestratorDeploymentId === item.id}
-                onOpenChange={(open) =>
-                  setOpenOrchestratorDeploymentId(open ? item.id : null)
-                }
+                placement={orchestratorSubmenuPlacement}
+                onOpenChange={(open) => {
+                  if (open) {
+                    const trigger = orchestratorSubmenuTriggerRefs.current.get(
+                      item.id,
+                    );
+                    const direction = window.getComputedStyle(
+                      trigger ?? document.documentElement,
+                    ).direction;
+                    setOrchestratorSubmenuPlacement(
+                      direction === 'rtl' ? 'left-start' : 'right-start',
+                    );
+                  }
+                  setOpenOrchestratorDeploymentId(open ? item.id : null);
+                }}
                 overlayAriaLabel={useWithLabel}
                 renderOverlay={() => (
                   <>
@@ -371,6 +389,13 @@ export const useModelSelector = ({
                 )}
               >
                 <GhostIconButton
+                  ref={(node) => {
+                    if (node) {
+                      orchestratorSubmenuTriggerRefs.current.set(item.id, node);
+                    } else {
+                      orchestratorSubmenuTriggerRefs.current.delete(item.id);
+                    }
+                  }}
                   icon={
                     <IconChevronRight
                       size={DIAL_ICON_SIZE.SM}
@@ -403,6 +428,7 @@ export const useModelSelector = ({
     menuStyles?.selectedItemClassName,
     menuStyles?.colors,
     openOrchestratorDeploymentId,
+    orchestratorSubmenuPlacement,
     useWithLabel,
     handleOrchestratorModelPick,
   ]);

@@ -97,25 +97,21 @@ export function useDeploymentSelectorOverlay(
     [items, favoriteIds],
   );
 
-  const pinnedDeployment = useMemo(
-    () => {
-      if (!isDefaultDeploymentPinned) return undefined;
-      const deployment = findDeploymentByIdOrReference(
-        deployments,
-        appConfig.defaultDeploymentId,
-      );
-      return deployment &&
-        (!deploymentFilter || deploymentFilter(deployment))
-        ? deployment
-        : undefined;
-    },
-    [
-      isDefaultDeploymentPinned,
+  const pinnedDeployment = useMemo(() => {
+    if (!isDefaultDeploymentPinned) return undefined;
+    const deployment = findDeploymentByIdOrReference(
       deployments,
-      deploymentFilter,
       appConfig.defaultDeploymentId,
-    ],
-  );
+    );
+    return deployment && (!deploymentFilter || deploymentFilter(deployment))
+      ? deployment
+      : undefined;
+  }, [
+    isDefaultDeploymentPinned,
+    deployments,
+    deploymentFilter,
+    appConfig.defaultDeploymentId,
+  ]);
 
   const orchestratorModelDeploymentIds = useMemo(() => {
     const candidateIds = new Set<string>(favoriteDeployments.map((d) => d.id));

@@ -904,6 +904,37 @@ describe('DeploymentSelectorPanel — "Use with" orchestrator model submenu', ()
     ).toBe(true);
   });
 
+  it('opens the desktop submenu toward inline-end under RTL', async () => {
+    const user = userEvent.setup({ delay: null });
+    render(
+      <div dir="rtl">
+        <DeploymentSelectorPanel
+          favorites={[multiModelItem]}
+          onSelect={vi.fn()}
+          onToggleFavorite={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('button', { name: 'Use with' });
+    // eslint-disable-next-line testing-library/no-node-access -- Stub the floating trigger geometry to verify physical placement under RTL.
+    const anchor = trigger.parentElement;
+    if (!anchor) throw new Error('Expected a Dropdown trigger wrapper');
+    vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(500, 80, 32, 32),
+    );
+
+    await user.click(trigger);
+    const menu = await screen.findByRole('menu', { name: 'Use with' });
+
+    await waitFor(() => {
+      const translatedX = Number.parseFloat(
+        menu.style.transform.match(/translate\((-?[\d.]+)px/)?.[1] ?? 'NaN',
+      );
+      expect(translatedX).toBeLessThan(500);
+    });
+  });
+
   it('announces the selected model and closes both menus after a pick', async () => {
     const user = userEvent.setup({ delay: null });
     const onSelectOrchestratorModel = vi.fn();
