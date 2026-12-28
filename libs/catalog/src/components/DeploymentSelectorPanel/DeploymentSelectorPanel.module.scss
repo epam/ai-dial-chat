@@ -61,6 +61,15 @@
   color: var(--ds-star-filled, var(--text-warning-icon, #eec840));
 }
 
+.submenuDivider {
+  border-inline-start: 1px solid
+    var(--ds-submenu-divider, var(--stroke-tertiary, #e0e6f0));
+}
+
+.submenuChevron.submenuChevron {
+  color: var(--ds-submenu-chevron, var(--text-primary, #161b2d));
+}
+
 .footer {
   border-block-start: 1px solid
     var(--ds-footer-border, var(--stroke-tertiary, #e0e6f0));

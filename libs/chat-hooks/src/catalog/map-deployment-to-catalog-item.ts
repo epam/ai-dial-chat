@@ -13,6 +13,7 @@ import {
   CatalogEntityType,
   formatLastUsed,
   PUBLIC_BUCKET,
+  type OrchestratorModelOption,
 } from '@epam/ai-dial-chat-shared';
 import { isPublicToolsetId } from '../oauth/toolset-id';
 import { resolveLocalizedText } from '../shared/locale';
@@ -204,6 +205,10 @@ export interface MapDeploymentToCatalogItemOptions {
   isToolsetTabEnabled?: boolean;
   /** The host's answer for an application stored in the `public` bucket: `true` makes it editable, on top of the owner and schema rules. The lib reads no flag, unit or URL, so the host resolves the right. Omitted, a public application is editable only as those rules say. */
   canEditPublicApplication?: (deployment: DeploymentItemDto) => boolean;
+  /** This deployment's orchestrator model choices, extracted from its `/configuration` schema. Omitted or fewer than two entries means no "Use with" submenu. */
+  orchestratorModelOptions?: OrchestratorModelOption[];
+  /** The orchestrator model id currently picked for this deployment, when `orchestratorModelOptions` is non-empty. */
+  selectedOrchestratorModelId?: string;
 }
 
 const CONVERSATION_INTERFACES = ['chat', 'custom_ui'];
@@ -260,6 +265,8 @@ export const mapDeploymentToCatalogItem = (
     resolveIconUrl,
     isToolsetTabEnabled = true,
     canEditPublicApplication,
+    orchestratorModelOptions,
+    selectedOrchestratorModelId,
   }: MapDeploymentToCatalogItemOptions,
 ): CatalogItem => {
   const name =
@@ -315,6 +322,8 @@ export const mapDeploymentToCatalogItem = (
         : undefined,
     supportsMcp: deployment.features?.mcp === true,
     supportsChat: supportsChatInterface(deployment),
+    ...(orchestratorModelOptions != null && { orchestratorModelOptions }),
+    ...(selectedOrchestratorModelId != null && { selectedOrchestratorModelId }),
   };
 };
 

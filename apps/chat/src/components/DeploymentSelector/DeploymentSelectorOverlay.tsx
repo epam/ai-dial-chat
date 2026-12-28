@@ -8,6 +8,7 @@ import { memo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BasicI18nKeys,
+  ButtonsI18nKeys,
   DeploymentSelectorI18nKeys,
   FavoritesI18nKeys,
 } from '../../constants/translation-keys';
@@ -26,6 +27,8 @@ interface Props {
   onToggleFavorite: (id: string, isFavorite: boolean) => Promise<void> | void;
   onClose: () => void;
   onBrowseCatalog?: () => void;
+  /** Called with an item's id and a picked model id when the user chooses one from its "Use with" submenu. */
+  onSelectOrchestratorModel?: (itemId: string, modelId: string) => void;
   /** Additional classes merged over the panel root's defaults. */
   panelClassName?: string;
 }
@@ -43,6 +46,7 @@ const DeploymentSelectorOverlay: FC<Props> = ({
   onToggleFavorite,
   onClose,
   onBrowseCatalog,
+  onSelectOrchestratorModel,
   panelClassName,
 }) => {
   const { t } = useTranslation();
@@ -61,6 +65,8 @@ const DeploymentSelectorOverlay: FC<Props> = ({
     listAriaLabel: t(DeploymentSelectorI18nKeys.AriaLabel),
     unavailableLabel: t(DeploymentSelectorI18nKeys.UnavailableLabel),
     loadingLabel: t(DeploymentSelectorI18nKeys.Loading),
+    useWithLabel: t(DeploymentSelectorI18nKeys.UseWithLabel),
+    backLabel: t(ButtonsI18nKeys.Back),
   };
 
   return (
@@ -76,6 +82,7 @@ const DeploymentSelectorOverlay: FC<Props> = ({
       onSelect={onSelect}
       onToggleFavorite={onToggleFavorite}
       onBrowseCatalog={onBrowseCatalog}
+      onSelectOrchestratorModel={onSelectOrchestratorModel}
       onClose={onClose}
       labels={labels}
       className={panelClassName}

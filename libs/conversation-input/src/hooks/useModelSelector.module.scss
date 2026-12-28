@@ -30,3 +30,12 @@
 .checkIcon :global(.dial-kit-menuitem-check) {
   color: var(--ms-check-icon);
 }
+
+.submenuDivider {
+  border-inline-start: 1px solid
+    var(--ms-submenu-divider, var(--stroke-tertiary, #e0e6f0));
+}
+
+.submenuChevron.submenuChevron {
+  color: var(--ms-submenu-chevron, var(--text-primary, #161b2d));
+}

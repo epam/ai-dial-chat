@@ -14,6 +14,7 @@ import {
   mapDeploymentToCatalogItem as mapDeploymentToCatalogItemLib,
   mapToolsetToCatalogItem as mapToolsetToCatalogItemLib,
 } from '@epam/ai-dial-chat-hooks/catalog';
+import type { OrchestratorModelOption } from '@epam/ai-dial-chat-shared';
 import type { TFunction } from 'i18next';
 import {
   CatalogI18nKeys,
@@ -103,6 +104,10 @@ export interface MapDeploymentToCatalogItemOptions {
   themesBaseUrl?: string | null;
   /** The host's answer for a public application: `true` makes it editable. */
   canEditPublicApplication?: (deployment: DeploymentItemDto) => boolean;
+  /** This deployment's orchestrator model choices, extracted from its `/configuration` schema. */
+  orchestratorModelOptions?: OrchestratorModelOption[];
+  /** The orchestrator model id currently picked for this deployment. */
+  selectedOrchestratorModelId?: string;
 }
 
 export const mapDeploymentToCatalogItem = (
@@ -117,6 +122,8 @@ export const mapDeploymentToCatalogItem = (
     isToolsetTabEnabled,
     themesBaseUrl,
     canEditPublicApplication,
+    orchestratorModelOptions,
+    selectedOrchestratorModelId,
   }: MapDeploymentToCatalogItemOptions,
 ): CatalogItem => {
   const options: MapDeploymentToCatalogItemOptionsLib = {
@@ -131,6 +138,8 @@ export const mapDeploymentToCatalogItem = (
     entityDetailsLabels: getEntityDetailsLabels(t),
     isToolsetTabEnabled,
     canEditPublicApplication,
+    orchestratorModelOptions,
+    selectedOrchestratorModelId,
   };
   return mapDeploymentToCatalogItemLib(deployment, options);
 };

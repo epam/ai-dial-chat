@@ -13,4 +13,6 @@ export enum DeploymentSelectorI18nKeys {
   RefetchDeploymentsFailed = 'deploymentSelector.refetchDeploymentsFailed',
   BrowseCatalogLabel = 'deploymentSelector.browseCatalogLabel',
   UnavailableTooltip = 'deploymentSelector.unavailableTooltip',
+  UseWithLabel = 'deploymentSelector.useWithLabel',
+  AgentModelTooltip = 'deploymentSelector.agentModelTooltip',
 }

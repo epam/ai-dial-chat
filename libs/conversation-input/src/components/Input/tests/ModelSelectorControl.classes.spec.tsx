@@ -49,6 +49,29 @@ const closestWithClass = (from: Element, className: string): Element | null =>
   from.closest(`.${className}`);
 
 describe('ModelSelectorControl — public class names', () => {
+  it('mirrors the multi-model submenu chevron in RTL', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderControl({
+      deployments: [
+        {
+          id: 'agent-47',
+          displayName: 'Agent 47',
+          type: 'application',
+          orchestratorModelOptions: [
+            { const: 'model-a', title: 'Model A' },
+            { const: 'model-b', title: 'Model B' },
+          ],
+        },
+      ],
+      selectedDeploymentId: 'agent-47',
+    });
+
+    await user.click(screen.getByLabelText(/Select model/));
+    const chevron = await screen.findByRole('button', { name: 'Use with' });
+
+    expect(chevron.innerHTML).toContain('rtl:scale-x-[-1]');
+  });
+
   it('marks the desktop menu root when opened', async () => {
     const user = userEvent.setup({ delay: null });
     renderControl();
@@ -243,6 +266,44 @@ describe('ModelSelectorControl — trigger icon and caret classes', () => {
         `.${CONVERSATION_INPUT_CLASS.modelSelectorCaret}`,
       ),
     ).toHaveLength(1);
+  });
+});
+
+describe('ModelSelectorControl — desktop chip typography', () => {
+  const deployments: DeploymentItem[] = [
+    {
+      id: 'agent-47',
+      displayName: 'Agent 47',
+      displayVersion: 'v2',
+      type: 'application',
+    },
+  ];
+  const renderChip = (pickedModelLabel?: string) =>
+    renderControl({
+      deployments,
+      selectedDeploymentId: 'agent-47',
+      modelSelectorLabels: {
+        ariaLabel: 'Select model',
+        pickedModelLabel,
+      },
+      modelPickerOverlay: () => <span>overlay content</span>,
+    });
+
+  it('uses the compact typography defaults when there is no pick', () => {
+    renderChip();
+
+    expect(screen.getByText('Agent 47').classList).toContain('dial-tiny-text');
+    expect(screen.getByText('v2').classList).toContain('dial-tiny-text');
+  });
+
+  it('keeps the agent, version, and picked model on the compact typography scale', () => {
+    renderChip('Claude Sonnet');
+
+    expect(screen.getByText('Agent 47').classList).toContain('dial-tiny-text');
+    expect(screen.getByText('v2').classList).toContain('dial-tiny-text');
+    expect(screen.getByText('Claude Sonnet').classList).toContain(
+      'dial-tiny-text',
+    );
   });
 });
 

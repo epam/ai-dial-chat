@@ -1,4 +1,7 @@
-import type { CatalogEntityType } from '@epam/ai-dial-chat-shared';
+import type {
+  CatalogEntityType,
+  OrchestratorModelOption,
+} from '@epam/ai-dial-chat-shared';
 import type { CatalogItemCredentials } from './catalog-item-credentials';
 import type { CatalogItemTabData } from './item-details-data';
 
@@ -52,4 +55,8 @@ export interface CatalogItem {
   supportsMcp?: boolean;
   /** Whether this item can be used in chat. Default: true. Set to false to hide the "Use in chat" primary action for a Model or Application that does not expose a chat interface. */
   supportsChat?: boolean;
+  /** Orchestrator model choices this deployment offers, when it has two or more. Empty or omitted means the item has no "Use with" submenu. */
+  orchestratorModelOptions?: OrchestratorModelOption[];
+  /** The currently picked orchestrator model id, when `orchestratorModelOptions` is non-empty. */
+  selectedOrchestratorModelId?: string;
 }

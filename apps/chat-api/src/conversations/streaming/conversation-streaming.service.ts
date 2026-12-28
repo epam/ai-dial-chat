@@ -16,6 +16,7 @@ import {
   ConversationMessageDto,
   ConversationMessageRole,
 } from '../dto/conversation-message.dto';
+import { CompletionMode } from '../dto/send-completion.dto';
 import {
   BackgroundGenerationService,
   BackgroundStartResult,
@@ -713,11 +714,15 @@ export class ConversationStreamingService {
       jobTitle,
       budget,
     };
-    const configuration =
-      request.customContent?.configuration_value ??
-      messagesForCompletion
-        .filter((m) => m.custom_content?.configuration_value)
+    let configuration = request.customContent?.configuration_value;
+    if (
+      request.customContent == null &&
+      request.mode === CompletionMode.ContinueLastUser
+    ) {
+      configuration = messagesForCompletion
+        .filter((message) => message.custom_content?.configuration_value)
         .at(-1)?.custom_content?.configuration_value;
+    }
     const publishChunk = (
       rawChunk: unknown,
       message: ConversationMessageDto,

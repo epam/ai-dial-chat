@@ -6,20 +6,37 @@ import {
   MessageRole,
   type RequestSkill,
 } from '@epam/ai-dial-chat-shared';
+import { ORCHESTRATOR_MODEL_PROPERTY_KEY } from '../orchestrator-model-option';
 
 /** Whether at least one tool toggle in `value` is active. */
 export const hasActiveToolConfig = (
-  value: Record<string, boolean> | undefined,
+  value: Record<string, unknown> | undefined,
 ): boolean => value != null && Object.keys(value).length > 0;
 
-/** Returns `customContent` with `configuration_value` set to the active tool toggles, or `customContent` unchanged when none is active. */
+/** Replaces stale per-message configuration with the active deployment's values. */
 export const withToolConfiguration = (
   customContent: MessageCustomContent | undefined,
-  toolConfigurationValue: Record<string, boolean> | undefined,
-): MessageCustomContent | undefined =>
-  hasActiveToolConfig(toolConfigurationValue)
-    ? { ...customContent, configuration_value: toolConfigurationValue }
-    : customContent;
+  toolConfigurationValue: Record<string, unknown> | undefined,
+): MessageCustomContent | undefined => {
+  const { configuration_value: storedConfiguration, ...otherContent } =
+    customContent ?? {};
+  if (hasActiveToolConfig(toolConfigurationValue)) {
+    return { ...otherContent, configuration_value: toolConfigurationValue };
+  }
+
+  const retainedConfigurationValue = { ...storedConfiguration };
+  delete retainedConfigurationValue[ORCHESTRATOR_MODEL_PROPERTY_KEY];
+  const nextCustomContent = {
+    ...otherContent,
+    ...(Object.keys(retainedConfigurationValue).length > 0 && {
+      configuration_value: retainedConfigurationValue,
+    }),
+  };
+
+  return Object.keys(nextCustomContent).length > 0
+    ? nextCustomContent
+    : undefined;
+};
 
 /** Whether two `custom_content.skills` lists differ (compared by url, in order). */
 const isSkillsChanged = (

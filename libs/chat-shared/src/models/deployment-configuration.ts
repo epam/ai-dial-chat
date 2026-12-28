@@ -20,6 +20,14 @@ export interface StarterOption {
   'dial:widgetOptions': StarterWidgetOptions;
 }
 
+/** An orchestrator model choice entry in the `orchestrator_model` property's `oneOf` array. */
+export interface OrchestratorModelOption {
+  /** Deployment id sent as the chosen `orchestrator_model` value. */
+  const: string;
+  /** Display label for the model option. */
+  title: string;
+}
+
 /** A single property entry in a deployment's configuration JSON Schema. */
 export interface DeploymentConfigurationSchemaProperty {
   /** Default value for this property. */
@@ -28,8 +36,8 @@ export interface DeploymentConfigurationSchemaProperty {
   description?: string;
   /** DIAL-specific widget hint (e.g. "buttons"). */
   'dial:widget'?: string;
-  /** List of allowed value variants (JSON Schema oneOf). For the `starter` property these are {@link StarterOption} entries. */
-  oneOf?: StarterOption[] | unknown[];
+  /** List of allowed value variants (JSON Schema oneOf). For the `starter` property these are {@link StarterOption} entries; for `orchestrator_model` these are {@link OrchestratorModelOption} entries. */
+  oneOf?: StarterOption[] | OrchestratorModelOption[] | unknown[];
   /** Index signature for additional JSON Schema keywords. */
   [key: string]: unknown;
 }

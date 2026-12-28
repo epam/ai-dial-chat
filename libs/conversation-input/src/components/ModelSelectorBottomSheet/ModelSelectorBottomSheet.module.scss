@@ -46,3 +46,12 @@
 .itemSelectedText {
   color: var(--ci-sheet-selected-text);
 }
+
+.submenuDivider {
+  border-inline-start: 1px solid
+    var(--ci-submenu-divider, var(--stroke-tertiary, #e0e6f0));
+}
+
+.submenuChevron.submenuChevron {
+  color: var(--ci-submenu-chevron, var(--text-primary, #161b2d));
+}

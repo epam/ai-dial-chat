@@ -169,6 +169,28 @@ describe('useConversationHandlers', () => {
         expect.anything(),
       );
     });
+
+    it('forwards the active orchestrator model to the completion request', async () => {
+      const { result } = renderHook(() =>
+        useHarness({
+          toolConfigurationValue: { orchestrator_model: 'agent-b-model' },
+        }),
+      );
+
+      await act(() => result.current.handlers.handleSend('hi', []));
+
+      expect(result.current.startStream).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+        {
+          configuration_value: { orchestrator_model: 'agent-b-model' },
+        },
+        expect.anything(),
+        expect.anything(),
+      );
+    });
   });
 
   describe('handleRegenerateMessage', () => {
@@ -253,6 +275,70 @@ describe('useConversationHandlers', () => {
         );
       },
     );
+
+    it('replaces agent A model with the active agent B pick when regenerating', () => {
+      const conversation = makeConversation({
+        messages: [
+          {
+            role: 'user' as never,
+            content: 'hi',
+            timestamp: 't',
+            custom_content: {
+              configuration_value: { orchestrator_model: 'agent-a-model' },
+            } as never,
+          },
+          {
+            role: 'assistant' as never,
+            content: 'partial',
+            timestamp: 't',
+          },
+        ],
+      });
+      const { result } = renderHook(() =>
+        useHarness({
+          conversation,
+          toolConfigurationValue: { orchestrator_model: 'agent-b-model' },
+        }),
+      );
+
+      act(() => result.current.handlers.handleRegenerateMessage(1));
+
+      expect(result.current.startStream).toHaveBeenCalledWith(
+        conversation.id,
+        'hi',
+        1,
+        'selected-model',
+        { configuration_value: { orchestrator_model: 'agent-b-model' } },
+        expect.any(String),
+        'regenerate',
+      );
+    });
+
+    it('omits a stored orchestrator model when regenerating without current options', () => {
+      const conversation = makeConversation({
+        messages: [
+          {
+            role: 'user' as never,
+            content: 'hi',
+            timestamp: 't',
+            custom_content: {
+              configuration_value: { orchestrator_model: 'agent-a-model' },
+            } as never,
+          },
+          { role: 'assistant' as never, content: 'partial', timestamp: 't' },
+        ],
+      });
+      const { result } = renderHook(() => useHarness({ conversation }));
+
+      act(() => result.current.handlers.handleRegenerateMessage(1));
+
+      const customContent = result.current.startStream.mock.calls[0][4];
+      expect(customContent?.configuration_value).toBeUndefined();
+      expect(
+        result.current.conversation?.messages[0].custom_content
+          ?.configuration_value,
+      ).toBeUndefined();
+    });
 
     it('does nothing while streaming', () => {
       const conversation = makeConversation({
@@ -669,7 +755,7 @@ describe('useConversationHandlers', () => {
         ],
       });
 
-    it('preserves non-attachment custom_content and restarts the stream in edit mode', async () => {
+    it('preserves stored tool configuration and attachments in edit mode', async () => {
       const conversation = editableConversation();
       const { result } = renderHook(() => useHarness({ conversation }));
 
@@ -746,6 +832,71 @@ describe('useConversationHandlers', () => {
         );
       },
     );
+
+    it('replaces agent A model with the active agent B pick when editing', async () => {
+      const conversation = editableConversation();
+      conversation.messages[0].custom_content = {
+        ...conversation.messages[0].custom_content,
+        configuration_value: { orchestrator_model: 'agent-a-model' },
+      };
+      const { result } = renderHook(() =>
+        useHarness({
+          conversation,
+          toolConfigurationValue: { orchestrator_model: 'agent-b-model' },
+        }),
+      );
+
+      await act(() =>
+        result.current.handlers.handleEditMessage(
+          0,
+          'Edited question',
+          [{ id: 'files/bucket/kept.pdf', name: 'kept.pdf' } as never],
+          [],
+        ),
+      );
+
+      const expectedCustomContent = {
+        configuration_value: { orchestrator_model: 'agent-b-model' },
+        attachments: [expect.objectContaining({ title: 'kept.pdf' })],
+      };
+      expect(result.current.startStream).toHaveBeenCalledWith(
+        conversation.id,
+        'Edited question',
+        1,
+        'selected-model',
+        expectedCustomContent,
+        expect.any(String),
+        'edit',
+      );
+      expect(result.current.conversation?.messages[0].custom_content).toEqual(
+        expectedCustomContent,
+      );
+    });
+
+    it('omits a stored orchestrator model when editing without current options', async () => {
+      const conversation = editableConversation();
+      conversation.messages[0].custom_content = {
+        ...conversation.messages[0].custom_content,
+        configuration_value: { orchestrator_model: 'agent-a-model' },
+      };
+      const { result } = renderHook(() => useHarness({ conversation }));
+
+      await act(() =>
+        result.current.handlers.handleEditMessage(
+          0,
+          'Edited question',
+          [{ id: 'files/bucket/kept.pdf', name: 'kept.pdf' } as never],
+          [],
+        ),
+      );
+
+      const customContent = result.current.startStream.mock.calls[0][4];
+      expect(customContent?.configuration_value).toBeUndefined();
+      expect(
+        result.current.conversation?.messages[0].custom_content
+          ?.configuration_value,
+      ).toBeUndefined();
+    });
 
     it('forwards an active tool configuration when the edited message had no custom_content', async () => {
       const conversation = makeConversation({

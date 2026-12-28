@@ -9,6 +9,7 @@ export * from '../conversation/get-model-id-from-conversation-id';
 export * from '../conversation/greeting';
 export * from '../conversation/message-factory';
 export * from '../conversation/message-utils';
+export * from '../conversation/orchestrator-model-option';
 export * from '../conversation/useMessageSelectionReply/useMessageSelectionReply';
 export * from '../conversation/quick-app-conversation-starters';
 export * from '../conversation/stage';
@@ -52,6 +53,7 @@ export { getConversationPath } from '../conversation/useConversationStream/conve
 export { isAwaitingGenerationResume } from '../conversation/useConversationStream/generation-resume';
 export * from '../conversation/useConversationStream/useConversationStream';
 export * from '../useChatSettingsFormConfig/useChatSettingsFormConfig';
+export * from '../useOrchestratorModelPicker/useOrchestratorModelPicker';
 export * from '../useToolsMenu/useToolsMenu';
 export * from '../conversation/scheduled-task-grouping';
 export * from '../conversation/useConversationDiscovery/useConversationDiscovery';

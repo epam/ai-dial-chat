@@ -45,4 +45,53 @@ describe('useModelSelectorLabels', () => {
 
     expect(result.current.empty).toBeTruthy();
   });
+
+  it('returns undefined pickedModelLabel/agentModelTooltip when there is no pick', () => {
+    const { result } = renderHook(() =>
+      useModelSelectorLabels({
+        isLoading: false,
+        error: null,
+        itemCount: 1,
+        selectedDeploymentName: 'My Agent',
+        orchestratorModelOptions: [
+          { const: 'model-a', title: 'Model A' },
+          { const: 'model-b', title: 'Model B' },
+        ],
+        selectedOrchestratorModelId: undefined,
+      }),
+    );
+
+    expect(result.current.pickedModelLabel).toBeUndefined();
+    expect(result.current.agentModelTooltip).toBeUndefined();
+  });
+
+  it('returns the picked option title and an "Agent: … / Model: …" tooltip when a model is picked', () => {
+    const { result } = renderHook(() =>
+      useModelSelectorLabels({
+        isLoading: false,
+        error: null,
+        itemCount: 1,
+        selectedDeploymentName: 'My Agent',
+        orchestratorModelOptions: [
+          { const: 'model-a', title: 'Model A' },
+          { const: 'model-b', title: 'Model B' },
+        ],
+        selectedOrchestratorModelId: 'model-b',
+      }),
+    );
+
+    expect(result.current.pickedModelLabel).toBe('Model B');
+    expect(result.current.agentModelTooltip).toBe(
+      'deploymentSelector.agentModelTooltip',
+    );
+  });
+
+  it('returns useWithLabel and backLabel', () => {
+    const { result } = renderHook(() =>
+      useModelSelectorLabels({ isLoading: false, error: null, itemCount: 0 }),
+    );
+
+    expect(result.current.useWithLabel).toBeTruthy();
+    expect(result.current.backLabel).toBeTruthy();
+  });
 });

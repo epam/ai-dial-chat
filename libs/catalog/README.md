@@ -176,14 +176,43 @@ import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
   visible. Empty hints and loaded rows wait until the skeleton has met its
   minimum duration, then fade in while the skeleton fades out over them (the
   kit's crossfade).
-- `labels` (`DeploymentSelectorPanelLabels`) — every string, English defaults.
+- `labels` (`DeploymentSelectorPanelLabels`) — every string, English defaults,
+  including `useWithLabel` (default `'Use with'`) and `backLabel` (default
+  `'Back'`) for the "Use with" submenu described below.
 - `colors` (`DeploymentSelectorPanelColors`) — `surface`, `sectionHeading`,
-  `emptyHint`, `footerBorder`, `starFilled`, set as `--ds-*` custom properties.
+  `emptyHint`, `footerBorder`, `starFilled`, `submenuDivider`, `submenuChevron`,
+  set as `--ds-*` custom properties; `submenuChevron` defaults to
+  `--text-primary`.
 - `sectionHeadingClassName` (default `'dial-tiny-lead-semi-text'`),
   `itemNameClassName` and `emptyHintClassName` (both `'dial-small-text'`) —
   typography classes.
 - `className` — merged over the root; set `[--ds-search-inline:<length>]` there
   to change the search header's inline padding (default `4px`).
+- A row whose `CatalogItem` carries two or more `orchestratorModelOptions`
+  (`{ const, title }[]`) renders a divider and a "Use with" chevron. Clicking
+  the row itself selects and runs it with `item.selectedOrchestratorModelId`
+  (the current pick); opening the chevron (hover or click on desktop, a tap on
+  phones) lists every option via `EntityIdentity`, with the current pick
+  marked. Choosing an option calls `onSelectOrchestratorModel?.(itemId,
+modelId)` and closes both the submenu and parent panel. The active option is
+  announced as a `menuitemradio` with `aria-checked`. On phones the submenu
+  replaces the row list with a stacked view with a back control; focus moves to
+  Back when it opens and returns to the originating row's chevron.
+
+```tsx
+<DeploymentSelectorPanel
+  favorites={favorites}
+  selectedId={selectedId}
+  selectedItem={selectedItem}
+  onSelect={handleSelect}
+  onSelectOrchestratorModel={(itemId, modelId) =>
+    pickOrchestratorModel(itemId, modelId)
+  }
+  onToggleFavorite={handleToggleFavorite}
+  onBrowseCatalog={openCatalog}
+  onClose={closePopover}
+/>
+```
 
 ### Catalog
 

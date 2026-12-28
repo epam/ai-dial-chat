@@ -5,10 +5,17 @@ import {
 } from '@epam/ai-dial-chat-shared';
 import {
   DIAL_ICON_SIZE,
+  DIAL_KIT_ICON_STROKE,
+  Dropdown,
   DropdownItem,
   DropdownItemType,
+  DropdownTrigger,
   ElementSize,
+  EntityIdentity,
+  EntityType,
+  GhostIconButton,
   Highlight,
+  MenuItem,
   MenuItemMark,
   Search,
   SKELETON_BAR_CLASS_NAME,
@@ -21,11 +28,14 @@ import {
   SkeletonVariant,
   useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
+import { IconChevronRight } from '@tabler/icons-react';
 import {
   type CSSProperties,
   type ReactNode,
+  useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { CONVERSATION_INPUT_CLASS } from '../constants/public-class-names';
@@ -50,6 +60,14 @@ export interface UseModelSelectorOptions {
   modelSelectorLabels?: ModelSelectorLabels;
   /** Host styling hooks for the search header and deployment rows. Each class is merged after the default, never in place of it. */
   styles?: ModelMenuStyles;
+  /** Called with a deployment id and a picked model id when the user chooses one from its "Use with" submenu. */
+  onOrchestratorModelChange?: (deploymentId: string, modelId: string) => void;
+  /** Whether the selector is rendered as the host's model-picker overlay chip. */
+  hasModelPickerOverlay?: boolean;
+  /** Whether the trigger uses the mobile icon-only presentation. */
+  isMobile?: boolean;
+  /** Closes the parent dropdown; called after a "Use with" submenu pick, since that submenu is a separately-rooted `Dropdown`, not one of the parent's own items. */
+  onRequestClose?: () => void;
 }
 
 /** Values returned by `useModelSelector`. */
@@ -93,8 +111,29 @@ export const useModelSelector = ({
   onDeploymentChange,
   modelSelectorLabels,
   styles: menuStyles,
+  onOrchestratorModelChange,
+  hasModelPickerOverlay = false,
+  isMobile = false,
+  onRequestClose,
 }: UseModelSelectorOptions): UseModelSelectorResult => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [openOrchestratorDeploymentId, setOpenOrchestratorDeploymentId] =
+    useState<string | null>(null);
+  const [orchestratorSubmenuPlacement, setOrchestratorSubmenuPlacement] =
+    useState<'left-start' | 'right-start'>('right-start');
+  const orchestratorSubmenuTriggerRefs = useRef(
+    new Map<string, HTMLButtonElement>(),
+  );
+  const useWithLabel = modelSelectorLabels?.useWithLabel ?? 'Use with';
+
+  const handleOrchestratorModelPick = useCallback(
+    (deploymentId: string, modelId: string) => {
+      onOrchestratorModelChange?.(deploymentId, modelId);
+      setOpenOrchestratorDeploymentId(null);
+      onRequestClose?.();
+    },
+    [onOrchestratorModelChange, onRequestClose],
+  );
 
   const selectedItem = useMemo(
     () => deployments?.find((i) => i.id === selectedDeploymentId),
@@ -140,17 +179,23 @@ export const useModelSelector = ({
    * chip in one `SkeletonShimmer` while `isChipLoading`, which carries the wave;
    * `active={false}` keeps them static when the hook is used without it.
    *
-   * The icon sits inside the trigger button, whose own tooltip owns hover and
-   * focus, so a tooltip on the icon would never open. The unavailable notice
-   * travels to the button instead (`unavailableTooltip`).
+   * A picked model adds a second text line to the trigger, so the agent icon
+   * grows to the combined height of both lines. The icon sits inside the
+   * trigger button, whose own tooltip owns hover and focus, so the unavailable
+   * notice travels to the button instead (`unavailableTooltip`).
    */
+  const hasPickedDesktopChip =
+    hasModelPickerOverlay &&
+    !isMobile &&
+    !!modelSelectorLabels?.pickedModelLabel;
+  const selectorIconSize = hasPickedDesktopChip ? 36 : DIAL_ICON_SIZE.LG;
   const selectorIcon: ReactNode = useMemo(
     () =>
       showPlaceholder ? (
         <Skeleton
           variant={SkeletonVariant.Circular}
-          width={DIAL_ICON_SIZE.LG}
-          height={DIAL_ICON_SIZE.LG}
+          width={selectorIconSize}
+          height={selectorIconSize}
           tone={SkeletonTone.Sunken}
           className={placeholderClassName}
           active={false}
@@ -161,10 +206,10 @@ export const useModelSelector = ({
           selectedItem?.iconUrl,
           selectedItem?.type,
           selectedItem?.displayName ?? selectedItem?.id ?? '',
-          DIAL_ICON_SIZE.LG,
+          selectorIconSize,
         )
       ),
-    [showPlaceholder, placeholderClassName, selectedItem],
+    [showPlaceholder, placeholderClassName, selectedItem, selectorIconSize],
   );
 
   /*
@@ -199,9 +244,14 @@ export const useModelSelector = ({
     ? (modelSelectorLabels?.unavailableTooltip ??
       'This deployment is no longer available')
     : undefined;
-  const selectorAriaLabel = selectedLabel
-    ? `${modelSelectorLabels?.ariaLabel ?? 'Select model'}: ${selectedLabel}`
-    : (modelSelectorLabels?.ariaLabel ?? 'Select model');
+  const baseSelectorAriaLabel =
+    modelSelectorLabels?.ariaLabel ?? 'Select model';
+  const selectionAriaLabel = selectedLabel
+    ? `${baseSelectorAriaLabel}: ${selectedLabel}`
+    : baseSelectorAriaLabel;
+  const selectorAriaLabel = modelSelectorLabels?.pickedModelLabel
+    ? `${selectionAriaLabel}, ${modelSelectorLabels.pickedModelLabel}`
+    : selectionAriaLabel;
 
   const menuItems: DropdownItem[] = useMemo(() => {
     if (showPlaceholder) {
@@ -237,6 +287,8 @@ export const useModelSelector = ({
     const colors = menuStyles?.colors;
     return filterDeployments(deployments, searchQuery).map((item) => {
       const isSelected = item.id === selectedDeploymentId;
+      const hasOrchestratorSubmenu =
+        (item.orchestratorModelOptions?.length ?? 0) > 1;
       return {
         key: item.id,
         label: (
@@ -272,6 +324,95 @@ export const useModelSelector = ({
           itemRevealClassName,
         ),
         onClick: () => onDeploymentChange?.(item.id),
+        /*
+         * A separately-rooted `Dropdown`, not `DropdownItem.renderSubMenu`:
+         * that mechanism binds the whole row (not just the chevron) as the
+         * submenu's open/close trigger, which would swallow the row's own
+         * click (design.md D3). `rightControl` renders as a DOM sibling of
+         * the row's own button, so the two stay independent.
+         */
+        ...(hasOrchestratorSubmenu && {
+          rightControl: (
+            <div className="flex items-center gap-1">
+              <span
+                aria-hidden
+                className={mergeClasses('h-4 w-px', styles.submenuDivider)}
+              />
+              <Dropdown
+                trigger={[DropdownTrigger.Hover, DropdownTrigger.Click]}
+                open={openOrchestratorDeploymentId === item.id}
+                placement={orchestratorSubmenuPlacement}
+                onOpenChange={(open) => {
+                  if (open) {
+                    const trigger = orchestratorSubmenuTriggerRefs.current.get(
+                      item.id,
+                    );
+                    const direction = window.getComputedStyle(
+                      trigger ?? document.documentElement,
+                    ).direction;
+                    setOrchestratorSubmenuPlacement(
+                      direction === 'rtl' ? 'left-start' : 'right-start',
+                    );
+                  }
+                  setOpenOrchestratorDeploymentId(open ? item.id : null);
+                }}
+                overlayAriaLabel={useWithLabel}
+                renderOverlay={() => (
+                  <>
+                    {(item.orchestratorModelOptions ?? []).map((option) => (
+                      <MenuItem
+                        key={option.const}
+                        role="menuitemradio"
+                        aria-checked={
+                          option.const === item.selectedOrchestratorModelId
+                        }
+                        mark={MenuItemMark.Check}
+                        selected={
+                          option.const === item.selectedOrchestratorModelId
+                        }
+                        label={
+                          <EntityIdentity
+                            item={{
+                              type: EntityType.Model,
+                              name: option.title,
+                            }}
+                            showType={false}
+                            showVersion={false}
+                          />
+                        }
+                        onClick={() =>
+                          handleOrchestratorModelPick(item.id, option.const)
+                        }
+                      />
+                    ))}
+                  </>
+                )}
+              >
+                <GhostIconButton
+                  ref={(node) => {
+                    if (node) {
+                      orchestratorSubmenuTriggerRefs.current.set(item.id, node);
+                    } else {
+                      orchestratorSubmenuTriggerRefs.current.delete(item.id);
+                    }
+                  }}
+                  icon={
+                    <IconChevronRight
+                      size={DIAL_ICON_SIZE.SM}
+                      stroke={DIAL_KIT_ICON_STROKE}
+                      aria-hidden
+                      className={mergeClasses(
+                        'rtl:scale-x-[-1]',
+                        styles.submenuChevron,
+                      )}
+                    />
+                  }
+                  aria-label={useWithLabel}
+                />
+              </Dropdown>
+            </div>
+          ),
+        }),
       };
     });
   }, [
@@ -286,6 +427,10 @@ export const useModelSelector = ({
     menuStyles?.itemClassName,
     menuStyles?.selectedItemClassName,
     menuStyles?.colors,
+    openOrchestratorDeploymentId,
+    orchestratorSubmenuPlacement,
+    useWithLabel,
+    handleOrchestratorModelPick,
   ]);
 
   /*
@@ -300,6 +445,8 @@ export const useModelSelector = ({
         '--ms-selected-item-bg': menuStyles?.colors?.selectedItemBackground,
         '--ms-selected-item-text': menuStyles?.colors?.selectedItemText,
         '--ms-check-icon': menuStyles?.colors?.checkIcon,
+        '--ms-submenu-divider': menuStyles?.colors?.submenuDivider,
+        '--ms-submenu-chevron': menuStyles?.colors?.submenuChevron,
       }),
     [menuStyles?.colors],
   );

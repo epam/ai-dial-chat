@@ -1,7 +1,11 @@
 import type { UseConversationHandlersParams } from '@epam/ai-dial-chat-hooks/conversation';
 import * as chatHooksModuleConversation from '@epam/ai-dial-chat-hooks/conversation';
 import { NO_CONVERSATION_LIST_SYNC } from '@epam/ai-dial-chat-hooks/conversation';
-import type { Conversation, ToolMenuItem } from '@epam/ai-dial-chat-shared';
+import type {
+  Conversation,
+  DeploymentConfigurationSchema,
+  ToolMenuItem,
+} from '@epam/ai-dial-chat-shared';
 import {
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
@@ -1776,6 +1780,63 @@ describe('Conversation', () => {
       expect(getHandlerParams().toolConfigurationValue).toEqual({
         deep_research: false,
       });
+    });
+  });
+
+  describe('ConversationPage — orchestrator model restore', () => {
+    it('restores the saved model when the schema is ready before the conversation load finishes', async () => {
+      const selectedDeploymentConfiguration: DeploymentConfigurationSchema = {
+        type: 'object',
+        properties: {
+          orchestrator_model: {
+            oneOf: [
+              { const: 'model-a', title: 'Model A' },
+              { const: 'model-b', title: 'Model B' },
+            ],
+            default: 'model-a',
+          },
+        },
+      };
+      let finishLoad!: (conversation: Conversation) => void;
+      mockGetConversation.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishLoad = resolve as typeof finishLoad;
+        }) as never,
+      );
+      vi.mocked(DeploymentsContextModule.useDeployments).mockReturnValue(
+        createDeploymentsContextValue({
+          selectedItemId: 'gpt-4o',
+          selectedDeploymentConfiguration,
+          isSelectedDeploymentConfigurationSettled: true,
+        }),
+      );
+
+      render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
+      await waitFor(() => expect(mockGetConversation).toHaveBeenCalledOnce());
+
+      await act(async () => {
+        finishLoad({
+          ...makeConversation(),
+          messages: [
+            {
+              role: 'user',
+              content: 'question',
+              timestamp: 't',
+              custom_content: {
+                configuration_value: { orchestrator_model: 'model-b' },
+              },
+            },
+            { role: 'assistant', content: 'answer', timestamp: 't' },
+          ] as Conversation['messages'],
+        });
+      });
+
+      await screen.findByText('conversation-view');
+      await waitFor(() =>
+        expect(getHandlerParams().toolConfigurationValue).toEqual({
+          orchestrator_model: 'model-b',
+        }),
+      );
     });
   });
 
