@@ -78,8 +78,10 @@ vi.mock(
 );
 const mockOpenParametersPopup = vi.fn();
 const mockRecognizeMentionsInInsertion = vi.fn();
-/* Captured so a test can play the role of the prompt picker and hand text back
-   through the route's own `onInsertText`. */
+/*
+ * Captured so a test can play the role of the prompt picker and hand text back
+ * through the route's own `onInsertText`.
+ */
 let capturedOnInsertText: ((text: string) => void) | undefined;
 vi.mock('../../../components/PromptSelector/usePromptSelectorOverlay', () => ({
   usePromptSelectorOverlay: ({
@@ -96,8 +98,10 @@ vi.mock('../../../components/PromptSelector/usePromptSelectorOverlay', () => ({
     };
   },
 }));
-/* The real hook needs SkillsProvider/FavoriteApplicationsContext, which this
- * harness does not mount; the stub mirrors its flag-off shape. */
+/*
+ * The real hook needs SkillsProvider/FavoriteApplicationsContext, which this
+ * harness does not mount; the stub mirrors its flag-off shape.
+ */
 vi.mock('../../../components/SkillSelector/useSkillSelectorOverlay', () => ({
   useSkillSelectorOverlay: () => ({
     skillMenuOverlay: undefined,
@@ -353,8 +357,10 @@ describe('ConversationRoute', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    /* Re-armed here because one test's `vi.restoreAllMocks()` wipes the
-       implementation set on the shared spy. */
+    /*
+     * Re-armed here because one test's `vi.restoreAllMocks()` wipes the
+     * implementation set on the shared spy.
+     */
     mockUseAppConfig.mockReturnValue({
       status: 'ready',
       features: {},
@@ -1326,10 +1332,12 @@ describe('ConversationRoute', () => {
     });
   });
 
-  /* [#8754](https://github.com/epam/ai-dial-chat/issues/8754): a picked prompt arrived on the composer's `message` channel,
+  /*
+   * [#8754](https://github.com/epam/ai-dial-chat/issues/8754): a picked prompt arrived on the composer's `message` channel,
    * which replaces the whole textarea value, so a draft typed before opening the
    * picker was destroyed with no way to get it back. The caret-insert mechanics
-   * themselves live in the Input component's own suite. */
+   * themselves live in the Input component's own suite.
+   */
   describe('inserting a picked prompt', () => {
     const renderAndWaitForPicker = async () => {
       renderRoute();

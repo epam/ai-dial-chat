@@ -5,16 +5,6 @@ import type { Cache } from 'cache-manager';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppCacheOptions } from '../cache.config';
 
-/*
- * Nest loads Keyv through CommonJS and checks stores with instanceof. Use the
- * adapter's real CommonJS entry, as the backend bundle does, so Vitest does
- * not introduce a second, ESM Keyv class and make Nest wrap it as an adapter.
- */
-vi.mock('@cacheable/memory', async () => {
-  const { createRequire } = await import('node:module');
-  return createRequire(import.meta.url)('@cacheable/memory');
-});
-
 describe('application cache', () => {
   let module: TestingModule;
   let cache: Cache;

@@ -537,9 +537,11 @@ describe('useModelSelector — orchestrator model submenu', () => {
     await user.click(chevron);
     expect(onDeploymentChange).not.toHaveBeenCalled();
 
-    /* `open` on the submenu `Dropdown` is controlled by this hook's own
-       state, so the DOM the click just changed is only reflected once the
-       isolated render tree is handed the freshly recomputed `rightControl`. */
+    /*
+     * `open` on the submenu `Dropdown` is controlled by this hook's own
+     * state, so the DOM the click just changed is only reflected once the
+     * isolated render tree is handed the freshly recomputed `rightControl`.
+     */
     rerender(<>{result.current.menuItems[0].rightControl}</>);
 
     const modelA = await screen.findByRole('menuitemradio', {

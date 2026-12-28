@@ -4,6 +4,7 @@ import {
   CARD_HEIGHT,
   CARD_ROW_GAP,
   CONTENT_MAX_WIDTH,
+  FULL_WIDTH_CONTENT_MAX_WIDTH,
 } from '../constants/virtual-grid';
 import { getColumnCount } from './card-grid';
 import { getScrollParent } from './scroll-window';
@@ -35,9 +36,9 @@ export interface ScrollVirtualizerOptions {
   /** Rows kept rendered beyond each edge of the viewport. Defaults to `3`. */
   overscan?: number;
   /**
-   * Set when the grid renders without the `CONTENT_MAX_WIDTH` column cap, so
-   * the first-paint column guess matches the width the container actually
-   * gets. Defaults to `false`.
+   * Set when the grid renders in the full-width layout: columns are as many
+   * `CARD_MIN_WIDTH` cards as fit, and the first-paint guess uses the
+   * `FULL_WIDTH_CONTENT_MAX_WIDTH` cap. Defaults to `false`.
    */
   isFullWidth?: boolean;
   /** Height of one card in px; a row is this plus the row gap. Defaults to `CARD_HEIGHT`. */
@@ -64,7 +65,7 @@ export const useScrollVirtualizer = (
     /*
      * Approximate the grid container width: available width minus the sidebar
      * (60 px on desktop) and 64 px horizontal padding (px-8 × 2), capped at
-     * CONTENT_MAX_WIDTH unless the grid spans the full width.
+     * CONTENT_MAX_WIDTH, or at FULL_WIDTH_CONTENT_MAX_WIDTH when the grid spans the full width.
      */
     /*
      * The sidebar renders only from the desktop boundary up — the width is
@@ -74,8 +75,11 @@ export const useScrollVirtualizer = (
     const sidebarWidth = w >= DESKTOP_BREAKPOINT_PX ? 60 : 0;
     const available = Math.max(0, w - sidebarWidth);
     const approxContainer =
-      (isFullWidth ? available : Math.min(CONTENT_MAX_WIDTH, available)) - 64;
-    const cols = getColumnCount(approxContainer);
+      Math.min(
+        isFullWidth ? FULL_WIDTH_CONTENT_MAX_WIDTH : CONTENT_MAX_WIDTH,
+        available,
+      ) - 64;
+    const cols = getColumnCount(approxContainer, isFullWidth);
     const rows = Math.ceil(itemCount / cols);
     /*
      * Size the first window from the viewport, not a fixed 12 rows: every
@@ -115,7 +119,7 @@ export const useScrollVirtualizer = (
       const containerRect = container.getBoundingClientRect();
       const scrollElRect = scrollEl.getBoundingClientRect();
 
-      const cols = getColumnCount(containerWidth);
+      const cols = getColumnCount(containerWidth, isFullWidth);
       const rows = Math.ceil(itemCount / cols);
 
       // Pixels of the container that have scrolled above the viewport top.
@@ -151,7 +155,7 @@ export const useScrollVirtualizer = (
       scrollEl.removeEventListener('scroll', update);
       ro.disconnect();
     };
-  }, [itemCount, overscan, rowHeight]);
+  }, [itemCount, overscan, rowHeight, isFullWidth]);
 
   const rowCount = Math.ceil(itemCount / state.columnCount);
 

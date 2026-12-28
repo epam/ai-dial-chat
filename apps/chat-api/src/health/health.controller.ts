@@ -46,8 +46,10 @@ export const computeBuildId = (
 @ApiTags('health')
 @Controller('health')
 export class HealthController {
-  /* Env is fixed for the process lifetime, so the version is resolved once at
-   * construction rather than per request. */
+  /*
+   * Env is fixed for the process lifetime, so the version is resolved once at
+   * construction rather than per request.
+   */
   private readonly appVersion: string;
 
   private readonly buildId: string;

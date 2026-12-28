@@ -74,9 +74,11 @@ export const ItemHeader: FC<ItemHeaderProps> = ({
       return null;
     }
     if (typeof postfix === 'number') {
-      /* A count is short and must read in full. The 30% cap below resolves
-         against the row's own width, so in a content-sized header it would
-         cut off any count of three or more digits. */
+      /*
+       * A count is short and must read in full. The 30% cap below resolves
+       * against the row's own width, so in a content-sized header it would
+       * cut off any count of three or more digits.
+       */
       return (
         <span
           className={mergeClasses(
@@ -89,8 +91,10 @@ export const ItemHeader: FC<ItemHeaderProps> = ({
         </span>
       );
     }
-    /* Capped at 30% of the row so a long version truncates instead of
-       squeezing the title out of the header. */
+    /*
+     * Capped at 30% of the row so a long version truncates instead of
+     * squeezing the title out of the header.
+     */
     return (
       <EllipsisTooltip
         className={mergeClasses(
@@ -110,9 +114,11 @@ export const ItemHeader: FC<ItemHeaderProps> = ({
     >
       <h3
         className={mergeClasses(
-          /* `shrink` + `min-w-0` (not `flex-1`) so the title keeps its natural
-             width and the postfix stays next to it, while still giving way to
-             an ellipsis when the row is too narrow. */
+          /*
+           * `shrink` + `min-w-0` (not `flex-1`) so the title keeps its natural
+           * width and the postfix stays next to it, while still giving way to
+           * an ellipsis when the row is too narrow.
+           */
           shouldTruncateTitle ? 'min-w-0 shrink' : 'shrink-0 whitespace-nowrap',
           titleClassName,
           styles.title,

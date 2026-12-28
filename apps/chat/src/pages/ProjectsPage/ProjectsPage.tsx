@@ -69,8 +69,10 @@ const ProjectsPage: FC = () => {
     [navigate],
   );
 
-  /* The context pins optimistically and rolls back on failure; only the
-   * error is left to report. */
+  /*
+   * The context pins optimistically and rolls back on failure; only the
+   * error is left to report.
+   */
   const handleTogglePin = useCallback(
     async (id: string, isPinned: boolean) => {
       try {

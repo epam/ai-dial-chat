@@ -83,9 +83,11 @@ export const HeaderManageSlot: FC<HeaderManageSlotProps> = ({
         />
       );
     }
-    /* A destructive entry keeps the weight the menu gave it: dropping the
+    /*
+     * A destructive entry keeps the weight the menu gave it: dropping the
      * danger styling on the way to the row would quietly make Delete look
-     * like Edit. */
+     * like Edit.
+     */
     const ButtonComponent = danger ? DangerButton : NeutralButton;
     return (
       <ButtonComponent
@@ -133,9 +135,11 @@ export const HeaderManageSlot: FC<HeaderManageSlotProps> = ({
     if (isShareInActionRow || !shareOverlay || !shouldShowShareAction) {
       return menu;
     }
-    /* With Share inside the menu, its popover is anchored to this trigger
+    /*
+     * With Share inside the menu, its popover is anchored to this trigger
      * instead: the entry that opens it is unmounted by the time the popover
-     * appears, so it has no node of its own to hang from. */
+     * appears, so it has no node of its own to hang from.
+     */
     return (
       <Dropdown
         placement="bottom-end"

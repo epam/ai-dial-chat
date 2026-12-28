@@ -13,10 +13,12 @@ import {
   publishedRevision,
 } from './managed-stack.fixtures';
 
-/* These tests run on the real 1.2.0 contract: the welcome text, the usage
+/*
+ * These tests run on the real 1.2.0 contract: the welcome text, the usage
  * threshold and features.usageLimitsControl, its only managed feature. The
  * announcement and celebration keys are covered by
- * managed-content-activation.spec.ts. */
+ * managed-content-activation.spec.ts.
+ */
 
 const ACTIVE = {
   MANAGED_CONFIG_MODE: 'active',
@@ -354,8 +356,10 @@ describe('managed configuration activation', () => {
       ).resolves.toBe(false);
     });
 
-    /* The explicit variable supplies the configured bit, so it wins over a
-     * published off; the dev rollout removes it when the feature is activated. */
+    /*
+     * The explicit variable supplies the configured bit, so it wins over a
+     * published off; the dev rollout removes it when the feature is activated.
+     */
     it('lets an explicit environment true override a published enabled: false', async () => {
       const { service } = await featureStack(
         { enabled: false },

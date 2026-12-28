@@ -22,3 +22,19 @@ if (!('IntersectionObserver' in globalThis)) {
   globalThis.IntersectionObserver =
     NoopIntersectionObserver as unknown as typeof IntersectionObserver;
 }
+
+/*
+ * jsdom does not implement Blob.prototype.arrayBuffer(), which every browser
+ * the lib targets has; polyfill it with FileReader so the content check runs
+ * the same code path as in production.
+ */
+if (typeof Blob !== 'undefined' && !Blob.prototype.arrayBuffer) {
+  Blob.prototype.arrayBuffer = function (): Promise<ArrayBuffer> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsArrayBuffer(this);
+    });
+  };
+}

@@ -288,8 +288,10 @@ export const ContentTab: FC<ContentTabProps> = ({
         aria-labelledby={hasFileChoice ? fileSelectorTriggerId : undefined}
         className={mergeClasses(
           'relative grid min-w-0 shrink-0 grid-cols-1 text-start',
-          /* Viewport-based viewers still get a full tab-height surface, but
-           * it scrolls with the description instead of shrinking below it. */
+          /*
+           * Viewport-based viewers still get a full tab-height surface, but
+           * it scrolls with the description instead of shrinking below it.
+           */
           filePreviewContent != null && 'min-h-full',
         )}
       >

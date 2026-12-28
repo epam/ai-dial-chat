@@ -3,8 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AttachmentContentType } from '../../../types/attachment-canvas';
 import { AttachmentCanvasBody } from '../AttachmentCanvasBody';
 
-/* Uses the real `MarkdownRenderer` (the main spec mocks it) so the assertion
- * covers the whole chain down to the rendered code-block buttons. */
+/*
+ * Uses the real `MarkdownRenderer` (the main spec mocks it) so the assertion
+ * covers the whole chain down to the rendered code-block buttons.
+ */
 describe('AttachmentCanvasBody markdown code-block labels', () => {
   afterEach(() => {
     vi.restoreAllMocks();

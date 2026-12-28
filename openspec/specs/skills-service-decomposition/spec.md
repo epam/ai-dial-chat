@@ -66,7 +66,7 @@ No skills sub-service SHALL inject `ShareService`, `ShareInvitationService`, `Sh
 - **THEN** it does not inject any skills service — no verified consumer need exists for publish to look up skill details in this change
 
 ### Requirement: Module composition
-`SkillsModule` SHALL explicitly register `SkillsController` as its controller and `SkillsService`, `SkillsListingService`, `SkillsLookupService`, `SkillsPackageService`, `SkillsDownloadService`, `SkillsUploadService`, `SkillsMutationService`, `SkillArchiveUploadInterceptor`, `SkillsArchiveExtractionService`, `SkillsManifestImportService`, and `SkillsImportService` as providers, configure `MulterModule.registerAsync` with memory storage and limits from `SKILL_FILE_UPLOAD_MAX_BYTES`/`SKILL_UPLOAD_MAX_FILES`, and SHALL be registered in `apps/chat-api/src/app/app.module.ts`.
+`SkillsModule` SHALL explicitly register `SkillsController` as its controller and `SkillsService`, `SkillsListingService`, `SkillsLookupService`, `SkillsPackageService`, `SkillsDownloadService`, `SkillsUploadService`, `SkillsMutationService`, `SkillArchiveUploadInterceptor`, `SkillsArchiveExtractionService`, `SkillsManifestImportService`, and `SkillsImportService` as providers. It SHALL configure skill multipart uploads through `MemoryUploadModule.registerAsync` from `apps/chat-api/src/http/`, passing a `ConfigService`-backed factory that returns only the limits. `fileSize` and `fieldSize` SHALL be set to `SKILL_FILE_UPLOAD_MAX_BYTES` (default 1048576), and `files` SHALL be set to `SKILL_UPLOAD_MAX_FILES` (default 100). The adapter SHALL supply `memoryStorage()` and these limits through NestJS's `MulterModule.registerAsync`. Only skill create, update and single-file upload SHALL use `MemoryFilesUploadInterceptor()` and `MemoryFileUploadInterceptor('file')`, which delegate to NestJS's `AnyFilesInterceptor()` and `FileInterceptor('file')`, so NestJS's default limits, prototype-poisoning rejection, error mapping and cleanup keep applying. `POST /api/v1/skills/import` SHALL keep disk staging through `SkillArchiveUploadInterceptor`. No file under `apps/chat-api/src/skills/` SHALL import `@nestjs/platform-express` or `multer`. `SkillsModule` SHALL be registered in `apps/chat-api/src/app/app.module.ts`.
 
 #### Scenario: SkillsModule is registered in AppModule
 - **WHEN** `AppModule`'s `imports` array is inspected
@@ -75,6 +75,11 @@ No skills sub-service SHALL inject `ShareService`, `ShareInvitationService`, `Sh
 #### Scenario: SkillsPackageService is registered but not exported
 - **WHEN** `SkillsModule`'s provider/export lists are inspected
 - **THEN** `SkillsPackageService` is a provider but is absent from `SkillsModule`'s `exports` array
+
+#### Scenario: Skill uploads keep NestJS's multipart guarantees through the adapter
+- **WHEN** `SkillsModule`'s `imports` array is inspected
+- **THEN** it uses `MemoryUploadModule.registerAsync(...)` with a limits-only factory, and the adapter supplies memory storage through NestJS
+- **AND** a skill create request with more files than `SKILL_UPLOAD_MAX_FILES`, a file larger than `SKILL_FILE_UPLOAD_MAX_BYTES`, more than 1000 parts, or a field named `__proto__[x]` is rejected with the same status and message as before this change
 
 ### Requirement: Skills domain has no pre-split baseline to preserve
 Unlike `deployments-toolsets-service-decomposition` (a refactor of an existing monolithic service with a pre-split baseline to preserve), the skills domain SHALL be authored directly as a facade-plus-focused-services domain with no pre-existing monolithic implementation to compare against.

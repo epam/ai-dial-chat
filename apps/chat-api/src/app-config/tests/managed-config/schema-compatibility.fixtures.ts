@@ -10,8 +10,10 @@ import { createStudioAjv } from './studio-contract.fixtures';
  * proof; review stays responsible for semantics.
  */
 
-/* Keywords that never change which payloads are valid. `$id` embeds the
- * version, so it differs between any two versions. */
+/*
+ * Keywords that never change which payloads are valid. `$id` embeds the
+ * version, so it differs between any two versions.
+ */
 const ANNOTATION_KEYWORDS = new Set([
   'title',
   'description',
@@ -21,8 +23,10 @@ const ANNOTATION_KEYWORDS = new Set([
   '$id',
 ]);
 
-/* The policy members of a feature state; adding one is always MAJOR, because
- * a reader that ignores it would silently weaken the policy. */
+/*
+ * The policy members of a feature state; adding one is always MAJOR, because
+ * a reader that ignores it would silently weaken the policy.
+ */
 const FEATURE_POLICY_POINTER = '/$defs/featureState/properties';
 
 const stripAnnotations = (node: unknown, key = ''): unknown => {

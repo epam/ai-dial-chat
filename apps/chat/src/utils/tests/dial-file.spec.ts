@@ -172,8 +172,10 @@ describe('project context file URLs', () => {
     );
   });
 
-  /* Regression: a plain locator lost everything after `#` to fragment
-   * stripping, so the canvas asked for `files/Plan%20` and got 400. */
+  /*
+   * Regression: a plain locator lost everything after `#` to fragment
+   * stripping, so the canvas asked for `files/Plan%20` and got 400.
+   */
   it('keeps a `#` in a file name instead of reading it as a fragment', () => {
     const attachment = makeAttachment({
       name: 'Plan #2.md',
@@ -232,8 +234,10 @@ describe('project context file URLs', () => {
           '/api/v1/projects/projects%2Fbucket-1%2Fsupport/artifacts/Q4%20deck.pptx',
       },
     ],
-    /* `files` is a name DIAL Core reserves, so no project path holds a `files`
-     * segment and the first one always ends the project id. */
+    /*
+     * `files` is a name DIAL Core reserves, so no project path holds a `files`
+     * segment and the first one always ends the project id.
+     */
     [
       'ends the project id at the first files segment',
       {

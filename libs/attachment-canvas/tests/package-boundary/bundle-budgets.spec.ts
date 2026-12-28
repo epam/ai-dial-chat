@@ -72,8 +72,10 @@ describe('entry static JavaScript closure size budget', () => {
   );
 
   it('stays within the eager-entry raw size budget', () => {
-    /* Raised from 69_000: the full-width toggle in the canvas header and its
-     * provider state (Issue #10139); measured at 69,286. */
+    /*
+     * Raised from 69_000: the full-width toggle in the canvas header and its
+     * provider state (Issue #10139); measured at 69,286.
+     */
     expect(raw).toBeLessThanOrEqual(69_500);
   });
 

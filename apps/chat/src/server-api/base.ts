@@ -1,4 +1,8 @@
-import { BUDGET_HEADER } from '@epam/ai-dial-chat-hooks/utils';
+import type { ChatStreamCsrfRecovery } from '@epam/ai-dial-chat-hooks/conversation';
+import {
+  BUDGET_HEADER,
+  type CsrfRefreshOutcome,
+} from '@epam/ai-dial-chat-hooks/utils';
 import { getSelectedBudget } from './budget-header';
 
 export enum ApiEndpoints {
@@ -153,6 +157,35 @@ export const refreshCsrfToken = (): Promise<CsrfRefreshResult> => {
     csrfRefreshPromise = null;
   });
   return csrfRefreshPromise;
+};
+
+/*
+ * Adapts the enum-based `CsrfRefreshResult` to the plain-literal `CsrfRefreshOutcome` the
+ * `libs/chat-hooks` transports take, so the lib never imports an app-owned enum.
+ */
+export const refreshCsrfTokenOutcome =
+  async (): Promise<CsrfRefreshOutcome> => {
+    const result = await refreshCsrfToken();
+    if (result.status === CsrfRefreshStatus.Ok) {
+      return { status: 'ok', token: result.token };
+    }
+    return {
+      status:
+        result.status === CsrfRefreshStatus.Unauthorized
+          ? 'unauthorized'
+          : 'failed',
+    };
+  };
+
+/*
+ * The CSRF recovery the completion/stop transports (`createChatStreamApi`) take, for ordinary
+ * and project conversations alike.
+ */
+export const chatStreamCsrfRecovery: ChatStreamCsrfRecovery = {
+  refreshCsrfToken: refreshCsrfTokenOutcome,
+  isInvalidCsrfErrorBody,
+  notifyUnauthorized,
+  createUnauthorizedError: (url) => new UnauthorizedError(url),
 };
 
 // Type guard for validating response structure

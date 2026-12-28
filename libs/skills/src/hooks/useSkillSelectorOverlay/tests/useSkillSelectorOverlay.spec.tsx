@@ -23,10 +23,12 @@ const baseOptions: UseSkillSelectorOverlayOptions = {
   detailsPanelComponent: () => null,
 };
 
-/* `renderMenu`/`renderOverlay` return a `<FavoriteSkillsPanel>` element; the
-   panel's own rendering/interaction is out of this hook's scope, so calling
-   its `onSelect` prop directly exercises the hook's selection wiring without
-   mounting the panel. */
+/*
+ * `renderMenu`/`renderOverlay` return a `<FavoriteSkillsPanel>` element; the
+ * panel's own rendering/interaction is out of this hook's scope, so calling
+ * its `onSelect` prop directly exercises the hook's selection wiring without
+ * mounting the panel.
+ */
 const getOnSelect = (
   element: ReactElement,
 ): ((item: { id: string; name: string }) => void) =>
@@ -653,8 +655,10 @@ describe('useSkillSelectorOverlay', () => {
 
       const firstSeed = result.current.seedSkillMentions;
 
-      /* Same options, new object identity — mirrors a host re-render caused
-         by something unrelated to skills (e.g. a route change). */
+      /*
+       * Same options, new object identity — mirrors a host re-render caused
+       * by something unrelated to skills (e.g. a route change).
+       */
       rerender({ ...baseOptions });
 
       expect(result.current.seedSkillMentions).toBe(firstSeed);

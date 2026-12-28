@@ -21,8 +21,10 @@ describe('AppConfigService', () => {
   describe('managed classification', () => {
     const MANAGED_FIELDS = ['management'] as const;
 
-    /* Resolves every client-config field and every feature flag through the
-     * real ENV chain, without the time-dependent metadata. */
+    /*
+     * Resolves every client-config field and every feature flag through the
+     * real ENV chain, without the time-dependent metadata.
+     */
     const snapshotResolution = async (env: RawEnvironment) => {
       const { service } = buildResolutionStack(env);
       const contexts = [
@@ -123,13 +125,15 @@ describe('AppConfigService', () => {
           snapshotResolution(env),
         );
 
-        expect(CONFIG_DEFINITIONS.filter(isManagedKey)).toHaveLength(15);
+        expect(CONFIG_DEFINITIONS.filter(isManagedKey)).toHaveLength(17);
         expect(stripped).toEqual(withMetadata);
       },
     );
 
-    /* The managed bounds (50 hints, title 100, description 500) apply only to
-     * published values; environment admission keeps its own rules. */
+    /*
+     * The managed bounds (50 hints, title 100, description 500) apply only to
+     * published values; environment admission keeps its own rules.
+     */
     it('does not bound environment onboarding hints by the managed contract', async () => {
       vi.spyOn(console, 'info').mockImplementation(() => undefined);
       const hints = Array.from({ length: 60 }, (_, index) => ({

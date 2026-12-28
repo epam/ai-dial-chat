@@ -5,8 +5,10 @@ import { QUOTATIONS_CLASS } from '../../../constants/public-class-names';
 import type { AnnotationGroup } from '../../../utils/group-annotations-by-source';
 import { CitationCard } from '../CitationCard';
 
-/* jsdom has no layout; report every table as wider than its scroll container
- * so `MarkdownTable` exposes its labelled scroll region. */
+/*
+ * jsdom has no layout; report every table as wider than its scroll container
+ * so `MarkdownTable` exposes its labelled scroll region.
+ */
 const mockOverflowingTables = () => {
   vi.spyOn(HTMLDivElement.prototype, 'scrollWidth', 'get').mockReturnValue(400);
   vi.spyOn(HTMLDivElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
@@ -234,10 +236,12 @@ describe('CitationCard', () => {
     expect(onOpenInBrowser).toHaveBeenCalledWith(group.annotations[0]);
   });
 
-  /* The quoted excerpt is line-clamped, so its overflow is hidden — an
+  /*
+   * The quoted excerpt is line-clamped, so its overflow is hidden — an
    * unbreakable URL that cannot wrap gets cut off at the card's edge. Wrapping
    * inside the quote comes from `MarkdownRenderer`'s own base classes and is
-   * asserted in its spec; the title below is rendered by this component. */
+   * asserted in its spec; the title below is rendered by this component.
+   */
   it('keeps a long unbroken title wrappable', () => {
     const group = makeGroup(
       1,
@@ -254,8 +258,10 @@ describe('CitationCard', () => {
   });
 });
 
-/* jsdom does no layout, so `scrollHeight`/`clientHeight` are both 0 unless a
- * test stubs them to simulate a quote that overflows its line clamp. */
+/*
+ * jsdom does no layout, so `scrollHeight`/`clientHeight` are both 0 unless a
+ * test stubs them to simulate a quote that overflows its line clamp.
+ */
 const stubQuoteOverflow = (overflowing: boolean) => {
   const scrollHeight = vi
     .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')

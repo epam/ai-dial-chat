@@ -743,10 +743,12 @@ describe('updateApplication + GET .../details cache interaction (regression)', (
     const [, , { body: sentBody }] =
       sdkClient.saveCustomApplication.mock.calls[0];
     expect(sentBody.application_properties).toEqual(updatedProperties);
-    // The hoist bug used to lift `features` to the top level, stripping it
-    // from application_properties before it reached DIAL Core. The top-level
-    // `features` seen here comes only from the Quick-App skills_supported
-    // force-set, not from a hoist of application_properties.features.
+    /*
+     * The hoist bug used to lift `features` to the top level, stripping it
+     * from application_properties before it reached DIAL Core. The top-level
+     * `features` seen here comes only from the Quick-App skills_supported
+     * force-set, not from a hoist of application_properties.features.
+     */
     expect(sentBody.features).toEqual({ skills_supported: true });
     expect(sentBody.application_properties.features).toEqual({
       timestamp: false,
@@ -803,8 +805,10 @@ describe('updateApplication + GET .../details cache interaction (regression)', (
       applicationProperties: freshProperties,
     });
 
-    // 3. Immediately re-open Edit: must NOT return the 60 s-cached, pre-save
-    // snapshot populated in step 1.
+    /*
+     * 3. Immediately re-open Edit: must NOT return the 60 s-cached, pre-save
+     * snapshot populated in step 1.
+     */
     sdkClient.getApplication.mockResolvedValueOnce(
       okResponse({ id, application_properties: freshProperties }),
     );
@@ -818,8 +822,10 @@ describe('updateApplication + GET .../details cache interaction (regression)', (
     expect(fresh.applicationDetails?.applicationProperties).toEqual(
       freshProperties,
     );
-    // A cache hit would have returned `cached`'s value without a second
-    // getApplication call — this proves the cache was actually invalidated.
+    /*
+     * A cache hit would have returned `cached`'s value without a second
+     * getApplication call — this proves the cache was actually invalidated.
+     */
     expect(sdkClient.getApplication).toHaveBeenCalledTimes(2);
   });
 

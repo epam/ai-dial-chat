@@ -21,7 +21,7 @@
  *   --limit  maximum specs listed (default 30), ranked by changed files
  * Under GitHub Actions (GITHUB_ACTIONS=true) it emits ::warning annotations on
  * each spec and appends a Markdown table to $GITHUB_STEP_SUMMARY.
- * Tests: scripts/spec-impact.spec.mjs (`npm run validate:specs:test`)
+ * Tests: scripts/spec-impact.spec.mjs (`node --test scripts/spec-impact.spec.mjs`)
  */
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';

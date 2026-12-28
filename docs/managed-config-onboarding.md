@@ -106,9 +106,19 @@ upload body as it is (`appId`, `schemaVersion`, `schema`).
 | `1.1.0` | The announcements and the celebrations                                                 |
 | `1.2.0` | The welcome text, the File Manager tabs, the usage values and the usage-limits control |
 | `1.3.0` | Eight tour targets in the project view and the scheduled task form                     |
+| `1.4.0` | The account menu application and resource lists                                        |
+| `1.4.1` | Names sections for the Configuration tab; no new keys                                  |
 
 Each version includes everything before it. The keys behind each step are in
 [managed-config-schema.md](managed-config-schema.md#rollout).
+
+Deploy a Chat build that supports a version before anyone publishes against
+it: a build that does not pin the version rejects the revision and keeps the
+previous one until it goes stale. For `1.4.1` the steps are: deploy the build,
+upload `ai-dial-chat-1.4.1.json`, then republish the current content once with
+**Change schema version** set to `1.4.1` to see the sections on the
+**Configuration** tab (the **Edit** form does not use them yet). To roll back,
+publish against `1.4.0` first, then deploy the older build.
 
 ### Upload it in Studio
 
@@ -158,6 +168,7 @@ env:
   # 'onboarding.hints,announcement.title,announcement.description,announcement.items,ui.activeEventId,ui.celebrationsEnabledByDefault,ui.celebrationDelivery.mode,ui.celebrationDelivery.revision,ui.celebrationDelivery.externalScenes,ui.celebrationDelivery.externalEvents'
   # With schema 1.2.0, add for example:
   # 'welcomeScreen.description,fileManager.availableTabs,usageLimits.warningThresholdPercent,usageLimits.spendingLimitsMode,features.usageLimitsControl'
+  # With schema 1.4.0, add both together: 'accountMenu.applications,accountMenu.resources'
 # secret: MANAGED_CONFIG_API_KEY
 ```
 
@@ -175,26 +186,31 @@ Before you merge the values, check every line:
       `UI_EVENT: "none"`, keeps the environment value, and the published one
       is ignored.
 - [ ] The four `ui.celebrationDelivery.*` keys are all listed or none is.
+- [ ] `accountMenu.applications` and `accountMenu.resources` are both listed or
+      neither is. A list that `CUSTOM_CLIENT_VARIABLES` already carries under
+      `launchpad.accountMenu` keeps winning: remove it from there.
 - [ ] `features.usageLimitsControl` is listed only as described in
       [managed-config-schema.md](managed-config-schema.md#rollout).
 
-| Managed key                             | Environment variable to remove           |
-| --------------------------------------- | ---------------------------------------- |
-| `onboarding.hints`                      | `ONBOARDING_HINTS`                       |
-| `announcement.title`                    | `ANNOUNCEMENT_TITLE`                     |
-| `announcement.description`              | `ANNOUNCEMENT_DESCRIPTION`               |
-| `announcement.items`                    | `ANNOUNCEMENTS`                          |
-| `ui.activeEventId`                      | `UI_EVENT`                               |
-| `ui.celebrationsEnabledByDefault`       | `UI_EVENT_ENABLED_BY_DEFAULT`            |
-| `ui.celebrationDelivery.mode`           | `UI_EVENT_DELIVERY_MODE`                 |
-| `ui.celebrationDelivery.revision`       | `UI_EVENT_DELIVERY_REVISION`             |
-| `ui.celebrationDelivery.externalScenes` | `UI_EVENT_EXTERNAL_SCENES`               |
-| `ui.celebrationDelivery.externalEvents` | `UI_EVENT_EXTERNAL_EVENTS`               |
-| `welcomeScreen.description`             | `WELCOME_SCREEN_DESCRIPTION`             |
-| `fileManager.availableTabs`             | `FILE_MANAGER_AVAILABLE_TABS`            |
-| `usageLimits.warningThresholdPercent`   | `USAGE_LIMITS_WARNING_THRESHOLD_PERCENT` |
-| `usageLimits.spendingLimitsMode`        | `SPENDING_LIMITS_MODE`                   |
-| `features.usageLimitsControl`           | `USAGE_LIMITS_CONTROL_ENABLED`           |
+| Managed key                             | Environment variable to remove                                            |
+| --------------------------------------- | ------------------------------------------------------------------------- |
+| `onboarding.hints`                      | `ONBOARDING_HINTS`                                                        |
+| `announcement.title`                    | `ANNOUNCEMENT_TITLE`                                                      |
+| `announcement.description`              | `ANNOUNCEMENT_DESCRIPTION`                                                |
+| `announcement.items`                    | `ANNOUNCEMENTS`                                                           |
+| `ui.activeEventId`                      | `UI_EVENT`                                                                |
+| `ui.celebrationsEnabledByDefault`       | `UI_EVENT_ENABLED_BY_DEFAULT`                                             |
+| `ui.celebrationDelivery.mode`           | `UI_EVENT_DELIVERY_MODE`                                                  |
+| `ui.celebrationDelivery.revision`       | `UI_EVENT_DELIVERY_REVISION`                                              |
+| `ui.celebrationDelivery.externalScenes` | `UI_EVENT_EXTERNAL_SCENES`                                                |
+| `ui.celebrationDelivery.externalEvents` | `UI_EVENT_EXTERNAL_EVENTS`                                                |
+| `welcomeScreen.description`             | `WELCOME_SCREEN_DESCRIPTION`                                              |
+| `fileManager.availableTabs`             | `FILE_MANAGER_AVAILABLE_TABS`                                             |
+| `usageLimits.warningThresholdPercent`   | `USAGE_LIMITS_WARNING_THRESHOLD_PERCENT`                                  |
+| `usageLimits.spendingLimitsMode`        | `SPENDING_LIMITS_MODE`                                                    |
+| `features.usageLimitsControl`           | `USAGE_LIMITS_CONTROL_ENABLED`                                            |
+| `accountMenu.applications`              | `CUSTOM_CLIENT_VARIABLES` (its `launchpad.accountMenu.applications` list) |
+| `accountMenu.resources`                 | `CUSTOM_CLIENT_VARIABLES` (its `launchpad.accountMenu.resources` list)    |
 
 Then roll out in steps:
 

@@ -53,8 +53,10 @@ export const validateManagedRuntimeEnvironment = (
   const activeKeys = config.MANAGED_CONFIG_ACTIVE_KEYS ?? [];
   const errors: string[] = [];
 
-  /* Outside `active` the key list is ignored (ManagedRuntimeService warns),
-   * so turning the mode back is a one-variable rollback. */
+  /*
+   * Outside `active` the key list is ignored (ManagedRuntimeService warns),
+   * so turning the mode back is a one-variable rollback.
+   */
   if (mode === ManagedConfigMode.Off) {
     return errors;
   }

@@ -3,9 +3,11 @@ import { IsString, Matches } from 'class-validator';
 import { APP_ID_PATTERN } from '../../config/env/env-patterns';
 
 export class GetClientConfigDto {
-  /* The format check only; whether this deployment serves the identifier
+  /*
+   * The format check only; whether this deployment serves the identifier
    * (`CLIENT_CONFIG_APP_IDS`) is checked by AppConfigService. A repeated
-   * parameter arrives as an array and fails `@IsString`. */
+   * parameter arrives as an array and fails `@IsString`.
+   */
   @IsString()
   @Matches(APP_ID_PATTERN, {
     message:

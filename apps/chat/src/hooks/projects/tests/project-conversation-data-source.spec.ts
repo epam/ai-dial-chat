@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectsI18nKeys } from '../../../constants/translation-keys';
+import { setCsrfToken } from '../../../server-api/base';
 import {
   attachToProjectGeneration,
   deleteProjectConversation,
@@ -46,6 +47,35 @@ describe('createProjectConversationDataSource', () => {
       `/api/v1/projects/${encodeURIComponent(PROJECT_ID)}/conversations/completions/stop`,
       expect.objectContaining({ method: 'POST', credentials: 'include' }),
     );
+  });
+
+  it('refreshes a stale CSRF token and replays a project stop request once', async () => {
+    setCsrfToken('stale-token');
+    const fetchMock = vi.fn(
+      async (url: string, init?: { headers?: Record<string, string> }) => {
+        if (url === '/api/v1/auth/me') {
+          return new Response('{}', {
+            status: 200,
+            headers: { 'x-csrf-token': 'fresh-token' },
+          });
+        }
+        if (init?.headers?.['X-CSRF-Token'] === 'stale-token') {
+          return new Response(
+            JSON.stringify({ code: 'CSRF_INVALID', statusCode: 403 }),
+            { status: 403 },
+          );
+        }
+        return new Response(null, { status: 204 });
+      },
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await create().transport.stopCompletion({ generationId: 'g1', path: PATH });
+
+    const stopUrl = `/api/v1/projects/${encodeURIComponent(PROJECT_ID)}/conversations/completions/stop`;
+    const stopCalls = fetchMock.mock.calls.filter(([url]) => url === stopUrl);
+    expect(stopCalls).toHaveLength(2);
+    expect(stopCalls[1][1]?.headers?.['X-CSRF-Token']).toBe('fresh-token');
   });
 
   it('reads, saves, deletes and attaches through the project requests', async () => {

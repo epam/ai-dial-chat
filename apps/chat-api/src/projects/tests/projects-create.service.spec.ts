@@ -57,6 +57,23 @@ const readParts = async (formData: FormData) =>
   );
 
 describe('ProjectsCreateService', () => {
+  it('uses the configured instructions limit and defaults to 32000', () => {
+    const input = { name: 'p', instructions: 'a'.repeat(100000) };
+    expect(
+      captureError(() => makeService().validateAndBuild(input, [])).getStatus(),
+    ).toBe(400);
+    const service = makeService({ PROJECT_INSTRUCTIONS_MAX_LENGTH: 100000 });
+    expect(() => service.validateAndBuild(input, [])).not.toThrow();
+    expect(
+      captureError(() =>
+        service.validateAndBuild(
+          { ...input, instructions: input.instructions + '!' },
+          [],
+        ),
+      ).getStatus(),
+    ).toBe(400);
+  });
+
   describe('valid requests', () => {
     it('builds a single PROJECT.md part for a name-only project', async () => {
       const result = makeService().validateAndBuild({ name: 'Handbook' }, []);

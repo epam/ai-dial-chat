@@ -51,6 +51,29 @@ describe('useOfflineCredentialsGate', () => {
     expect(getOfflineCredentialsMock).toHaveBeenCalledOnce();
   });
 
+  it('sends no request while it is disabled and checks once it is enabled', async () => {
+    getOfflineCredentialsMock.mockResolvedValue({
+      available: true,
+      connected: true,
+    });
+
+    const { result, rerender } = renderHook(
+      ({ isEnabled }) =>
+        useOfflineCredentialsGate({ offlineCredentialsClient, isEnabled }),
+      { initialProps: { isEnabled: false } },
+    );
+
+    expect(getOfflineCredentialsMock).not.toHaveBeenCalled();
+    expect(result.current.status).toBe(OfflineCredentialsGateStatus.Checking);
+
+    rerender({ isEnabled: true });
+
+    await waitFor(() =>
+      expect(result.current.status).toBe(OfflineCredentialsGateStatus.Hidden),
+    );
+    expect(getOfflineCredentialsMock).toHaveBeenCalledOnce();
+  });
+
   it('reports Hidden when already connected', async () => {
     getOfflineCredentialsMock.mockResolvedValue({
       available: true,

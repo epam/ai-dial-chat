@@ -8,8 +8,10 @@ import {
   type CelebrationSceneDto,
 } from '@epam/ai-dial-chat-api-client';
 
-/* DTO fixtures in the shape `GET /api/v1/celebrations*` serves, matching the
-   BFF fixtures in apps/chat-api/src/celebrations/tests/fixtures/. */
+/*
+ * DTO fixtures in the shape `GET /api/v1/celebrations*` serves, matching the
+ * BFF fixtures in apps/chat-api/src/celebrations/tests/fixtures/.
+ */
 
 export const SNOWMAN_DESKTOP_ID = 'snowman-delivery.desktop.c574a799b1e315fe';
 export const SNOWMAN_MOBILE_ID = 'snowman-delivery.mobile.70baf6daf3401deb';

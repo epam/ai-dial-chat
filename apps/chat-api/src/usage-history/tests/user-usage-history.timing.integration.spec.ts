@@ -201,7 +201,6 @@ describe('UserUsageHistoryController request timing (integration)', () => {
     expect(sent.map((recorded) => recorded.path)).toEqual([
       '/v1/queries/entities/schema/user_usage_hourly',
       '/v1/queries/execute',
-      '/v1/queries/execute',
     ]);
     const after = await getPhases();
     expect(after.analytics.count - before.analytics.count).toBe(1);

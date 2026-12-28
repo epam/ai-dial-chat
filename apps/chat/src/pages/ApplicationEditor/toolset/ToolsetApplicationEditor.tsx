@@ -147,8 +147,10 @@ const ToolsetApplicationEditor: FC = () => {
 
   const routeToolsetId = searchParams.get(EditorQuery.Id) ?? '';
   const isEditMode = Boolean(routeToolsetId);
-  /* The page boundary gates opening the create form; this re-check blocks a
-   * create whose permission was lost while the form was open. */
+  /*
+   * The page boundary gates opening the create form; this re-check blocks a
+   * create whose permission was lost while the form was open.
+   */
   const creationDecision = useCatalogCreationDecision({
     type: CatalogCreationType.Toolset,
   });

@@ -1,6 +1,8 @@
-// Unit tests for the utilities stylesheet `vite-lib-tailwind-utilities.mjs`
-// appends to every publishable lib's dist/index.css.
-// Run: node --test tools/vite-lib-tailwind-utilities.spec.mjs
+/*
+ * Unit tests for the utilities stylesheet `vite-lib-tailwind-utilities.mjs`
+ * appends to every publishable lib's dist/index.css.
+ * Run: node --test tools/vite-lib-tailwind-utilities.spec.mjs
+ */
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

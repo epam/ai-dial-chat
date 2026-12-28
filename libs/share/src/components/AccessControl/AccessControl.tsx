@@ -64,8 +64,10 @@ export const AccessControl: FC<AccessControlProps> = ({
     ? ShareLinkAccess.Edit
     : ShareLinkAccess.View;
 
-  /* One choice out of the list, which the design marks with a trailing check;
-     the kit renders a checked `Check` item as a `menuitemradio`. */
+  /*
+   * One choice out of the list, which the design marks with a trailing check;
+   * the kit renders a checked `Check` item as a `menuitemradio`.
+   */
   const accessItems: DropdownItem[] = [
     { key: ShareLinkAccess.View, label: accessViewLabel },
     { key: ShareLinkAccess.Edit, label: accessEditLabel },
@@ -118,10 +120,12 @@ export const AccessControl: FC<AccessControlProps> = ({
         </p>
       </div>
       {canEditAccess ? (
-        /* The pill is the kit trigger restyled: its border, fill and label
-           colour come from the popover's custom properties, and its open
-           border follows `aria-expanded`. Open state is controlled so the
-           popover can close the menu on Escape without closing itself. */
+        /*
+         * The pill is the kit trigger restyled: its border, fill and label
+         * colour come from the popover's custom properties, and its open
+         * border follows `aria-expanded`. Open state is controlled so the
+         * popover can close the menu on Escape without closing itself.
+         */
         <InlineSelect
           items={accessItems}
           selectedKey={selectedAccess}

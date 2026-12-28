@@ -11,9 +11,11 @@ describe('preprocessLaTeX', () => {
       'returns the same string if no dollar signs are present',
       { content: 'This has LaTeX \\(x^2\\) and \\[y^2\\] but no dollars' },
     ],
-    /* \(...\)/\[...\] are left untouched here by design: micromark-extension-llm-math (aliased
+    /*
+     * \(...\)/\[...\] are left untouched here by design: micromark-extension-llm-math (aliased
      * in place of micromark-extension-math at the bundler level) parses them directly, so no
-     * string rewriting is needed. See MarkdownRenderer.spec.tsx for the end-to-end render check. */
+     * string rewriting is needed. See MarkdownRenderer.spec.tsx for the end-to-end render check.
+     */
     [
       'preserves valid inline LaTeX delimiters \\(...\\)',
       { content: 'This is inline LaTeX: \\(x^2 + y^2 = z^2\\)' },
@@ -317,10 +319,12 @@ y$ which spans lines`,
     expect(preprocessLaTeX('')).toBe('');
   });
 
-  /* [#8753](https://github.com/epam/ai-dial-chat/issues/8753), second failure: a currency-shaped opening delimiter was escaped on its
+  /*
+   * [#8753](https://github.com/epam/ai-dial-chat/issues/8753), second failure: a currency-shaped opening delimiter was escaped on its
    * own, which left its partner free to open the next span and shifted every pairing
    * along the line — `$0 < x$ and then $y \in H$` typeset the English words and printed
-   * both formulas as source. */
+   * both formulas as source.
+   */
   describe('a formula whose first character is a digit', () => {
     it.each([
       [
@@ -426,10 +430,12 @@ y$ which spans lines`,
     });
   });
 
-  /* [#8753](https://github.com/epam/ai-dial-chat/issues/8753), first failure: `remark-math` reads the rest of a line-leading `$$` fence
+  /*
+   * [#8753](https://github.com/epam/ai-dial-chat/issues/8753), first failure: `remark-math` reads the rest of a line-leading `$$` fence
    * as discardable meta and only closes on a line holding nothing but `$$`, so
    * `$$\begin{aligned}` … `\end{aligned}$$` lost the environment opener, never closed, and
-   * swallowed every heading and paragraph after it as raw LaTeX. */
+   * swallowed every heading and paragraph after it as raw LaTeX.
+   */
   describe('display math fences', () => {
     it.each([
       [

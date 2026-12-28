@@ -54,6 +54,7 @@ import {
 import {
   focusGroupFooter,
   getGroupFooterKey,
+  getFooterFocusState,
 } from '../../utils/group-footer-focus';
 import panelStyles from '../ConversationPanel/ConversationPanel.module.scss';
 import { RowRenderer } from '../RowRenderer/RowRenderer';
@@ -109,8 +110,6 @@ export const ConversationList: FC<ConversationListProps> = memo(
       draftLabel,
       showMoreLabel,
       showLessLabel,
-      seeAllLabel,
-      seeAllAriaLabel,
       expandProjectLabel,
       collapseProjectLabel,
     } = labels;
@@ -118,7 +117,6 @@ export const ConversationList: FC<ConversationListProps> = memo(
       projects: pinnedProjectGroups,
       onSelectProject,
       onSelectConversation: onSelectPinnedProjectConversation,
-      onSeeAll,
       onToggleProject,
       getActions: getProjectActions,
       onActionMenuOpen: onProjectActionMenuOpen,
@@ -394,11 +392,6 @@ export const ConversationList: FC<ConversationListProps> = memo(
       [projectIdByConversationId, onSelectPinnedProjectConversation],
     );
 
-    const handleSeeAll = useCallback(
-      (projectId: string) => onSeeAll?.(projectId),
-      [onSeeAll],
-    );
-
     const pinnedItems = useMemo(
       () => filteredItems.filter((item) => item.isPinned),
       [filteredItems],
@@ -457,8 +450,10 @@ export const ConversationList: FC<ConversationListProps> = memo(
       [groupLabels, pinnedItems, myChatsItems, sharedItems, organizationItems],
     );
 
-    /* A chat changes the rows only when it sits past a limit, so moving
-       between visible chats leaves them untouched. */
+    /*
+     * A chat changes the rows only when it sits past a limit, so moving
+     * between visible chats leaves them untouched.
+     */
     const getPastLimitId = useCallback(
       (id: string | undefined) => {
         if (!id || !groupLimits) return undefined;
@@ -514,6 +509,8 @@ export const ConversationList: FC<ConversationListProps> = memo(
               ...buildProjectRows(
                 project,
                 isProjectExpanded(project, searchQuery),
+                searchQuery,
+                activeConversationId,
               ),
             );
           }
@@ -551,6 +548,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
       pinnedProjectsLoadingCount,
       pinnedPlaceholderClassName,
       expandedGroups,
+      activeConversationId,
       searchQuery,
       groupLimits,
       pastLimitConversationId,
@@ -573,14 +571,12 @@ export const ConversationList: FC<ConversationListProps> = memo(
         const groupKey = getGroupFooterKey(event.target);
         if (groupKey == null) return;
         const footer = virtualRows.find(
-          (row) =>
-            row.kind === VirtualRowKind.GroupFooter &&
-            row.groupKey === groupKey,
+          (row) => getFooterFocusState(row)?.groupKey === groupKey,
         );
-        footerFocusRef.current =
-          footer?.kind === VirtualRowKind.GroupFooter
-            ? { groupKey, wasLimited: footer.isLimited }
-            : null;
+        const footerState = footer && getFooterFocusState(footer);
+        footerFocusRef.current = footerState
+          ? { groupKey, wasLimited: footerState.isLimited }
+          : null;
       },
       [virtualRows],
     );
@@ -593,15 +589,11 @@ export const ConversationList: FC<ConversationListProps> = memo(
       const pending = footerFocusRef.current;
       if (pending == null) return;
       const index = virtualRows.findIndex(
-        (row) =>
-          row.kind === VirtualRowKind.GroupFooter &&
-          row.groupKey === pending.groupKey,
+        (row) => getFooterFocusState(row)?.groupKey === pending.groupKey,
       );
       const footer = index < 0 ? undefined : virtualRows[index];
-      if (
-        footer?.kind === VirtualRowKind.GroupFooter &&
-        footer.isLimited === pending.wasLimited
-      ) {
+      const footerState = footer && getFooterFocusState(footer);
+      if (footerState && footerState.isLimited === pending.wasLimited) {
         /* The host has not flipped `isLimited` yet; wait for the render that does. */
         return;
       }
@@ -635,8 +627,10 @@ export const ConversationList: FC<ConversationListProps> = memo(
       lastScrolledIdRef.current = activeConversationId;
     }, [activeConversationId, groups, expandedGroups, virtualRows]);
 
-    /* Read at drag time so `onDragStart` keeps its identity across list
-       changes and `memo(ConversationRow)` is not defeated by it. */
+    /*
+     * Read at drag time so `onDragStart` keeps its identity across list
+     * changes and `memo(ConversationRow)` is not defeated by it.
+     */
     const virtualRowsRef = useRef(virtualRows);
     useEffect(() => {
       virtualRowsRef.current = virtualRows;
@@ -663,14 +657,11 @@ export const ConversationList: FC<ConversationListProps> = memo(
         activeProjectId,
         onSelectProject: handleSelectProject,
         onSelectProjectConversation: handleSelectProjectConversation,
-        onSeeAll: handleSeeAll,
         onToggleProject,
         getProjectActions,
         onProjectActionMenuOpen,
         showMoreLabel,
         showLessLabel,
-        seeAllLabel,
-        seeAllAriaLabel,
         expandProjectLabel,
         collapseProjectLabel,
         rowVariant,
@@ -707,14 +698,11 @@ export const ConversationList: FC<ConversationListProps> = memo(
         activeProjectId,
         handleSelectProject,
         handleSelectProjectConversation,
-        handleSeeAll,
         onToggleProject,
         getProjectActions,
         onProjectActionMenuOpen,
         showMoreLabel,
         showLessLabel,
-        seeAllLabel,
-        seeAllAriaLabel,
         expandProjectLabel,
         collapseProjectLabel,
         rowVariant,
@@ -735,8 +723,10 @@ export const ConversationList: FC<ConversationListProps> = memo(
       ],
     );
 
-    /* Patterns 2.0: "No [entities] found" answers a search or a filter;
-       "No [entities] yet" is for a list with neither applied. */
+    /*
+     * Patterns 2.0: "No [entities] found" answers a search or a filter;
+     * "No [entities] yet" is for a list with neither applied.
+     */
     const isNarrowed =
       searchQuery !== '' ||
       activeFilter !== FilterTab.All ||
@@ -748,9 +738,11 @@ export const ConversationList: FC<ConversationListProps> = memo(
       !showPinnedPlaceholder;
     const isNoResults = isListEmpty && isNarrowed;
     const isEmpty = isListEmpty && !isNarrowed;
-    /* A tab that alone narrows the list has no query to rephrase: the host can
-       say what belongs in that tab instead (Shared falls back to
-       `sharedEmptyDescription`). */
+    /*
+     * A tab that alone narrows the list has no query to rephrase: the host can
+     * say what belongs in that tab instead (Shared falls back to
+     * `sharedEmptyDescription`).
+     */
     const isTabOnlyNarrowed =
       isNoResults &&
       searchQuery === '' &&
@@ -810,10 +802,12 @@ export const ConversationList: FC<ConversationListProps> = memo(
     }, [isListShown, virtualRows, reportVisibleIds]);
 
     const getStatusMessage = (): string => {
-      /* The announcement follows what is on screen: nothing during the show
+      /*
+       * The announcement follows what is on screen: nothing during the show
        * delay, the loading text from the moment the skeleton is drawn until it
        * is gone. A fast load is never announced, and an empty or no-results
-       * message is not read while the skeleton still covers it. */
+       * message is not read while the skeleton still covers it.
+       */
       if (!showContent) return showSkeleton ? loadingLabel : '';
       if (showPinnedSkeleton) return pinnedProjectsLoadingLabel;
       if (isUpdatingTitles) return updatingTitlesLabel;
@@ -851,11 +845,13 @@ export const ConversationList: FC<ConversationListProps> = memo(
       );
     };
 
-    /* Loading, then the skeleton's minimum display time, defers the empty,
+    /*
+     * Loading, then the skeleton's minimum display time, defers the empty,
      * no-results and list states: an unloaded list is unknown, not empty. The
      * state that replaces the skeleton fades in as one block while the
      * skeleton fades out over it, so the slot is `relative` and carries no
-     * padding of its own (the root's padding stays outside it). */
+     * padding of its own (the root's padding stays outside it).
+     */
     const renderBody = () => (
       <div className="relative h-full">
         {showPlaceholder && (
@@ -883,8 +879,10 @@ export const ConversationList: FC<ConversationListProps> = memo(
           'flex-1 overflow-hidden px-3',
           panelStyles.list,
           typography?.fontClassName,
-          /* Indicator rows sit flush against the footer; the panel keeps its
-             vertical breathing room. */
+          /*
+           * Indicator rows sit flush against the footer; the panel keeps its
+           * vertical breathing room.
+           */
           rowVariant !== ConversationRowVariant.Indicator && 'py-1',
           className,
           CONVERSATION_PANEL_CLASS.list,

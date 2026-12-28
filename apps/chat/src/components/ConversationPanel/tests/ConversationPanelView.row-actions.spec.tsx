@@ -308,8 +308,10 @@ describe('ConversationPanelView', () => {
         'conversationPanel.duplicateError',
       ],
     ])('shows %s', async (_, code, expectedMessage) => {
-      /* The path names a visible model; the model the chat was switched to is
-       hidden, which only the server can see (#9183). */
+      /*
+       * The path names a visible model; the model the chat was switched to is
+       * hidden, which only the server can see (#9183).
+       */
       vi.mocked(useConversations).mockReturnValue({
         ...baseContextValue,
         conversations: [ordinary('conversations/bucket/visible-model__Chat')],

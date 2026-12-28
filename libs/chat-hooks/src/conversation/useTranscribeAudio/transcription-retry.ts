@@ -52,8 +52,10 @@ export const withTranscriptionRetry = async (
       ) {
         throw error;
       }
-      /* Surface rate limits and unavailability immediately so the composer
-       * can restore the draft instead of waiting through a provider cooldown. */
+      /*
+       * Surface rate limits and unavailability immediately so the composer
+       * can restore the draft instead of waiting through a provider cooldown.
+       */
       if ([429, 503].includes(response.status)) {
         throw new AudioTranscriptionError(AudioTranscriptionErrorReason.Busy);
       }

@@ -54,15 +54,18 @@ afterAll(() => {
 
 describe('publish-ready package artifact size', () => {
   it('stays within the OOXML-free compressed size budget', () => {
-    /* Raised from 75_000: the inline HTML widget's `loadKey` prop and its README rows
+    /*
+     * Raised from 75_000: the inline HTML widget's `loadKey` prop and its README rows
      * (Issue #9984); measured at 75,439.
      * Raised from 76_000: the full-width toggle, its labels and props, and the README's
-     * full-width section (Issue #10139); measured at 76,141. */
+     * full-width section (Issue #10139); measured at 76,141.
+     */
     expect(artifact.size).toBeLessThanOrEqual(76_500);
   });
 
   it('stays within the OOXML-free unpacked size budget', () => {
-    /* Raised from 231_000: the lazy resolveSourceText "View source" fetch (#9099) added ~100 bytes.
+    /*
+     * Raised from 231_000: the lazy resolveSourceText "View source" fetch (#9099) added ~100 bytes.
      * Raised from 231_500: the srcdoc host-document postMessage flow (#9193) added ~2.4 KB.
      * Raised from 234_000: visualizer SEND_MESSAGE support added ~2 KB, mostly the
      * README's `onVisualizerSendMessage` section (+1.2 KB); measured at 235,399.
@@ -116,7 +119,8 @@ describe('publish-ready package artifact size', () => {
      * Raised from 282_000: the `loadKey` prop and the README's stylesheet and field notes
      * for the same widget; measured at 282,485.
      * Raised from 283_000: the full-width toggle, its labels and props, and the README's
-     * full-width section (Issue #10139); measured at 285,046. */
+     * full-width section (Issue #10139); measured at 285,046.
+     */
     expect(artifact.unpackedSize).toBeLessThanOrEqual(285_500);
   });
 

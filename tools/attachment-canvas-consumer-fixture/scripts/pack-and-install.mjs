@@ -128,14 +128,14 @@ for (const [packageName, projectRoot] of packClosure) {
   }
 }
 
-// ---------------------------------------------------------------------------
 // Prepare private publish-ready copies of dist/, then npm pack them.
-// ---------------------------------------------------------------------------
 
-// On Windows, `npm` resolves to `npm.cmd`, a batch file the OS can only
-// execute through a shell (`spawnSync` fails with EINVAL otherwise) — every
-// argument here is a fixed literal or an absolute path this script itself
-// computed, never external input, so shell-string concatenation is safe.
+/*
+ * On Windows, `npm` resolves to `npm.cmd`, a batch file the OS can only
+ * execute through a shell (`spawnSync` fails with EINVAL otherwise) — every
+ * argument here is a fixed literal or an absolute path this script itself
+ * computed, never external input, so shell-string concatenation is safe.
+ */
 const packPublishReady = (projectRoot) => {
   const tmpRoot = mkdtempSync(resolve(tmpdir(), 'attachment-canvas-pack-'));
   try {
@@ -165,10 +165,10 @@ const packPublishReady = (projectRoot) => {
 
 const tarballPaths = [...packClosure.values()].map(packPublishReady);
 
-// ---------------------------------------------------------------------------
-// Install every tarball in one invocation, into this fixture's own
-// node_modules — never the workspace root's.
-// ---------------------------------------------------------------------------
+/*
+ * Install every tarball in one invocation, into this fixture's own
+ * node_modules — never the workspace root's.
+ */
 
 for (const packageName of packClosure.keys()) {
   rmSync(resolve(fixtureRoot, 'node_modules', packageName), {

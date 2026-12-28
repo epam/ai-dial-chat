@@ -178,8 +178,10 @@ describe('Header action-surface arrangement', () => {
         onRequestPublishHistory={onRequestPublishHistory}
       />,
     );
-    /* No Publish button to hover, so the Manage trigger has to keep the
-     * lookup alive or "Unpublish" could never resolve. */
+    /*
+     * No Publish button to hover, so the Manage trigger has to keep the
+     * lookup alive or "Unpublish" could never resolve.
+     */
     expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
     await userEvent.hover(screen.getByRole('button', { name: 'Manage' }));
     expect(onRequestPublishHistory).toHaveBeenCalled();
@@ -356,8 +358,10 @@ describe('Header — the last action standing', () => {
       />,
     );
 
-    /* Delete is the only entry, but the recipient count is what decides
-     * whether a second one joins it, so the trigger stays put. */
+    /*
+     * Delete is the only entry, but the recipient count is what decides
+     * whether a second one joins it, so the trigger stays put.
+     */
     expect(screen.getByRole('button', { name: 'Manage' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
   });
@@ -406,8 +410,10 @@ describe('Header — the last action standing', () => {
       />,
     );
 
-    /* Without a rule nothing resolves the history up front, so the entry
-     * could still be settling under a hover and the trigger holds. */
+    /*
+     * Without a rule nothing resolves the history up front, so the entry
+     * could still be settling under a hover and the trigger holds.
+     */
     expect(screen.getByRole('button', { name: 'Manage' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Unpublish' })).toBeNull();
   });
@@ -441,8 +447,10 @@ describe('Header — the last action standing', () => {
       />,
     );
 
-    /* Hovering settles the count at zero, so Delete is once again the only
-     * entry — and the trigger the pointer is on must not become it. */
+    /*
+     * Hovering settles the count at zero, so Delete is once again the only
+     * entry — and the trigger the pointer is on must not become it.
+     */
     await userEvent.hover(screen.getByRole('button', { name: 'Manage' }));
     await waitFor(() => expect(onFetchRecipientsCount).toHaveBeenCalled());
 
@@ -461,8 +469,10 @@ describe('Header — the last action standing', () => {
     );
 
     await openManage();
-    /* The host resolves the item's details and Download drops away, leaving
-     * a single entry behind — with the menu open, it stays an entry. */
+    /*
+     * The host resolves the item's details and Download drops away, leaving
+     * a single entry behind — with the menu open, it stays an entry.
+     */
     rerender(
       <Header
         item={makeSharedToolset()}

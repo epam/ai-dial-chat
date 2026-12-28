@@ -100,9 +100,11 @@ export const useOrgUnits = ({
       });
       setStatus(OrgUnitsStatus.Ready);
     } catch {
-      /* A failed read only withholds the rights, so it is not reported to the user.
+      /*
+       * A failed read only withholds the rights, so it is not reported to the user.
        * The BFF never caches a failure, so the next ensureUnits() may retry it.
-       * A failed refresh keeps the previous answer. */
+       * A failed refresh keeps the previous answer.
+       */
       if (isRefresh) return;
       hasRequested.current = false;
       if (!isMounted.current) return;

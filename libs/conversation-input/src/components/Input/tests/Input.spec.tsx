@@ -1328,15 +1328,19 @@ describe('Input — message length cap', () => {
   });
 });
 
-/* [#8754](https://github.com/epam/ai-dial-chat/issues/8754): a picked prompt used to arrive on the `message` channel, which
+/*
+ * [#8754](https://github.com/epam/ai-dial-chat/issues/8754): a picked prompt used to arrive on the `message` channel, which
  * replaces the whole textarea value, so any draft was destroyed with no undo.
- * [#8781](https://github.com/epam/ai-dial-chat/issues/8781): the insert then had to survive as an *undoable* edit. */
+ * [#8781](https://github.com/epam/ai-dial-chat/issues/8781): the insert then had to survive as an *undoable* edit.
+ */
 describe('Input — textInsertion', () => {
   const renderWithInsertion = (revision: number, text: string) =>
     render(<Input textInsertion={{ text, revision }} />);
 
-  /* The insert is deferred to a microtask so it lands outside the commit that
-     asked for it; draining that queue is what the browser does next. */
+  /*
+   * The insert is deferred to a microtask so it lands outside the commit that
+   * asked for it; draining that queue is what the browser does next.
+   */
   const flushInsertion = () => act(async () => undefined);
 
   it('does not insert the text it was mounted with', async () => {
@@ -1427,9 +1431,11 @@ describe('Input — textInsertion', () => {
     expect(textarea.value).toBe('aXYb');
   });
 
-  /* [#8781](https://github.com/epam/ai-dial-chat/issues/8781): the menu the prompt was picked in returns focus to its own
-     opener from a microtask queued as it unmounts, which used to leave the
-     caret outside the composer — and the undo shortcut with nothing to act on. */
+  /*
+   * [#8781](https://github.com/epam/ai-dial-chat/issues/8781): the menu the prompt was picked in returns focus to its own
+   * opener from a microtask queued as it unmounts, which used to leave the
+   * caret outside the composer — and the undo shortcut with nothing to act on.
+   */
   it('keeps the caret in the composer when the closing menu returns focus to its opener', async () => {
     const withOpener = (revision: number, text: string) => (
       <>
@@ -1445,8 +1451,10 @@ describe('Input — textInsertion', () => {
     textarea.setSelectionRange(6, 6);
     textarea.blur();
 
-    /* Queued before the insertion is requested, exactly as the closing menu's
-       own `returnFocus` microtask is. */
+    /*
+     * Queued before the insertion is requested, exactly as the closing menu's
+     * own `returnFocus` microtask is.
+     */
     queueMicrotask(() => opener.focus());
     rerender(withOpener(1, 'PROMPT'));
     await flushInsertion();
@@ -1456,8 +1464,10 @@ describe('Input — textInsertion', () => {
     expect(textarea.selectionStart).toBe('draft PROMPT'.length);
   });
 
-  /* The native path is what makes the insert undoable; jsdom has no
-   * execCommand, so the production branch is only reachable with a stub. */
+  /*
+   * The native path is what makes the insert undoable; jsdom has no
+   * execCommand, so the production branch is only reachable with a stub.
+   */
   it('uses the browser editing command so the insert lands on the native undo stack', async () => {
     const execCommand = vi.fn().mockReturnValue(true);
     document.execCommand = execCommand;
@@ -1484,8 +1494,10 @@ describe('Input — textInsertion', () => {
       rerender(<Input textInsertion={{ text: 'PROMPT', revision: 1 }} />);
       await flushInsertion();
 
-      /* `fireEvent` reports `false` for a consumed event, so `true` is the
-         assertion that the browser's own undo was left to run. */
+      /*
+       * `fireEvent` reports `false` for a consumed event, so `true` is the
+       * assertion that the browser's own undo was left to run.
+       */
       expect(fireEvent.keyDown(textarea, { key: 'z', ctrlKey: true })).toBe(
         true,
       );
@@ -1494,10 +1506,12 @@ describe('Input — textInsertion', () => {
     }
   });
 
-  /* Browsers that cannot insert into a textarea through the editing pipeline
-     (Firefox) only take the value programmatically, which drops their undo
-     history — so the hook owes the user that one undo itself ([#8781](https://github.com/epam/ai-dial-chat/issues/8781)).
-     jsdom has no `execCommand` at all, which is exactly that case. */
+  /*
+   * Browsers that cannot insert into a textarea through the editing pipeline
+   * (Firefox) only take the value programmatically, which drops their undo
+   * history — so the hook owes the user that one undo itself ([#8781](https://github.com/epam/ai-dial-chat/issues/8781)).
+   * jsdom has no `execCommand` at all, which is exactly that case.
+   */
   describe('when the browser cannot put the insert on its undo stack', () => {
     const insertIntoDraft = async (draft: string, text = 'PROMPT') => {
       const { rerender } = renderWithInsertion(0, '');

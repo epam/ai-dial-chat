@@ -1,5 +1,7 @@
-/* The New project form is a composed surface: the published stylesheet
- * includes the structural styles of its builder-form dependency. */
+/*
+ * The New project form is a composed surface: the published stylesheet
+ * includes the structural styles of its builder-form dependency.
+ */
 import '@epam/ai-dial-builder-form/styles.css';
 
 export { Projects } from './components/Projects/Projects';
@@ -72,9 +74,12 @@ export { ProjectNameError } from './types/project-name-error';
 export {
   checkContextFiles,
   filterContextFileItems,
+  findInvalidContentFiles,
+  findRejectedContextFile,
   getContextFilesSize,
   isStoredContextFile,
   type ContextFileCheck,
+  type ContextFileCheckOptions,
   type ContextFileLimits,
   type RejectedContextFile,
 } from './utils/context-files';

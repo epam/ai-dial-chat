@@ -6,8 +6,8 @@
   }
 }
 
-/* One rejection per line in the kit drop zone's error text. */
-.dropZone + :global(.dial-kit-error-text) {
+/* One rejection per line in the caption under the drop zone. */
+.rejections {
   white-space: pre-line;
 }
 

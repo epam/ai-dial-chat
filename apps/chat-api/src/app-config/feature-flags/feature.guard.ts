@@ -5,9 +5,9 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { Request } from 'express';
 import type { SessionUser } from '../../auth/session/session.types';
 import { UserRolesService } from '../../auth/user-roles.service';
+import type { HttpRequest } from '../../http';
 import { buildFeatureEvalContext } from './feature-eval-context';
 import { FeatureFlagsService } from './feature-flags.service';
 import { FeatureKey } from './feature-key.enum';
@@ -41,7 +41,7 @@ export class FeatureGuard implements CanActivate {
       return true;
     }
 
-    const request = executionContext.switchToHttp().getRequest<Request>();
+    const request = executionContext.switchToHttp().getRequest<HttpRequest>();
     const context = buildFeatureEvalContext(
       request.user as SessionUser | undefined,
       this.userRoles,

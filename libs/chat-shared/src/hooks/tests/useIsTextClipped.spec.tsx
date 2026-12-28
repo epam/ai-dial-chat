@@ -5,9 +5,11 @@ import { useIsTextClipped } from '../useIsTextClipped';
 
 const VISIBLE_WIDTH = 100;
 
-/* jsdom never lays text out, so every element reports a scrollWidth and a
-   clientWidth of 0. The hook only ever compares those two numbers, so stubbing
-   them on the prototype is enough to drive it through both outcomes. */
+/*
+ * jsdom never lays text out, so every element reports a scrollWidth and a
+ * clientWidth of 0. The hook only ever compares those two numbers, so stubbing
+ * them on the prototype is enough to drive it through both outcomes.
+ */
 const stubWidths = (scrollWidth: number) => {
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
     configurable: true,
@@ -69,9 +71,11 @@ describe('useIsTextClipped', () => {
     expect(readIsClipped()).toBe('true');
   });
 
-  /* The caller turns measuring off precisely because it has stopped clipping
-     the text; re-measuring there would report "nothing hidden" and retract the
-     control the reader just used. */
+  /*
+   * The caller turns measuring off precisely because it has stopped clipping
+   * the text; re-measuring there would report "nothing hidden" and retract the
+   * control the reader just used.
+   */
   it('keeps the last clipped reading once measuring is switched off', () => {
     stubWidths(VISIBLE_WIDTH * 3);
     const { rerender } = render(

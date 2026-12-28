@@ -21,9 +21,11 @@ export interface OtelConfig {
   disabled: boolean;
   tracesExporter: SingleSignalExporter;
   logsExporter: SingleSignalExporter;
-  /* Resolved list of active metrics exporters; empty means metrics are effectively disabled
+  /*
+   * Resolved list of active metrics exporters; empty means metrics are effectively disabled
    * (mirrors `@opentelemetry/sdk-node`'s own env-based resolution: a `none` anywhere in the
-   * comma-separated list disables metrics entirely, regardless of what else is listed). */
+   * comma-separated list disables metrics entirely, regardless of what else is listed).
+   */
   metricsExporters: MetricsExporter[];
 }
 

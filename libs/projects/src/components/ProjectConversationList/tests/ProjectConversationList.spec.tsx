@@ -1,11 +1,29 @@
+import { SkeletonListRows } from '@epam/ai-dial-ui-kit';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  expectDrawnSkeletonLifecycle,
+  expectFastLoadWithoutSkeleton,
+} from '../../../../../../tools/testing/skeleton.mjs';
 import type {
   ProjectConversationListLabels,
   ProjectConversationListProps,
 } from '../../../models/project-conversation-list-props';
 import { ProjectConversationList } from '../ProjectConversationList';
+
+vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => {
+  const kit = await importOriginal<typeof import('@epam/ai-dial-ui-kit')>();
+  return {
+    ...kit,
+    SkeletonListRows: vi.fn(
+      (props: ComponentProps<typeof kit.SkeletonListRows>) => (
+        <kit.SkeletonListRows {...props} />
+      ),
+    ),
+  };
+});
 
 const labels: ProjectConversationListLabels = {
   title: 'Chats',
@@ -340,12 +358,63 @@ describe('ProjectConversationList', () => {
     expect((button as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('announces the loading state', () => {
-    renderList({ isLoading: true });
+  it('holds the Chats empty state until the loading skeleton is finished', () => {
+    vi.useFakeTimers();
+    const props = {
+      items: [],
+      labels,
+      onOpen: vi.fn(),
+      onRetry: vi.fn(),
+      isEmptyHeadingShown: true,
+    };
 
-    expect(
-      within(screen.getByRole('status')).getByText('Loading chats'),
-    ).toBeTruthy();
+    try {
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () =>
+          render(<ProjectConversationList {...props} isLoading />),
+        settle: ({ rerender }) =>
+          rerender(<ProjectConversationList {...props} />),
+        loadingLabel: labels.loadingLabel,
+        querySettled: () => screen.queryAllByText(labels.emptyTitle)[0] ?? null,
+        crossfade: true,
+      });
+      expect(screen.getByRole('heading', { name: 'Chats' })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('uses the kit icon-and-text row recipe while Chats are loading', () => {
+    renderList({ items: [], isLoading: true });
+
+    expect(SkeletonListRows).toHaveBeenCalled();
+    const [props] = vi.mocked(SkeletonListRows).mock.calls.at(-1)!;
+    expect(props.rowCount).toBeGreaterThanOrEqual(3);
+    expect(props.label).toBeUndefined();
+  });
+
+  it('shows a fast empty Chats result without flashing or announcing loading', () => {
+    vi.useFakeTimers();
+    const props = {
+      items: [],
+      labels,
+      onOpen: vi.fn(),
+      onRetry: vi.fn(),
+      isEmptyHeadingShown: true,
+    };
+
+    try {
+      expectFastLoadWithoutSkeleton({
+        renderLoading: () =>
+          render(<ProjectConversationList {...props} isLoading />),
+        settle: ({ rerender }) =>
+          rerender(<ProjectConversationList {...props} />),
+        loadingLabel: labels.loadingLabel,
+        querySettled: () => screen.queryAllByText(labels.emptyTitle)[0] ?? null,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('renders the same rows in RTL with logical alignment', () => {

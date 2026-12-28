@@ -33,8 +33,10 @@ describe('ScheduledTaskDeleteModal', () => {
     ).toBeTruthy();
   });
 
-  /* The cap was lost once already, when the bespoke modal was replaced with
-     the shared dialog whose `PopupSize.Sm` default caps at 400px. */
+  /*
+   * The cap was lost once already, when the bespoke modal was replaced with
+   * the shared dialog whose `PopupSize.Sm` default caps at 400px.
+   */
   it('caps the dialog width at the design cap class', () => {
     renderModal();
 
@@ -103,8 +105,10 @@ describe('ScheduledTaskDeleteModal', () => {
     }) as HTMLButtonElement;
     expect(confirmButton.disabled).toBe(true);
 
-    /* Cancel freezes too — dismissing the dialog mid-request would leave
-       the page state contradicting the in-flight delete. */
+    /*
+     * Cancel freezes too — dismissing the dialog mid-request would leave
+     * the page state contradicting the in-flight delete.
+     */
     const cancelButton = screen.getByRole('button', {
       name: 'buttons.cancel',
     }) as HTMLButtonElement;

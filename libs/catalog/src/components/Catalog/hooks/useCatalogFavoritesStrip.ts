@@ -25,8 +25,10 @@ export const useCatalogFavoritesStrip = ({
     [favoritesProp],
   );
 
-  /* With no favorites there is no strip to fade over, and a leaving skeleton
-     laid over an empty slot would cover the toolbar, so it goes at once. */
+  /*
+   * With no favorites there is no strip to fade over, and a leaving skeleton
+   * laid over an empty slot would cover the toolbar, so it goes at once.
+   */
   const favoritesLoading = useSkeletonTiming(
     isFavoritesLoading && !isReadonly,
     { crossfade: favorites.length > 0, delay: skeletonDelay },
@@ -66,11 +68,13 @@ export const useCatalogFavoritesStrip = ({
 
   const isFavoritesLeaving = isFavoritesRendered && favorites.length === 0;
 
-  /* A read-only catalog cannot favorite anything, so the strip has no way to
+  /*
+   * A read-only catalog cannot favorite anything, so the strip has no way to
    * gain or lose entries and is dropped rather than shown frozen. Favorites
    * that arrive inside the skeleton delay keep the slot mounted in the render
    * before the effect sets `isFavoritesRendered`, so the strip never drops
-   * to zero height in between. */
+   * to zero height in between.
+   */
   const isFavoritesVisible =
     (isFavoritesRendered ||
       favorites.length > 0 ||

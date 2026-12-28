@@ -192,7 +192,7 @@ added. Histograms also carry `le`; deployment and exporter scope labels are addi
 | `dial_chat_http_response_duration_{bucket,sum,count}` | Terminal transport duration, seconds | `http_request_method`, `http_route`, `dial_chat_http_outcome`, `dial_chat_http_transport_kind`, optional `http_response_status_code` |
 | `http_server_request_duration_{bucket,sum,count}`     | Nest handler duration, seconds       | `http_request_method`, `http_route`, `http_response_status_code`                                                                     |
 
-Transport monitoring starts on Node's `request` event after Express's registered listener.
+Transport monitoring starts on Node's `request` event after the HTTP adapter's registered listener. The `http.route` template is resolved by `resolveRouteTemplate` in `apps/chat-api/src/http/express/route-template.ts`, exported through `src/http`.
 It covers guard rejections and unmatched requests, but can miss synchronous preprocessing and
 traffic rejected before Node emits that event. Exact raw URLs `/api/health` and `/metrics` are
 excluded; query strings and changed prefixes are not normalized. The metrics listener is separate.
@@ -222,6 +222,24 @@ pipeline errors. It omits guard/static responses, and its timing and error statu
 from transport measurements. Do not merge the two populations.
 See [transport instruments](../apps/chat-api/src/telemetry/http-lifecycle-metrics.ts) and the
 [handler interceptor](../apps/chat-api/src/common/interceptors/metrics.interceptor.ts).
+
+### HTTP duration sources
+
+`http_server_request_duration` has one source, the `dial-chat-api` scope (`MetricsInterceptor`).
+`@opentelemetry/instrumentation-http` always records a histogram with the same name, so the SDK
+drops it with a metric view (`buildMetricViews` in `apps/chat-api/src/telemetry/otel-sdk.ts`).
+That library series covered requests rejected before Nest interceptors run (unmatched routes,
+guard rejections); count those with `dial_chat_http_response_duration`.
+
+`http_client_request_duration_{bucket,sum,count}` measures outbound calls and has two disjoint
+scopes. Filter on both, or on neither, for total outbound latency:
+
+| Scope                                   | Outbound calls                                                                      | Application labels                                                                                                                          |
+| --------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@opentelemetry/instrumentation-undici` | `fetch`, which carries DIAL Core and the other first-party upstream calls           | `http_request_method`, `server_address`, `server_port`, `url_scheme`, `network_protocol_version`, `http_response_status_code`, `error_type` |
+| `@opentelemetry/instrumentation-http`   | Node `http`/`https`, for example `openid-client` OIDC discovery and token exchanges | `http_request_method`, `server_address`, `server_port`, `network_protocol_version`, `http_response_status_code`, `error_type`               |
+
+`error_type` appears only on failed calls.
 
 ### Request timing attribution
 
@@ -404,7 +422,7 @@ The 15-second release timeout bounds release only. Attach responses are excluded
 preflight disconnect can count as `client_closed`. This is not a successful-stream counter.
 The supplied dashboards have no panel for it yet.
 See [instrument](../apps/chat-api/src/conversations/streaming/completion-response-metrics.ts)
-and [release helper](../apps/chat-api/src/common/utils/sse.ts).
+and [release helper](../apps/chat-api/src/http/express/express-sse-sink.ts).
 
 ### Conversation title delivery
 

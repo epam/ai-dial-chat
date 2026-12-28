@@ -120,8 +120,10 @@ export const MarkdownCodeBlock: FC<MarkdownCodeBlockProps> = memo(
     const handleDownload = () => {
       downloadTextFile(value, `code.${getFileExtensionForLanguage(language)}`);
     };
-    /* Rendered for language-less or oversized blocks, and as the Suspense
-     * fallback while the syntax-highlighting engine loads. */
+    /*
+     * Rendered for language-less or oversized blocks, and as the Suspense
+     * fallback while the syntax-highlighting engine loads.
+     */
     const plainCode = (
       <pre className={hasContentTopPadding ? 'p-4' : 'px-4 pt-0 pb-4'}>
         <code className={mergeClasses('whitespace-pre', codeClassName)}>
@@ -213,8 +215,10 @@ export const MarkdownCodeBlock: FC<MarkdownCodeBlockProps> = memo(
             'max-h-[60vh] overflow-auto',
           )}
           dir="ltr"
-          /* Code scrolls on both axes, so the region is always a named tab
-             stop: a keyboard user can scroll it with the arrow keys. */
+          /*
+           * Code scrolls on both axes, so the region is always a named tab
+           * stop: a keyboard user can scroll it with the arrow keys.
+           */
           role="region"
           aria-label={scrollRegionAriaLabel}
           tabIndex={0}

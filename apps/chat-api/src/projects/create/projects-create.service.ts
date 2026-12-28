@@ -1,12 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { isValidDialEntityName } from '../../common/validators/dial-entity-name.validator';
+import { hasAtMostCodePoints } from '../../common/validators/max-code-points.validator';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import {
   DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS,
   DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES,
   DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES,
   DEFAULT_PROJECT_CONTEXT_MAX_FILES,
+  DEFAULT_PROJECT_INSTRUCTIONS_MAX_LENGTH,
 } from '../constants/project-context.constants';
 import { ProjectCreateErrorCode } from '../types/project-create-error-code.enum';
 import {
@@ -40,10 +42,14 @@ export interface ProjectCreatePackage {
 
 const CSV_SNIFF_BYTES = 8192;
 
-/* Content signatures for the built-in types. Any other operator-configured
+/*
+ * Content signatures for the built-in types. Any other operator-configured
  * extension is checked by extension only. CSV has no magic number, so its
  * check only rejects binary content (a NUL byte in the first 8 KiB); any
- * text-like buffer passes. */
+ * text-like buffer passes. The project form applies the same rules when a
+ * file is added (`findInvalidContentFiles` in
+ * `libs/projects/src/utils/context-files.ts`); change both together.
+ */
 const SIGNATURE_CHECKS: Record<string, (buffer: Buffer) => boolean> = {
   pdf: (buffer) => buffer.subarray(0, 5).toString('latin1') === '%PDF-',
   xlsx: (buffer) =>
@@ -74,6 +80,7 @@ export class ProjectsCreateService {
     files: UploadedContextFile[],
   ): ProjectCreatePackage {
     this.validateName(input.name);
+    this.validateInstructions(input.instructions);
     const fileNames = this.validateIncomingFiles(input.fileNames, files);
     const totalBytes = this.sumSizes(files);
     this.assertWithinCapacity(totalBytes);
@@ -89,6 +96,19 @@ export class ProjectsCreateService {
       fileCount: files.length,
       totalBytes,
     };
+  }
+
+  /** Enforces the deployment limit on both create and edit. */
+  validateInstructions(instructions?: string): void {
+    const limit =
+      this.configService.get('PROJECT_INSTRUCTIONS_MAX_LENGTH', {
+        infer: true,
+      }) ?? DEFAULT_PROJECT_INSTRUCTIONS_MAX_LENGTH;
+    if (instructions != null && !hasAtMostCodePoints(instructions, limit)) {
+      throw new BadRequestException([
+        `instructions must be a string of at most ${limit} characters`,
+      ]);
+    }
   }
 
   /** Rejects a project name that is not a valid DIAL resource name (`400 invalid-name`). */
@@ -153,8 +173,10 @@ export class ProjectsCreateService {
     formData.append(
       'file',
       new Blob([buffer], {
-        /* The part's own Content-Type is client-controlled, so an
-         * operator-added extension is stored as opaque bytes. */
+        /*
+         * The part's own Content-Type is client-controlled, so an
+         * operator-added extension is stored as opaque bytes.
+         */
         type: getContextFileContentType(fileName),
       }),
       `${PROJECT_CONTEXT_FOLDER}/${fileName}`,

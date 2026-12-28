@@ -104,8 +104,10 @@ const seedConversations = [
   },
 ];
 
-/* Mocks one title stream whose per-ID titles the test releases later. IDs
-   without a released title get an `unavailable` outcome. */
+/*
+ * Mocks one title stream whose per-ID titles the test releases later. IDs
+ * without a released title get an `unavailable` outcome.
+ */
 const deferTitleStream = () => {
   let release!: (titles: Record<string, string>) => void;
   const titles = new Promise<Record<string, string>>((resolve) => {

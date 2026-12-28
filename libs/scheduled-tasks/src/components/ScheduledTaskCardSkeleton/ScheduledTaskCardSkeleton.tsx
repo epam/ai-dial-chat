@@ -19,9 +19,7 @@ const DESCRIPTION_LINE_WIDTHS = [
   SKELETON_BAR_WIDTHS[1],
 ];
 
-/**
- * A card-shaped placeholder for a scheduled task card while the cards load.
- */
+/** A card-shaped placeholder for a scheduled task card while the cards load. */
 export const ScheduledTaskCardSkeleton: FC<ScheduledTaskCardSkeletonProps> = ({
   index = 0,
   className,

@@ -9,9 +9,11 @@ import { PromptEditor } from '../PromptEditor';
 vi.mock('@epam/ai-dial-builder-form', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@epam/ai-dial-builder-form')>();
-  /* The real shell renders its actions twice (header + mobile bar); the stub
-     renders them once, keeps the real MetadataForm, and stamps the section
-     classes it is handed. */
+  /*
+   * The real shell renders its actions twice (header + mobile bar); the stub
+   * renders them once, keeps the real MetadataForm, and stamps the section
+   * classes it is handed.
+   */
   return {
     ...actual,
     EntityEditor: ({

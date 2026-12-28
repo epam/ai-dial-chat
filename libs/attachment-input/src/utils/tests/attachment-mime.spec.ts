@@ -151,8 +151,10 @@ describe('isMimeTypeAllowed', () => {
         ],
       },
     ],
-    /* [#8939](https://github.com/epam/ai-dial-chat/issues/8939): a deployment declaring `text/json` must accept the
-       `application/json` DIAL Core stores for a .json file. */
+    /*
+     * [#8939](https://github.com/epam/ai-dial-chat/issues/8939): a deployment declaring `text/json` must accept the
+     * `application/json` DIAL Core stores for a .json file.
+     */
     [
       'matches a stored content type against an aliased declared type',
       {

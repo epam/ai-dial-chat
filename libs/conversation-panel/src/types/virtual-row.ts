@@ -8,8 +8,8 @@ export enum VirtualRowKind {
   ProjectConversation = 'project-conversation',
   /** The placeholder rows that hold the pinned projects' place while their trees first load. */
   ProjectPlaceholder = 'project-placeholder',
-  /** The See all row that closes a pinned project's nested rows. */
-  ProjectSeeAll = 'project-see-all',
+  /** The Show more / Show less footer that closes a pinned project's nested rows. */
+  ProjectFooter = 'project-footer',
   /** The host-rendered row that closes a group whose chats are limited. */
   GroupFooter = 'group-footer',
 }

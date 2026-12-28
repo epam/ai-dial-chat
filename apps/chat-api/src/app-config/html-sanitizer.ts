@@ -1,7 +1,9 @@
 import sanitizeHtml from 'sanitize-html';
 
-/* Anchors that leave the page are forced to open in a new tab with the
- * opener severed. Hash links stay in-page, so they keep their attributes. */
+/*
+ * Anchors that leave the page are forced to open in a new tab with the
+ * opener severed. Hash links stay in-page, so they keep their attributes.
+ */
 const externalizeAnchors: sanitizeHtml.IOptions['transformTags'] = {
   a: (tagName, attribs) => {
     const href = attribs.href ?? '';
@@ -25,11 +27,13 @@ const ANCHOR_ATTRS: sanitizeHtml.IOptions['allowedAttributes'] = {
 
 const FOOTER_ALLOWED_TAGS = ['a', 'span', 'strong', 'u', 'em', 'br', 'p'];
 
-/* Deliberately narrower than the footer's list and kept in lockstep with the
+/*
+ * Deliberately narrower than the footer's list and kept in lockstep with the
  * client-side DOMPurify pass in AnnouncementBanner: the banner is a single
  * truncating line, so block-level and underline markup have no place in it.
  * Widening one side without the other means the client silently strips what
- * the server allowed. */
+ * the server allowed.
+ */
 const ANNOUNCEMENT_ALLOWED_TAGS = ['a', 'b', 'strong', 'em', 'br', 'span'];
 
 /**

@@ -293,11 +293,13 @@ export const useConversationStream = ({
    */
   const resumeIfAwaitingGeneration = useCallback(
     (currentConversationId: string, conversation: Conversation) => {
-      /* A load replay (StrictMode, or returning to an in-flight chat) can
-         restore our own empty buffer before the first token arrives. The
-         local stream already owns that path: attaching would replace its
-         buffer and let the resume's early read erase the answer. Internal
-         error/conflict recovery still calls resumeGeneration directly. */
+      /*
+       * A load replay (StrictMode, or returning to an in-flight chat) can
+       * restore our own empty buffer before the first token arrives. The
+       * local stream already owns that path: attaching would replace its
+       * buffer and let the resume's early read erase the answer. Internal
+       * error/conflict recovery still calls resumeGeneration directly.
+       */
       if (
         activeGenerationIdsRef.current.has(
           getConversationPath(currentConversationId),

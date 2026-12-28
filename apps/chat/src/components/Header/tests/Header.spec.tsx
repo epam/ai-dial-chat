@@ -7,6 +7,11 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MOBILE_SIDEBAR_ID } from '../../../constants/layout';
 import {
+  getProjectConversationRoute,
+  getProjectEditRoute,
+  getProjectViewRoute,
+} from '../../../constants/routes';
+import {
   ButtonsI18nKeys,
   ChatI18nKeys,
   ConversationPanelI18nKeys,
@@ -66,6 +71,8 @@ const renderHeader = (
       </SourcesSidebarProvider>
     </MemoryRouter>,
   );
+
+const PROJECT_ID = 'projects/bucket/team/project';
 
 describe('Header', () => {
   const mockUseTheme = vi.mocked(ThemeContext.useTheme);
@@ -246,19 +253,36 @@ describe('Header', () => {
     ).toBeNull();
   });
 
-  it('shows the new-conversation button when hide-new-conversation is disabled', () => {
+  it('shows the New chat shortcut in a regular conversation when enabled', () => {
     renderHeader({ onNewChat: vi.fn() });
     expect(
       screen.getByRole('button', { name: ButtonsI18nKeys.NewChat }),
     ).toBeTruthy();
   });
 
-  it('shows the new-conversation button on the start page too', () => {
-    renderHeader({ onNewChat: vi.fn() }, ROUTES.Root);
+  it.each([
+    ROUTES.Root,
+    ROUTES.Conversations,
+    `${ROUTES.Conversations}/shared/invitation-id`,
+    ROUTES.Catalog,
+    ROUTES.FileManager,
+    ROUTES.Settings,
+    ROUTES.ScheduledTasks,
+    ROUTES.Projects,
+    ROUTES.ProjectCreate,
+    getProjectViewRoute(PROJECT_ID),
+    getProjectEditRoute(PROJECT_ID),
+    getProjectConversationRoute(`${PROJECT_ID}/.conversations/chat`),
+  ])('hides the New chat shortcut on %s', (route) => {
+    renderHeader({ onNewChat: vi.fn() }, route);
 
     expect(
-      screen.getByRole('button', { name: ButtonsI18nKeys.NewChat }),
+      screen.getByRole('button', { name: NavigationI18nKeys.Menu }),
     ).toBeTruthy();
+    expect(screen.getByLabelText(ChatI18nKeys.Logo)).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: ButtonsI18nKeys.NewChat }),
+    ).toBeNull();
   });
 
   it('starts a new chat through the plus button', async () => {

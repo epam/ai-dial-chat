@@ -37,6 +37,8 @@ const MANAGED_KEYS = [
   'announcement.description',
   'announcement.items',
   'onboarding.hints',
+  'accountMenu.applications',
+  'accountMenu.resources',
   'welcomeScreen.description',
   'ui.activeEventId',
   'ui.celebrationsEnabledByDefault',
@@ -154,6 +156,67 @@ describe('ManagedShadowComparator', () => {
     ).resolves.toBe(ShadowComparisonResult.EnvShadowed);
   });
 
+  describe('account menu lists', () => {
+    const APPLICATION = {
+      label: 'Application A',
+      href: 'https://app-a.example.com/',
+    };
+    const OTHER = {
+      label: 'Application B',
+      href: 'https://app-b.example.com/',
+    };
+    const payload = {
+      config: { 'accountMenu.applications': [APPLICATION] },
+      features: {},
+    };
+    const environment = (applications: unknown[]) => ({
+      CUSTOM_CLIENT_VARIABLES: JSON.stringify({
+        launchpad: { version: 1, accountMenu: { applications } },
+      }),
+    });
+
+    it('reports a list that would change the response when the environment has none', async () => {
+      const { comparator } = makeComparator();
+      await expect(
+        resultOf(comparator, payload, 'accountMenu.applications'),
+      ).resolves.toBe(ShadowComparisonResult.Differs);
+    });
+
+    it('reports env_shadowed when the environment already holds that list', async () => {
+      const { comparator } = makeComparator(environment([OTHER]));
+      await expect(
+        resultOf(comparator, payload, 'accountMenu.applications'),
+      ).resolves.toBe(ShadowComparisonResult.EnvShadowed);
+    });
+
+    it('still reports differs for the list the environment does not hold', async () => {
+      const { comparator } = makeComparator(environment([OTHER]));
+      await expect(
+        resultOf(
+          comparator,
+          {
+            config: {
+              'accountMenu.resources': [
+                { label: 'Documentation', href: 'https://docs.example.com/' },
+              ],
+            },
+            features: {},
+          },
+          'accountMenu.resources',
+        ),
+      ).resolves.toBe(ShadowComparisonResult.Differs);
+    });
+
+    it('reports env_shadowed for a launchpad value of another version', async () => {
+      const { comparator } = makeComparator({
+        CUSTOM_CLIENT_VARIABLES: JSON.stringify({ launchpad: { version: 2 } }),
+      });
+      await expect(
+        resultOf(comparator, payload, 'accountMenu.applications'),
+      ).resolves.toBe(ShadowComparisonResult.EnvShadowed);
+    });
+  });
+
   it('compares every key of the build for a 1.0.0 snapshot', async () => {
     const { comparator } = makeComparator();
     const comparisons = await comparator.compare(
@@ -165,7 +228,7 @@ describe('ManagedShadowComparator', () => {
         },
       ),
     );
-    expect(comparisons).toHaveLength(15);
+    expect(comparisons).toHaveLength(17);
     expect(
       comparisons.filter(
         (comparison) => comparison.result !== ShadowComparisonResult.Absent,
@@ -186,7 +249,7 @@ describe('ManagedShadowComparator', () => {
         },
       ),
     );
-    expect(comparisons).toHaveLength(15);
+    expect(comparisons).toHaveLength(17);
     expect(
       comparisons
         .filter(
@@ -328,8 +391,8 @@ describe('ManagedShadowComparator', () => {
       'onboarding.hints',
       ShadowComparisonResult.Differs,
     );
-    /* Fifteen managed keys, compared at startup and after one interval. */
-    expect(record).toHaveBeenCalledTimes(30);
+    /* Seventeen managed keys, compared at startup and after one interval. */
+    expect(record).toHaveBeenCalledTimes(34);
     const summaries = log.mock.calls
       .map(([message]) => String(message))
       .filter((message) => message.startsWith('Shadow comparison'));

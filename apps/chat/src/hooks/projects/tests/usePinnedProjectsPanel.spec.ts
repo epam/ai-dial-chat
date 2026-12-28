@@ -177,8 +177,12 @@ describe('usePinnedProjectsPanel', () => {
         name: 'Support',
         href: '/projects/view/bucket/support',
         source: FilterTab.Shared,
-        hasMore: false,
         isExpanded: true,
+        groupLimit: {
+          limit: 10,
+          isLimited: true,
+          onToggle: expect.any(Function),
+        },
         conversations: [
           {
             id: C1,
@@ -245,21 +249,29 @@ describe('usePinnedProjectsPanel', () => {
       ).toBeUndefined();
     });
 
-    it('opens the project view from the project row and from See all', async () => {
+    it('provides the full list and toggles its ten-chat preview without opening a route', async () => {
+      mocks.client.getProject.mockResolvedValue(
+        details({ conversationCount: 20 }),
+      );
+      mocks.client.listProjectConversations.mockResolvedValue(listing(20));
       const { result, onOpenRoute } = renderPanel();
       const pinned = await loadedProjects(result);
 
-      pinned.onSelectProject(P);
-      pinned.onSeeAll(P);
-
-      expect(onOpenRoute).toHaveBeenNthCalledWith(
-        1,
-        '/projects/view/bucket/support',
-      );
-      expect(onOpenRoute).toHaveBeenNthCalledWith(
-        2,
-        '/projects/view/bucket/support',
-      );
+      expect(pinned.projects[0].conversations).toHaveLength(20);
+      const limit = pinned.projects[0].groupLimit;
+      if (!limit) throw new Error('No project limit');
+      expect(limit.limit).toBe(10);
+      expect(limit.isLimited).toBe(true);
+      act(() => limit.onToggle());
+      expect(
+        result.current.pinnedProjects?.projects[0].groupLimit?.isLimited,
+      ).toBe(false);
+      act(() => limit.onToggle());
+      expect(
+        result.current.pinnedProjects?.projects[0].groupLimit?.isLimited,
+      ).toBe(true);
+      expect(onOpenRoute).not.toHaveBeenCalled();
+      expect(mocks.client.listProjectConversations).toHaveBeenCalledOnce();
     });
 
     it('reports the open project chat as active and shows it read', async () => {

@@ -6,12 +6,16 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Request, Response } from 'express';
 import {
   describeErrorForLog,
   redactStackForLog,
 } from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
+import {
+  setResponseHeader,
+  type HttpRequest,
+  type HttpResponse,
+} from '../../http';
 import { AuthSource } from '../auth-source.enum';
 import { BucketService } from '../bucket/bucket.service';
 import {
@@ -49,19 +53,14 @@ export class CookieSessionStrategy implements AuthStrategy {
     private readonly credentials: GenerationCredentialsService,
   ) {}
 
-  supports(req: Request): boolean {
+  supports(req: HttpRequest): boolean {
     const cookieName = getSessionCookieName(this.config);
-    return Boolean(
-      readCookieValue(
-        req.cookies as Record<string, string> | undefined,
-        cookieName,
-      ),
-    );
+    return Boolean(readCookieValue(req.cookies, cookieName));
   }
 
   async authenticate(
-    req: Request,
-    res: Response,
+    req: HttpRequest,
+    res: HttpResponse,
     options?: AuthenticateOptions,
   ): Promise<SessionUser> {
     try {
@@ -72,7 +71,7 @@ export class CookieSessionStrategy implements AuthStrategy {
           res,
           getSessionCookieName(this.config),
           getCookieOptions(this.config),
-          req.cookies as Record<string, string> | undefined,
+          req.cookies,
         );
       }
       throw err;
@@ -80,8 +79,8 @@ export class CookieSessionStrategy implements AuthStrategy {
   }
 
   private async authenticateSession(
-    req: Request,
-    res: Response,
+    req: HttpRequest,
+    res: HttpResponse,
     options?: AuthenticateOptions,
   ): Promise<SessionUser> {
     let payload: SessionPayload;
@@ -130,9 +129,9 @@ export class CookieSessionStrategy implements AuthStrategy {
               ...getCookieOptions(this.config),
               maxAge: cookieMaxAge,
             },
-            req.cookies as Record<string, string> | undefined,
+            req.cookies,
           );
-          res.setHeader('X-CSRF-Token', payload.csrf);
+          setResponseHeader(res, 'X-CSRF-Token', payload.csrf);
         }
       } catch (err) {
         /* The current token still has over a minute left: a failed headroom renewal is not a rejection. */
@@ -173,7 +172,7 @@ export class CookieSessionStrategy implements AuthStrategy {
               ...getCookieOptions(this.config),
               maxAge: cookieMaxAge,
             },
-            req.cookies as Record<string, string> | undefined,
+            req.cookies,
           );
         }
       } catch (err) {
@@ -224,7 +223,7 @@ export class CookieSessionStrategy implements AuthStrategy {
    * treated as "no session" rather than triggering a refresh. Token refresh
    * stays exclusive to `authenticate()` on protected routes.
    */
-  async authenticateOptional(req: Request): Promise<SessionUser | null> {
+  async authenticateOptional(req: HttpRequest): Promise<SessionUser | null> {
     let payload: SessionPayload;
     try {
       payload = await this.session.decryptFromRequest(req);

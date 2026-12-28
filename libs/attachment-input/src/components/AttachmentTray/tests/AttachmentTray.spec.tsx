@@ -104,6 +104,48 @@ describe('AttachmentTray', () => {
     ).toBeTruthy();
   });
 
+  it('forwards the type and error texts to every card', () => {
+    render(
+      <AttachmentTray
+        attachments={[
+          { ...makeFile('p'), type: AttachmentType.Prompt },
+          makeFile('bad', { status: RequestStatus.Error }),
+        ]}
+        onRemove={vi.fn()}
+        labels={{
+          removeLabel: 'Remove',
+          promptLabel: 'Invite',
+          genericErrorLabel: 'Échec du téléversement',
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Invite')).toBeTruthy();
+    const [, failedRemove] = screen.getAllByRole('button', { name: 'Remove' });
+    const descriptionId = failedRemove.getAttribute('aria-describedby');
+    expect(
+      screen.queryByText((_, element) => element?.id === descriptionId)
+        ?.textContent,
+    ).toBe('Échec du téléversement');
+  });
+
+  it('forwards openInNewTabLabel to link cards', () => {
+    render(
+      <AttachmentTray
+        attachments={[
+          {
+            ...makeFile('l', { name: 'https://example.com' }),
+            type: AttachmentType.Link,
+            url: 'https://example.com',
+          },
+        ]}
+        labels={{ openInNewTabLabel: 'Ouvrir dans un nouvel onglet' }}
+      />,
+    );
+
+    expect(screen.getByLabelText('Ouvrir dans un nouvel onglet')).toBeTruthy();
+  });
+
   it('disappears when last card is removed (empty list passed)', () => {
     const { rerender } = render(
       <AttachmentTray

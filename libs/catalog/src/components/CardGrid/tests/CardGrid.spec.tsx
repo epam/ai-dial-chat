@@ -226,8 +226,10 @@ describe('CardGrid', () => {
   });
 
   describe('cardHeight', () => {
-    /* The row's inline height is the only trace of the allotted size, so this
-     * asserts a style attribute rather than a semantic query. */
+    /*
+     * The row's inline height is the only trace of the allotted size, so this
+     * asserts a style attribute rather than a semantic query.
+     */
     const getRowHeight = (name: string): string | undefined =>
       // eslint-disable-next-line testing-library/no-node-access
       screen.getByText(name).closest<HTMLElement>('div.absolute')?.style.height;

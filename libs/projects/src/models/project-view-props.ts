@@ -151,10 +151,10 @@ export interface ProjectViewProps {
   isPinned: boolean;
   /** Ignores Pin toggle activations while a pin change is saved; the toggle stays focusable. Defaults to `false`. */
   isPinPending?: boolean;
-  /** Context search query (controlled). */
-  contextSearchQuery: string;
+  /** Context search query (controlled). Defaults to `''`. Ignored when `filesContent` is supplied. */
+  contextSearchQuery?: string;
   /** Called with the new query when the user types or clears the context search. */
-  onContextSearchQueryChange: (query: string) => void;
+  onContextSearchQueryChange?: (query: string) => void;
   /** Called when the user activates the back button. */
   onBack: () => void;
   /** Host-rendered control at the start of the header, such as a panel toggle; replaces the back button. Defaults to the back button. */
@@ -180,11 +180,13 @@ export interface ProjectViewProps {
   /** Called from the Download action. */
   onDownload: () => void;
   /** Called with a file name when the user activates its context card; the host decides what that opens. */
-  onContextFileClick: (id: string) => void;
+  onContextFileClick?: (id: string) => void;
   /** Called with a file name from its context card's download button; the cards show no download button when omitted. */
   onContextFileDownload?: (id: string) => void;
   /** Name of the context file whose card renders selected; no card is selected when unset. */
   selectedContextFileId?: string;
+  /** Host-rendered files section in the Details panel. Defaults to the built-in context cards. */
+  filesContent?: ReactNode;
   /** Renders the Details panel below the main column at every width instead of beside it on desktop. Defaults to `false`. */
   isDetailsStacked?: boolean;
   /** Called from the retry action of the error state. */

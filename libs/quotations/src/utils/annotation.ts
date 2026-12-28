@@ -292,8 +292,10 @@ export const annotationHighlightIds = (annotations: Annotation[]): string[] => {
   const baseIds = annotations.map((annotation, i) =>
     annotationHighlightId(annotation, i),
   );
-  /* Every base id is reserved up front, so a suffixed id never takes one a
-     later entry keeps as-is. */
+  /*
+   * Every base id is reserved up front, so a suffixed id never takes one a
+   * later entry keeps as-is.
+   */
   const taken = new Set(baseIds);
   const claimed = new Set<string>();
 
@@ -362,9 +364,11 @@ export const getCitationGroupPage = (
   const page =
     getAnnotationPdfPage(group.primaryAnnotation) ??
     parsePdfPageReference(group.sourceUrl)?.page;
-  /* Page 1 is where a link to a whole document lands (Issue #9845), so naming
-   it adds noise; the marker still opens page 1 because opening does not read
-   this value. */
+  /*
+   * Page 1 is where a link to a whole document lands (Issue #9845), so naming
+   * it adds noise; the marker still opens page 1 because opening does not read
+   * this value.
+   */
   return page != null && page > FIRST_PAGE ? page : undefined;
 };
 

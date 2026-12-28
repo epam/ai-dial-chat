@@ -1,5 +1,10 @@
 import { mergeClasses } from '@epam/ai-dial-chat-shared';
-import { DIAL_ICON_SIZE, ElementSize, LinkButton } from '@epam/ai-dial-ui-kit';
+import {
+  DIAL_ICON_SIZE,
+  DIAL_KIT_ICON_STROKE,
+  ElementSize,
+  LinkButton,
+} from '@epam/ai-dial-ui-kit';
 import { IconChevronDown, IconChevronUp } from '@tabler/icons-react';
 import { memo, type FC } from 'react';
 import styles from './GroupFooter.module.scss';
@@ -49,7 +54,13 @@ const GroupFooterComponent: FC<GroupFooterProps> = ({
       <div className="flex h-8 items-center ps-3">
         <LinkButton
           label={isLimited ? showMoreLabel : showLessLabel}
-          iconBefore={<ToggleIcon size={DIAL_ICON_SIZE.SM} aria-hidden />}
+          iconBefore={
+            <ToggleIcon
+              size={DIAL_ICON_SIZE.SM}
+              stroke={DIAL_KIT_ICON_STROKE}
+              aria-hidden
+            />
+          }
           size={ElementSize.Small}
           className={styles.toggle}
           aria-expanded={!isLimited}

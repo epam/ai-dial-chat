@@ -308,8 +308,10 @@ export class CustomApiRegistryService {
         error instanceof CustomApiConfigError
           ? error.message
           : 'failed to parse';
-      /* Never log `raw` or `error` itself here — both may echo configuration
-       * contents (parser errors can quote the offending substring). */
+      /*
+       * Never log `raw` or `error` itself here — both may echo configuration
+       * contents (parser errors can quote the offending substring).
+       */
       this.logger.error(`CUSTOM_CORE_API_CONFIG ${reason}`);
       throw new Error(`CUSTOM_CORE_API_CONFIG ${reason}`);
     }

@@ -207,8 +207,10 @@ const uploadConversationAttachments = async (
           attempt = allocator.allocate(item.originalFileName);
         }
       }
-      /* Unreachable: the loop above always returns, either on success or once
-       * retries are exhausted — kept only to satisfy TS control-flow analysis. */
+      /*
+       * Unreachable: the loop above always returns, either on success or once
+       * retries are exhausted — kept only to satisfy TS control-flow analysis.
+       */
       return { kind: 'skipped', name: item.originalFileName };
     },
   );
@@ -373,10 +375,12 @@ export const useConversationImport = ({
             queue.failJob(jobId, ConversationTransferErrorCode.Unauthorized);
             return;
           }
-          /* Listing is an optimization, not a correctness requirement — a
+          /*
+           * Listing is an optimization, not a correctness requirement — a
            * missing month folder (404, common on the first import of the
            * month), a permissions error, or a network failure just means the
-           * allocator starts empty and relies on retry-on-409 instead. */
+           * allocator starts empty and relies on retry-on-409 instead.
+           */
           console.error(
             'Failed to list the upload folder for attachment name disambiguation',
             error,
@@ -464,8 +468,10 @@ export const useConversationImport = ({
             { signal },
           );
           if (signal.aborted) return;
-          /* The stored name, not the source one — `rebaseConversationId`
-           * sanitizes it, and the notification must name what the list shows. */
+          /*
+           * The stored name, not the source one — `rebaseConversationId`
+           * sanitizes it, and the notification must name what the list shows.
+           */
           successNames.push(regenerated.name);
         } catch (error) {
           if (signal.aborted) return;
@@ -548,9 +554,11 @@ export const useConversationImport = ({
       try {
         parsed = await parseImportFile(file);
       } catch (error) {
-        /* No job is added for a file that never parses — there is nothing to
+        /*
+         * No job is added for a file that never parses — there is nothing to
          * queue, retry, or dismiss. `jobId` is a transient correlation id
-         * only, not a member of `jobs`. */
+         * only, not a member of `jobs`.
+         */
         onError?.({
           jobId: generateUUID(),
           code: ConversationTransferErrorCode.UnsupportedFormat,

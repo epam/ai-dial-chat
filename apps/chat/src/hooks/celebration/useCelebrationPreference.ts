@@ -8,8 +8,10 @@ import {
 
 const PREFERENCE_CHANGE_EVENT = 'celebration-preference-change';
 
-/* Only an explicit 'true'/'false' is the user's choice; anything else means
- * they never chose, which the operator default then decides. */
+/*
+ * Only an explicit 'true'/'false' is the user's choice; anything else means
+ * they never chose, which the operator default then decides.
+ */
 const readStoredPreference = (): boolean | null => {
   const stored = getFromLocalStorage(StorageKey.CelebrationsEnabled);
   if (stored === 'true') return true;

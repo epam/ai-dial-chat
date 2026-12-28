@@ -36,8 +36,10 @@ describe('useDialFileManagerTabConfig', () => {
     expect(onTabChange).not.toHaveBeenCalled();
   });
 
-  /* The configured list decides which tabs show, never their order: a list
-   * published in Config Studio in any order keeps the fixed tab order. */
+  /*
+   * The configured list decides which tabs show, never their order: a list
+   * published in Config Studio in any order keeps the fixed tab order.
+   */
   it('keeps the fixed tab order whatever order the config lists', () => {
     const onTabChange = vi.fn();
 

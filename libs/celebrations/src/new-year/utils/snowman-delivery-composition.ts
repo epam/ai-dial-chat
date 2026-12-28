@@ -298,8 +298,10 @@ export const buildSnowmanDeliveryComposition = (
     ? [14, ((targets.card?.rect.bottom ?? floor) - floor) / s]
     : [34, -wu];
   const slotRotation = hasCard ? 0 : 90;
-  /* Root height that brings both grips to the card's bottom edge; above
-     his standing reach that means a jump, and he hangs from the card. */
+  /*
+   * Root height that brings both grips to the card's bottom edge; above
+   * his standing reach that means a jump, and he hangs from the card.
+   */
   const reachY = hasCard ? Math.min(0, slot[1] + 124) : 0;
   const isJump = reachY < -2;
 
@@ -402,8 +404,10 @@ export const buildSnowmanDeliveryComposition = (
     .set(B.idea + 0.32, 100);
   plant(B.idea + 0.32);
 
-  /* Borrowing: crouch and jump (or reach), hang, resisted tug, his weight
-     tears the card free, land, lower it in front, release. */
+  /*
+   * Borrowing: crouch and jump (or reach), hang, resisted tug, his weight
+   * tears the card free, land, lower it in front, release.
+   */
   const crouch = B.grip - 0.3;
   const jumpOff = B.grip - 0.18;
   root.set(B.presentOnHead, [0, 0]).set(crouch, [0, 0]);
@@ -625,8 +629,10 @@ export const buildSnowmanDeliveryComposition = (
   walk(backRoot, B.cardLifted, B.walkedBack, 4, 0);
   /* Upright while carrying, so the card stays level in his mittens. */
   lean.set(B.cardLifted, 0).set(B.walkedBack, 0);
-  /* The carried copy follows the root's eased first half-step and its
-     linear stride, ignoring the 1-unit bob the mittens absorb. */
+  /*
+   * The carried copy follows the root's eased first half-step and its
+   * linear stride, ignoring the 1-unit bob the mittens absorb.
+   */
   const firstStride = root.keys.find((key) => key.t > B.cardLifted + 1e-6);
   if (firstStride) {
     sledCorner.set(B.cardLifted, carry(pickRoot), EASE_IN);
@@ -1098,8 +1104,10 @@ export const buildSnowmanDeliveryComposition = (
 
   /* ---- Layers (pushed bottom first) ---- */
   const layers: Layer[] = [];
-  /* The snowman's own layers live in one precomposition, so a single
-     opacity fades him in and out. */
+  /*
+   * The snowman's own layers live in one precomposition, so a single
+   * opacity fades him in and out.
+   */
   const snowmanLayers: Layer[] = [];
   let target = layers;
   const layer = (
@@ -1460,9 +1468,11 @@ export const buildSnowmanDeliveryComposition = (
           rotate([wu / 2, -hu / 2], sledRotation.at(t)),
         ),
       );
-    /* The snapshot helper fades the original over 1 % of the playback before
-       `hideAt` and back over 4 % after `restoreAt`; the copy covers both
-       fades exactly in place, so the swap is invisible. */
+    /*
+     * The snapshot helper fades the original over 1 % of the playback before
+     * `hideAt` and back over 4 % after `restoreAt`; the copy covers both
+     * fades exactly in place, so the swap is invisible.
+     */
     const showFrom = B.grip - 0.3;
     const fadeStart = B.cardRelease + 1.0;
     const times = [

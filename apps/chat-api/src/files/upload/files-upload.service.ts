@@ -269,8 +269,10 @@ export class FilesUploadService {
     } = options;
     throwIfUploadAborted(signal);
 
-    /* boundary is UUIDv4 and cannot be influenced by user input — safe to
-       interpolate directly into Content-Type and the multipart preamble. */
+    /*
+     * boundary is UUIDv4 and cannot be influenced by user input — safe to
+     * interpolate directly into Content-Type and the multipart preamble.
+     */
     const boundary = `dial-upload-${randomUUID()}`;
     const { preamble, epilogue } = this.buildMultipartEnvelope(
       boundary,

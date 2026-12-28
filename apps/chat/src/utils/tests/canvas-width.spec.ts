@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { getNavigationSidebarWidth, resolveCanvasWidth } from '../canvas-width';
+import {
+  getNavigationSidebarWidth,
+  resolveCanvasHandOffWidth,
+  resolveCanvasWidth,
+  resolveSourcesPanelWidth,
+} from '../canvas-width';
 
 const fileManager = (viewportWidth: number, maxWidth = viewportWidth - 400) =>
   resolveCanvasWidth({
@@ -81,5 +86,41 @@ describe('getNavigationSidebarWidth', () => {
 
   it('returns the collapsed rail width', () => {
     expect(getNavigationSidebarWidth(false)).toBe(72);
+  });
+});
+
+describe('resolveSourcesPanelWidth', () => {
+  it.each([
+    ['keeps a width within the bounds', { stored: 500, expected: 500 }],
+    ['never goes below the panel minimum', { stored: 100, expected: 312 }],
+    ['never goes above the maximum', { stored: 2000, expected: 1000 }],
+  ])('%s', (_name, { stored, expected }) => {
+    expect(resolveSourcesPanelWidth(stored, 1000)).toBe(expected);
+  });
+});
+
+describe('resolveCanvasHandOffWidth', () => {
+  const handOff = (sourcesPanelWidth: number, canvasMinWidth = 600) =>
+    resolveCanvasHandOffWidth({
+      sourcesPanelWidth,
+      sourcesPanelMaxWidth: 1200,
+      canvasMinWidth,
+      canvasMaxWidth: 900,
+    });
+
+  it('opens the canvas at the width of the sources panel', () => {
+    expect(handOff(814)).toBe(814);
+  });
+
+  it('never opens narrower than the canvas minimum', () => {
+    expect(handOff(400)).toBe(600);
+  });
+
+  it('honours a route-specific canvas minimum', () => {
+    expect(handOff(450, 400)).toBe(450);
+  });
+
+  it('never opens wider than the canvas maximum', () => {
+    expect(handOff(1100)).toBe(900);
   });
 });

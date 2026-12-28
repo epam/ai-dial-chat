@@ -86,8 +86,10 @@ const Triggers = () => {
   );
 };
 
-/* Stands in for a host: leaving the start page withholds the event id and
-   every navigation changes the reset key. */
+/*
+ * Stands in for a host: leaving the start page withholds the event id and
+ * every navigation changes the reset key.
+ */
 const Harness = ({
   labels,
 }: {
@@ -495,8 +497,10 @@ describe('Celebration runtime', () => {
     ).toContain(CELEBRATIONS_CLASS.sceneLayer);
   });
 
-  /* Characterization for hosts that rebuild loaders and selection on every
-     render: neither may reload the event nor cut a scene short. */
+  /*
+   * Characterization for hosts that rebuild loaders and selection on every
+   * render: neither may reload the event nor cut a scene short.
+   */
   const renderStable = (
     loader: () => Promise<CelebrationEvent>,
     selection?: Record<string, { disabledScenes?: readonly string[] }>,

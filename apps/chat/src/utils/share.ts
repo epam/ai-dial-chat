@@ -88,6 +88,7 @@ export const getShareDependenciesLabels = (
         entity,
       }),
       appearance: PublishDependenciesAppearance.Warning,
+      loadingLabel: t(ShareI18nKeys.DependenciesLoading),
       typeLabels,
       getAnnouncement: (count) =>
         t(ShareI18nKeys.DependenciesNotSharedAnnouncement, { count }),

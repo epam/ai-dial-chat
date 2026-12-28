@@ -50,14 +50,17 @@ describe('CardGridSkeleton', () => {
     observers.clear();
   });
 
+  // Full width: as many 372 px cards, 20 px apart, as fit.
   it.each([
     { viewport: 360, width: 328, columns: 1 },
     { viewport: 650, width: 618, columns: 1 },
     { viewport: 900, width: 868, columns: 2 },
-    { viewport: 1024, width: 992, columns: 3 },
+    { viewport: 1024, width: 992, columns: 2 },
     { viewport: 1280, width: 1156, columns: 3 },
     { viewport: 1920, width: 1796, columns: 4 },
-    { viewport: 1920, width: 1116, columns: 3 },
+    { viewport: 1920, width: 1116, columns: 2 },
+    // 1920 px with the expanded sidebar: the 1600 px column minus its padding.
+    { viewport: 1920, width: 1520, columns: 3 },
   ])(
     'uses $columns columns for a $width-pixel container at a $viewport-pixel viewport',
     ({ viewport, width, columns }) => {

@@ -80,8 +80,10 @@ const takeTitleStreamRequest = (
   return request;
 };
 
-/* Resolves after one animation frame, the configured delay, or on abort: the
-   window a freshly rendered list gets to report its viewport. */
+/*
+ * Resolves after one animation frame, the configured delay, or on abort: the
+ * window a freshly rendered list gets to report its viewport.
+ */
 const waitForViewportReport = (signal: AbortSignal, flushMs: number) =>
   new Promise<void>((resolve) => {
     const done = () => {
@@ -214,8 +216,10 @@ export const useConversationTitleEnrichmentController = <
       activeRequest.current?.abort();
       const controller = new AbortController();
       activeRequest.current = controller;
-      /* A list requested before a local deletion must not resurrect its row.
-         Keep tombstones across older snapshots; a later request supersedes them. */
+      /*
+       * A list requested before a local deletion must not resurrect its row.
+       * Keep tombstones across older snapshots; a later request supersedes them.
+       */
       const visibleItems = items.filter(
         ({ id }) =>
           !pendingDeletions.current.has(id) &&
@@ -265,8 +269,10 @@ export const useConversationTitleEnrichmentController = <
       });
       setConversations(nextItems);
 
-      /* The list is already newest-first. Preserve its exact resource IDs:
-         decoding them here could conflate distinct storage names. */
+      /*
+       * The list is already newest-first. Preserve its exact resource IDs:
+       * decoding them here could conflate distinct storage names.
+       */
       const pendingIds = [
         ...new Set(
           visibleItems
@@ -291,8 +297,10 @@ export const useConversationTitleEnrichmentController = <
         activeRequest.current === controller && !controller.signal.aborted;
       setIsUpdatingTitles(pendingIds.length > 0);
 
-      /* Titles wait here for at most one frame, so a burst of stream events
-         renders once instead of once per network fragment. */
+      /*
+       * Titles wait here for at most one frame, so a burst of stream events
+       * renders once instead of once per network fragment.
+       */
       const pendingTitles = new Map<string, string>();
       let frameId: number | undefined;
       let timerId: ReturnType<typeof setTimeout> | undefined;
@@ -357,9 +365,11 @@ export const useConversationTitleEnrichmentController = <
             }
             flushTitles();
           } catch {
-            /* Keep usable filename/cached titles. A later list refresh can
-               retry failures. Stop this attempt, including on authentication
-               errors, instead of sending every remaining batch into an outage. */
+            /*
+             * Keep usable filename/cached titles. A later list refresh can
+             * retry failures. Stop this attempt, including on authentication
+             * errors, instead of sending every remaining batch into an outage.
+             */
             return;
           }
         }

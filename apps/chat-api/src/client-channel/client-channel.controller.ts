@@ -10,7 +10,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import { FeatureKey } from '../app-config/feature-flags/feature-key.enum';
 import { FeatureGuard } from '../app-config/feature-flags/feature.guard';
 import { RequireFeature } from '../app-config/feature-flags/require-feature.decorator';
@@ -20,12 +19,14 @@ import {
   describeErrorForLog,
   redactStackForLog,
 } from '../common/utils/log-safe';
+import { SSE_DRAIN_TIMEOUT_MS, SseDrainResult } from '../common/utils/sse';
 import {
-  SSE_DRAIN_TIMEOUT_MS,
-  startSseResponse,
-  waitForDrain,
-  writeSseChunk,
-} from '../common/utils/sse';
+  createSseSink,
+  setResponseHeader,
+  setResponseStatus,
+  type HttpRequest,
+  type HttpResponse,
+} from '../http';
 import {
   SseSubscriptionKind,
   trackSseSubscription,
@@ -85,13 +86,14 @@ export class ClientChannelController {
   })
   @ApiResponse({ status: 503, description: 'DIAL Core is unreachable' })
   async subscribe(
-    @Req() req: Request,
-    @Res() res: Response,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
     @Headers(CHANNEL_ID_HEADER) reconnectChannelId: string | undefined,
   ): Promise<void> {
     const { at } = req.user as SessionUser;
     const validReconnectChannelId =
       assertValidOptionalChannelId(reconnectChannelId);
+    const sink = createSseSink(res);
     const abortController = new AbortController();
     const finishSubscription = trackSseSubscription(
       SseSubscriptionKind.ClientChannel,
@@ -112,7 +114,7 @@ export class ClientChannelController {
         void reader.cancel().catch(() => undefined);
       }
     };
-    res.on('close', handleClose);
+    const offClose = sink.onClose(handleClose);
 
     try {
       this.logger.debug('[timing] subscribe request received by BFF');
@@ -134,8 +136,8 @@ export class ClientChannelController {
         return;
       }
 
-      res.setHeader(CHANNEL_ID_HEADER, channelId);
-      startSseResponse(res);
+      setResponseHeader(res, CHANNEL_ID_HEADER, channelId);
+      sink.start();
 
       reader = stream.getReader();
 
@@ -151,14 +153,13 @@ export class ClientChannelController {
             break;
           }
 
-          const { needsDrain } = writeSseChunk(res, value);
+          const { needsDrain } = sink.write(value);
           if (needsDrain) {
-            const outcome = await waitForDrain(
-              res,
+            const outcome = await sink.waitForDrain(
               abortController.signal,
               SSE_DRAIN_TIMEOUT_MS,
             );
-            if (outcome === 'timeout') {
+            if (outcome === SseDrainResult.Timeout) {
               this.logger.debug(
                 `Client-channel SSE drain timed out — channel: ${channelId}, cancelling upstream reader`,
               );
@@ -166,7 +167,7 @@ export class ClientChannelController {
               void reader.cancel().catch(() => undefined);
               break;
             }
-            if (outcome === 'aborted') break;
+            if (outcome === SseDrainResult.Aborted) break;
           }
         }
       } catch (err) {
@@ -179,15 +180,13 @@ export class ClientChannelController {
       } finally {
         isReaderReleased = true;
         reader.releaseLock();
-        if (!res.writableEnded) {
-          res.end();
-        }
+        sink.finish(false);
       }
     } finally {
-      res.off('close', handleClose);
+      offClose();
       finishSubscription();
       this.logger.debug(
-        `Client-channel SSE relay cleanup finished — channel: ${activeChannelId ?? 'pending'}, client aborted: ${isClientAborted}, upstream abort signalled: ${abortController.signal.aborted}, reader released: ${isReaderReleased}, response ended: ${res.writableEnded}, response destroyed: ${res.destroyed}`,
+        `Client-channel SSE relay cleanup finished — channel: ${activeChannelId ?? 'pending'}, client aborted: ${isClientAborted}, upstream abort signalled: ${abortController.signal.aborted}, reader released: ${isReaderReleased}, response ended: ${sink.isEnded}, response destroyed: ${sink.isDestroyed}`,
       );
     }
   }
@@ -225,7 +224,7 @@ export class ClientChannelController {
     description: 'DIAL Core returned an error response',
   })
   async report(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Headers(CHANNEL_ID_HEADER) channelId: string | undefined,
     @Body() body: ReportClientChannelDto,
   ): Promise<void> {
@@ -280,8 +279,8 @@ export class ClientChannelController {
     description: 'HTTP status returned by DIAL Core, with an empty body',
   })
   async unsubscribe(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: HttpResponse,
     @Headers(CHANNEL_ID_HEADER) channelId: string | undefined,
   ): Promise<void> {
     const { at } = req.user as SessionUser;
@@ -290,6 +289,6 @@ export class ClientChannelController {
       at,
       validChannelId,
     );
-    res.status(status);
+    setResponseStatus(res, status);
   }
 }

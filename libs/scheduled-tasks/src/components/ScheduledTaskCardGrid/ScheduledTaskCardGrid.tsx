@@ -27,7 +27,7 @@ export const ScheduledTaskCardGrid: FC<ScheduledTaskCardGridProps> = ({
         maxWidth: layout?.maxWidth ?? SCHEDULED_TASKS_GRID_DEFAULT_MAX_WIDTH,
         gap: 'var(--st-grid-gap, 20px)',
         gridTemplateColumns:
-          'repeat(auto-fill, minmax(min(100%, max(var(--st-grid-min-card-width, 320px), calc((100% - (var(--st-grid-columns) - 1) * var(--st-grid-gap, 20px)) / var(--st-grid-columns)))), 1fr))',
+          'repeat(auto-fill, minmax(min(100%, max(var(--st-grid-min-card-width, 372px), calc((100% - (var(--st-grid-columns) - 1) * var(--st-grid-gap, 20px)) / var(--st-grid-columns)))), 1fr))',
       } as CSSProperties
     }
     className={mergeClasses(

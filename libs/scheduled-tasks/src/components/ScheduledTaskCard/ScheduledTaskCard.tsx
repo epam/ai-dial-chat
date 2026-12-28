@@ -35,8 +35,10 @@ export const ScheduledTaskCard: FC<ScheduledTaskCardProps> = ({
   styles: cardStyles,
   className,
 }) => {
-  /* `Highlight` takes a numeric `maxLines`, so the two-line mobile title
-   * branches in JS rather than CSS. */
+  /*
+   * `Highlight` takes a numeric `maxLines`, so the two-line mobile title
+   * branches in JS rather than CSS.
+   */
   const isMobile = useIsMobile();
   const newBadgeLabel = item.newBadgeLabel ?? labels?.newBadgeLabel ?? 'NEW';
   const pausedBadgeLabel = labels?.pausedBadgeLabel ?? 'Paused';
@@ -122,17 +124,21 @@ export const ScheduledTaskCard: FC<ScheduledTaskCardProps> = ({
     />
   );
 
-  /* `CardShell` renders an `<article>`, which may not take `role="button"`
+  /*
+   * `CardShell` renders an `<article>`, which may not take `role="button"`
    * (axe `aria-allowed-role`), so a clickable card is a stretched button: the
-   * title's `<button>` covers the card through its `::after`. */
+   * title's `<button>` covers the card through its `::after`.
+   */
   return (
     <CardShell
       aria-label={item.displayName}
       style={cssVars}
       className={mergeClasses(
-        /* min-w-0 lets the card shrink below its content's min-content width
+        /*
+         * min-w-0 lets the card shrink below its content's min-content width
          * inside its grid track, so an unbreakable description value wraps
-         * instead of stretching the card past the grid. */
+         * instead of stretching the card past the grid.
+         */
         'h-(--st-card-height,232px) min-w-0',
         styles.card,
         onCardClick &&
@@ -168,7 +174,8 @@ export const ScheduledTaskCard: FC<ScheduledTaskCardProps> = ({
       </div>
 
       {item.descriptionPreview && (
-        /* min-w-0 + anywhere-wrapping so the clamp truncates with an
+        /*
+         * min-w-0 + anywhere-wrapping so the clamp truncates with an
          * ellipsis instead of overflowing the card when the preview
          * contains a token too long to break at a space (a URL or the
          * like). Whitespace collapses (the default, no pre-wrap) — the
@@ -176,7 +183,8 @@ export const ScheduledTaskCard: FC<ScheduledTaskCardProps> = ({
          * lines would spend the whole clamp budget before any text. No
          * flex-1: the clamp hides lines past the ellipsis only while the
          * box keeps its auto height, and the footer's mt-auto already pins
-         * it to the bottom. */
+         * it to the bottom.
+         */
         <p
           className={mergeClasses(
             'line-clamp-3 min-h-0 min-w-0 overflow-hidden wrap-anywhere',

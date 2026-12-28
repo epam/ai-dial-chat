@@ -48,8 +48,10 @@ import type { HalloweenLabels } from '../models/labels';
 import { HalloweenScene } from '../types/halloween';
 import { animateHalloweenWeb } from '../utils/halloween-web-animation';
 
-/* jsdom has no canvas backend. Keep the real scene and geometry while
-   replacing only the renderer, which has its own drawing/lifecycle tests. */
+/*
+ * jsdom has no canvas backend. Keep the real scene and geometry while
+ * replacing only the renderer, which has its own drawing/lifecycle tests.
+ */
 vi.mock('../utils/halloween-web-animation', () => ({
   animateHalloweenWeb: vi.fn(),
 }));
@@ -67,8 +69,10 @@ const EVENTS = {
   'new-year': async () => newYearEvent,
 };
 
-/* Stands in for a host: leaving the start page withholds the event id and
-   every navigation changes the reset key. */
+/*
+ * Stands in for a host: leaving the start page withholds the event id and
+ * every navigation changes the reset key.
+ */
 let configuredEventId: string | null = 'halloween';
 const Host: FC<{ children: ReactNode }> = ({ children }) => {
   const [isOnStartPage, setIsOnStartPage] = useState(true);
@@ -241,8 +245,10 @@ describe('Halloween event through the celebration runtime', () => {
     await waitFor(() =>
       expect(mockAnimateHalloweenWeb).toHaveBeenCalledTimes(1),
     );
-    /* The decorative canvas is hidden from accessibility queries. Verify
-       the viewport portal and spider population through the real plan. */
+    /*
+     * The decorative canvas is hidden from accessibility queries. Verify
+     * the viewport portal and spider population through the real plan.
+     */
     // eslint-disable-next-line testing-library/no-node-access
     const canvases = document.body.querySelectorAll(
       'canvas[data-halloween-scene="web"]',
@@ -386,8 +392,10 @@ describe('Halloween event through the celebration runtime', () => {
         expect(queryGhosts()).toHaveLength(HALLOWEEN_GHOST_COUNT),
       );
 
-      /* Entry points, arcs and pacing are rolled per ghost; identical inline
-         styles would mean the flock moves as one body. */
+      /*
+       * Entry points, arcs and pacing are rolled per ghost; identical inline
+       * styles would mean the flock moves as one body.
+       */
       const paths = Array.from(queryGhosts(), (ghost) =>
         ghost.parentElement?.getAttribute('style'),
       );
@@ -441,9 +449,11 @@ describe('Halloween event through the celebration runtime', () => {
         expect(querySpiders()).toHaveLength(HALLOWEEN_SPIDER_COUNT),
       );
 
-      /* Counted without the `aria-hidden` filter this time, so a drawing that
-         escaped the hidden layer would show up as a mismatch rather than
-         quietly drop out of the query above. */
+      /*
+       * Counted without the `aria-hidden` filter this time, so a drawing that
+       * escaped the hidden layer would show up as a mismatch rather than
+       * quietly drop out of the query above.
+       */
       // eslint-disable-next-line testing-library/no-node-access
       const everyDrawing = document.body.querySelectorAll('svg');
       expect(everyDrawing).toHaveLength(HALLOWEEN_SPIDER_COUNT);

@@ -1,5 +1,10 @@
-import type { Response } from 'express';
 import { createHtmlPreviewCspHeader } from '../../config/csp';
+import {
+  getResponseHeader,
+  removeResponseHeader,
+  setResponseHeader,
+  type HttpResponse,
+} from '../../http';
 
 /** Returns whether a download's `content-type` is an HTML document. */
 export const isHtmlContentType = (contentType: string | undefined): boolean =>
@@ -11,7 +16,7 @@ export const isHtmlContentType = (contentType: string | undefined): boolean =>
  * sandboxed preview CSP and turns an `attachment` disposition into `inline`.
  */
 export const applyHtmlPreviewHeaders = (
-  res: Response,
+  res: HttpResponse,
   allowedIframeOrigins: string[],
 ): void => {
   /*
@@ -19,21 +24,23 @@ export const applyHtmlPreviewHeaders = (
    * an opaque origin however it is loaded (preview iframe, new tab, direct
    * link), so rendering it inline never runs its scripts on the chat origin.
    */
-  res.setHeader(
+  setResponseHeader(
+    res,
     'Content-Security-Policy',
     createHtmlPreviewCspHeader(allowedIframeOrigins),
   );
   /* Never leave a stale report-only policy beside the enforced one above. */
-  res.removeHeader('Content-Security-Policy-Report-Only');
+  removeResponseHeader(res, 'Content-Security-Policy-Report-Only');
 
   /*
    * A sandboxed iframe without `allow-downloads` refuses an `attachment`
    * response and never fires `load`. An explicit "download to disk" goes
    * through a same-origin `<a download>`, which ignores this header.
    */
-  const disposition = res.getHeader('Content-Disposition');
+  const disposition = getResponseHeader(res, 'Content-Disposition');
   if (typeof disposition === 'string') {
-    res.setHeader(
+    setResponseHeader(
+      res,
       'Content-Disposition',
       disposition.replace(/^attachment/i, 'inline'),
     );

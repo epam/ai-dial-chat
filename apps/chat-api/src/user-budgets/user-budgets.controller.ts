@@ -1,8 +1,8 @@
 import { Body, Controller, Get, Header, Put, Req } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import { type HttpRequest } from '../http';
 import { DefaultBudgetResponseDto } from './dto/default-budget-response.dto';
 import { UpdateDefaultBudgetRequestDto } from './dto/update-default-budget-request.dto';
 import { UserBudgetsResponseDto } from './dto/user-budgets-response.dto';
@@ -34,7 +34,7 @@ export class UserBudgetsController {
     type: UserBudgetsResponseDto,
   })
   @ApiResponse({ status: 500, description: 'Internal server error' })
-  getUserBudgets(@Req() req: Request): Promise<UserBudgetsResponseDto> {
+  getUserBudgets(@Req() req: HttpRequest): Promise<UserBudgetsResponseDto> {
     const { at } = req.user as SessionUser;
     return this.userBudgetsService.getUserBudgets(at);
   }
@@ -43,9 +43,11 @@ export class UserBudgetsController {
   @Header('Cache-Control', 'private, no-store')
   @ApiOperation({
     operationId: 'putUserDefaultBudget',
+    deprecated: true,
     summary: "Set or clear the signed-in user's default budget",
     description:
-      'Sets the default budget to the given `<costObject>/<id>`, or clears it when `budget` is `null`. ' +
+      'Deprecated: Chat no longer calls it (its Chats budget is `chat.budget` of the user config); ' +
+      'it stays for other hosts. Sets the default budget to the given `<costObject>/<id>`, or clears it when `budget` is `null`. ' +
       "DIAL Core charges the default when a call names no budget and the default lies in the call's " +
       'cost object. The id must be a budget the caller holds; DIAL Core answers 400 otherwise and its ' +
       "message is passed through. Proxies PUT /v1/user/budgets/default using the caller's session " +
@@ -70,7 +72,7 @@ export class UserBudgetsController {
   })
   @ApiResponse({ status: 500, description: 'Internal server error' })
   putUserDefaultBudget(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Body() dto: UpdateDefaultBudgetRequestDto,
   ): Promise<DefaultBudgetResponseDto> {
     const { at } = req.user as SessionUser;

@@ -51,7 +51,7 @@ export interface ProjectUpdateInput extends ProjectCreateInput {
 }
 
 const UPDATE_CONTEXT = 'projects.updateProject';
-/* As for create: a save can carry 10 MiB of context. */
+/* As for create: a save can carry 63 MiB of context by default. */
 const PROJECT_UPDATE_TIMEOUT_MS = 60_000;
 /*
  * Deadline of the rename steps that follow a committed write (move, ETag
@@ -138,6 +138,7 @@ export class ProjectsUpdateService {
     );
 
     this.createService.validateName(input.name);
+    this.createService.validateInstructions(input.instructions);
     const fileNames = this.createService.validateIncomingFiles(
       input.fileNames,
       files,

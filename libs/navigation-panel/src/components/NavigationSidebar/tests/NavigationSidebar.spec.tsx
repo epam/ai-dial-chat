@@ -404,8 +404,10 @@ describe('NavigationSidebar', () => {
       expect(drawer.className).toContain('fixed');
     });
 
-    /* A `visibility` transition would keep an opening drawer hidden for the
-       frame in which it takes focus, and the browser drops that `focus()`. */
+    /*
+     * A `visibility` transition would keep an opening drawer hidden for the
+     * frame in which it takes focus, and the browser drops that `focus()`.
+     */
     it('turns visible at once when it opens, so it can take focus', () => {
       renderDrawer();
 
@@ -664,8 +666,10 @@ describe('NavigationSidebar — public class names', () => {
   it('stamps the footer that holds the user menu', () => {
     renderSidebar();
 
-    /* The footer has no role; it is found as the parent of the user menu it
-       holds, which the host passes. */
+    /*
+     * The footer has no role; it is found as the parent of the user menu it
+     * holds, which the host passes.
+     */
     /* eslint-disable testing-library/no-node-access -- see above */
     const footer = screen.getByRole('button', {
       name: 'user-menu',

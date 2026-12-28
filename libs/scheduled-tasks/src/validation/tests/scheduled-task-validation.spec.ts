@@ -199,8 +199,10 @@ describe('validateScheduledTaskFormValues', () => {
   });
 
   it('rejects activity-window boundaries earlier than the clock today', () => {
-    /* Constructed from local components so the clock's local today is
-       2026-09-22 in every runner timezone. */
+    /*
+     * Constructed from local components so the clock's local today is
+     * 2026-09-22 in every runner timezone.
+     */
     const localNow = new Date(2026, 8, 22, 10, 0);
 
     expect(

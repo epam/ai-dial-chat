@@ -185,8 +185,10 @@ describe('StandalonePublishPanel', () => {
   });
 
   describe('Tab focus trap', () => {
-    /* Waits past the one-frame focus guard the panel installs on open, so the
-     * guard cannot be mistaken for the trap under test. */
+    /*
+     * Waits past the one-frame focus guard the panel installs on open, so the
+     * guard cannot be mistaken for the trap under test.
+     */
     const settleOpeningFrame = () =>
       new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 

@@ -107,9 +107,11 @@ export const readVerifiedUpstream = async ({
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    /* `manual` instead of `error`: a refused redirect is then a 3xx status,
+    /*
+     * `manual` instead of `error`: a refused redirect is then a 3xx status,
      * which callers report as a bad upstream, rather than a TypeError that
-     * looks like an outage. */
+     * looks like an outage.
+     */
     const response = await fetch(url, {
       redirect: 'manual',
       signal: controller.signal,

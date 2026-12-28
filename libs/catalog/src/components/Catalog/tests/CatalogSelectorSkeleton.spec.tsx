@@ -89,4 +89,17 @@ describe('CatalogSelectorSkeleton', () => {
     );
     expect(timedRegions).toHaveLength(2);
   });
+
+  it('caps a full-width skeleton at the 1600 px column of the loaded catalog', () => {
+    const { rerender } = render(<CatalogSelectorSkeleton isFullWidth />);
+    /* The cap is a layout class with no role of its own. */
+    const cappedColumn = () =>
+      getBusyRegions()[0]?.closest('.max-w-\\[1600px\\]'); // eslint-disable-line testing-library/no-node-access
+
+    expect(cappedColumn()).toBeTruthy();
+
+    rerender(<CatalogSelectorSkeleton />);
+
+    expect(cappedColumn()).toBeNull();
+  });
 });

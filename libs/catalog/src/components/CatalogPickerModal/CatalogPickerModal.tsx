@@ -209,8 +209,10 @@ export const CatalogPickerModal: FC<CatalogPickerModalProps> = ({
     CatalogSortKey.RecentlyUpdated,
   );
 
-  /* The default list's box: the grid scrolls its own rows inside it, so the
-     box only gives the scroll-to-top rule its height. */
+  /*
+   * The default list's box: the grid scrolls its own rows inside it, so the
+   * box only gives the scroll-to-top rule its height.
+   */
   const [listBox, setListBox] = useState<HTMLDivElement | null>(null);
   const listViewRef = useRef<ListViewHandle | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -228,8 +230,10 @@ export const CatalogPickerModal: FC<CatalogPickerModalProps> = ({
   const handleRowsScrollRef = useRef(handleRowsScroll);
   handleRowsScrollRef.current = handleRowsScroll;
   const handleListBoxRef = useCallback((node: HTMLDivElement | null) => {
-    /* A list shown again starts at its first row without reporting a scroll,
-       so the offset kept from before it unmounted is dropped. */
+    /*
+     * A list shown again starts at its first row without reporting a scroll,
+     * so the offset kept from before it unmounted is dropped.
+     */
     if (node == null) handleRowsScrollRef.current(0);
     setListBox(node);
   }, []);
@@ -399,8 +403,10 @@ export const CatalogPickerModal: FC<CatalogPickerModalProps> = ({
       );
     }
     if (renderList) return renderList(rows, search);
-    /* The grid scrolls its own rows, so this box only gives it the height left
-       below the search and filters. */
+    /*
+     * The grid scrolls its own rows, so this box only gives it the height left
+     * below the search and filters.
+     */
     return (
       <div ref={handleListBoxRef} className="relative min-h-0 flex-1">
         <ListView

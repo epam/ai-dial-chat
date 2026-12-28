@@ -258,8 +258,10 @@ describe('UsageLimitCard — public class names', () => {
   it('stamps the card root', () => {
     renderCard();
 
-    /* The card names itself from its title and period, both localisable, so
-       the group role is what a test can rely on. */
+    /*
+     * The card names itself from its title and period, both localisable, so
+     * the group role is what a test can rely on.
+     */
     expect(screen.getByRole('group').classList).toContain(
       USAGE_DASHBOARD_CLASS.card,
     );

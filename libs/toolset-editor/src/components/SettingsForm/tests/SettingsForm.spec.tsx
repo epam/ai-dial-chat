@@ -51,8 +51,10 @@ vi.mock('@epam/ai-dial-chat-shared', async (importOriginal) => ({
 vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@epam/ai-dial-ui-kit')>()),
   DIAL_KIT_ICON_STROKE: 1.5,
-  /* Mirrors the kit: the error renders with no role, is linked to the
-   * field through `aria-describedby`, and marks the field `aria-invalid`. */
+  /*
+   * Mirrors the kit: the error renders with no role, is linked to the
+   * field through `aria-describedby`, and marks the field `aria-invalid`.
+   */
   Input: ({
     id,
     value,

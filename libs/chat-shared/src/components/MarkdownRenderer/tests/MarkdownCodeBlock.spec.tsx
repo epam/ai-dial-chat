@@ -291,8 +291,10 @@ describe('MarkdownCodeBlock', () => {
   it('sets dir="ltr" on the scroll container', () => {
     render(<MarkdownCodeBlock language="typescript" value="const x = 1;" />);
 
-    // The scroll container has no accessible role/name — this is a plain
-    // layout-attribute check with no semantic query available.
+    /*
+     * The scroll container has no accessible role/name — this is a plain
+     * layout-attribute check with no semantic query available.
+     */
     // eslint-disable-next-line testing-library/no-node-access
     expect(document.querySelector('[dir="ltr"]')).toBeTruthy();
   });
@@ -432,8 +434,10 @@ describe('MarkdownCodeBlock', () => {
   it('preserves <pre>/<code> semantics for a language-less block', () => {
     render(<MarkdownCodeBlock language="" value="plain text block" />);
 
-    // Verifying the <pre>/<code> tag structure itself is the point of this
-    // test, so a tag-hierarchy selector is used instead of a semantic query.
+    /*
+     * Verifying the <pre>/<code> tag structure itself is the point of this
+     * test, so a tag-hierarchy selector is used instead of a semantic query.
+     */
     // eslint-disable-next-line testing-library/no-node-access
     const code = document.querySelector('pre code');
     expect(code?.textContent).toBe('plain text block');

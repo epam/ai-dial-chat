@@ -61,8 +61,10 @@ describe('declared API interfaces', () => {
     },
   );
 
-  /* Core's model and application payloads carry declarations only in
-   * `interface_configs`; an `interfaces` list is not read as one. */
+  /*
+   * Core's model and application payloads carry declarations only in
+   * `interface_configs`; an `interfaces` list is not read as one.
+   */
   it.each([
     { interface_configs: null, interfaces: ['chat', 'anthropicMessages'] },
     { interfaces: [] },
@@ -106,8 +108,10 @@ describe('declared API interfaces', () => {
     });
   });
 
-  /* `responsesApi` selects the generation API, so a declaration must never
-   * stand in for a missing or malformed Core flag. */
+  /*
+   * `responsesApi` selects the generation API, so a declaration must never
+   * stand in for a missing or malformed Core flag.
+   */
   it('never derives the OpenAI flags from declarations', () => {
     expect(
       mapDeploymentFeatures({ chat_completion: false, responses_api: 'true' }, [

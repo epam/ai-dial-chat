@@ -157,9 +157,11 @@ const trim = (start: ScalarSample[], end: ScalarSample[]): Shape => ({
 const cloneArt = (name: keyof typeof elves): Shape =>
   JSON.parse(JSON.stringify(elves[name])) as Shape;
 
-/* Match the temporal Bezier used by the player's position/rotation properties.
-   Only the deforming loose ribbon is sampled; linear interpolation between these
-   samples avoids the repeated braking of the previous WAAPI pose grid. */
+/*
+ * Match the temporal Bezier used by the player's position/rotation properties.
+ * Only the deforming loose ribbon is sampled; linear interpolation between these
+ * samples avoids the repeated braking of the previous WAAPI pose grid.
+ */
 const ease = (progress: number) => {
   let low = 0;
   let high = 1;
@@ -240,8 +242,10 @@ export const buildGiftWrappingComposition = (
     [15.55, [departure - 25, 0]],
     [16, [departure - 25, 0]],
   ];
-  /* Keep winding poses intact. After release, one impulse carries each hop:
-     X crosses the apex continuously while Y slows up and accelerates down. */
+  /*
+   * Keep winding poses intact. After release, one impulse carries each hop:
+   * X crosses the apex continuously while Y slows up and accelerates down.
+   */
   const hops = [
     [10.25, 10.65, 11],
     [11.35, 11.7, 12],
@@ -491,8 +495,10 @@ export const buildGiftWrappingComposition = (
       [12.4, 0],
     ]),
   );
-  /* Separate facial drawings switch as one expression; overlapping eyes or
-     mouths during a crossfade would make the small characters hard to read. */
+  /*
+   * Separate facial drawings switch as one expression; overlapping eyes or
+   * mouths during a crossfade would make the small characters hard to read.
+   */
   joint(
     master.art,
     'expression',
@@ -522,8 +528,10 @@ export const buildGiftWrappingComposition = (
     ]),
   );
 
-  /* Consecutive half-turns share endpoints. Rear turns are painted behind the
-     body; front turns stay visible as broad, gently sagging ribbons. */
+  /*
+   * Consecutive half-turns share endpoints. Rear turns are painted behind the
+   * body; front turns stay visible as broad, gently sagging ribbons.
+   */
   const coilVertices = [
     [26, -56],
     [-26, -49],
@@ -579,8 +587,10 @@ export const buildGiftWrappingComposition = (
           3 * (1 - t) * t ** 2 * (path.v[1][axis] + path.i[1][axis]) +
           t ** 3 * path.v[1][axis],
       );
-    /* Lottie trims by arc length, so parameterize the free end by that same
-       length instead of raw Bezier t. This is preparation work, never a frame loop. */
+    /*
+     * Lottie trims by arc length, so parameterize the free end by that same
+     * length instead of raw Bezier t. This is preparation work, never a frame loop.
+     */
     const points = Array.from({ length: 51 }, (_, step) => pointAt(step / 50));
     const lengths = [0];
     for (let step = 1; step < points.length; step++)

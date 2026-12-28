@@ -32,8 +32,8 @@ const getCards = () => screen.queryAllByLabelText(/^Fav \d+$/);
 describe('Favorites — desktop grid', () => {
   beforeEach(() => {
     viewport.isMobile = false;
-    // 1024px → 4 columns × 2 rows = 8 cards per page.
-    window.innerWidth = 1024;
+    // 1520px → 4 columns of at least 360px × 2 rows = 8 cards per page.
+    window.innerWidth = 1520;
   });
 
   it('pages through the favorites', async () => {

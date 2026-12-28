@@ -120,8 +120,10 @@ const SharePopover: FC<SharePopoverProps> = ({
   const { isCopied, copy } = useCodeCopy(url ?? '');
   const qrSvgRef = useRef<SVGSVGElement>(null);
 
-  /* Only the link (its URL, its QR code and its expiry) is loaded data; the
-     access control, the notes and the actions stay real while it loads. */
+  /*
+   * Only the link (its URL, its QR code and its expiry) is loaded data; the
+   * access control, the notes and the actions stay real while it loads.
+   */
   const timing = useSkeletonTiming(isLoading, { crossfade: true });
   const {
     showSkeleton,
@@ -133,8 +135,10 @@ const SharePopover: FC<SharePopoverProps> = ({
   const hasError = showContent && error != null;
   const isLinkReady = showContent && url != null;
 
-  /* A new access level creates a new link. Until it arrives the trigger and
-     the note follow the user's choice, not the link being replaced. */
+  /*
+   * A new access level creates a new link. Until it arrives the trigger and
+   * the note follow the user's choice, not the link being replaced.
+   */
   const [requestedAccess, setRequestedAccess] = useState<
     ShareLinkAccess[] | null
   >(null);
@@ -148,8 +152,10 @@ const SharePopover: FC<SharePopoverProps> = ({
     onAccessChange(next);
   };
 
-  /* Focus returns to the trigger on close without help: the kit's focus
-     manager moves it to the first tabbable element of the dropdown anchor. */
+  /*
+   * Focus returns to the trigger on close without help: the kit's focus
+   * manager moves it to the first tabbable element of the dropdown anchor.
+   */
   const [isAccessOpen, setIsAccessOpen] = useState(false);
   const handleAccessOpenChange = (next: boolean) => setIsAccessOpen(next);
 

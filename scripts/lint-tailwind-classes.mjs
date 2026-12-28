@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 
-/* Claude Code PostToolUse hook: after an Edit/Write to a .ts/.tsx file under
-   apps/ or libs/, run only `tailwindcss/enforces-canonical-classname` on it.
-   Exit 2 sends the messages back to the agent so it rewrites v3 spellings
-   in the same turn instead of waiting for `lint:check` or CI. */
+/*
+ * Claude Code PostToolUse hook: after an Edit/Write to a .ts/.tsx file under
+ * apps/ or libs/, run only `tailwindcss/enforces-canonical-classname` on it.
+ * Exit 2 sends the messages back to the agent so it rewrites v3 spellings
+ * in the same turn instead of waiting for `lint:check` or CI.
+ */
 import { readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 
@@ -23,8 +25,10 @@ const relativePath = relative(workspaceRoot, filePath).replaceAll('\\', '/');
 
 if (!/^(apps|libs)\/.+\.tsx?$/.test(relativePath)) process.exit(0);
 
-/* Loaded after the path check: a static import costs ~400 ms on every
-   Edit/Write, including the docs and config edits this hook skips. */
+/*
+ * Loaded after the path check: a static import costs ~400 ms on every
+ * Edit/Write, including the docs and config edits this hook skips.
+ */
 const { ESLint } = await import('eslint');
 const eslint = new ESLint({
   cwd: workspaceRoot,

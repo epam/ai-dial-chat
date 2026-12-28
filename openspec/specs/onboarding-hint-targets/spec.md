@@ -103,3 +103,9 @@ The host that owns an extra target (a custom chat application) SHALL resolve it 
 
 - **WHEN** the home page receives hints targeting `models` and then `new-chat`, and the new-chat control is on screen
 - **THEN** the tour shows the `new-chat` hint as its only step
+
+#### Scenario: The project-file search is a built-in anchor
+
+- **WHEN** the project view renders its Details file tree and receives an unseen hint targeting `project-context-search` for the Projects page
+- **THEN** the target resolves to the search named by `projects.view.projectFilesSearch` ("Search project files")
+- **AND** the configured hint can be shown over that search

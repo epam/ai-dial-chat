@@ -140,18 +140,24 @@ export const ConversationListHeader: FC<ConversationListHeaderProps> = memo(
       [handleCloseSearch],
     );
 
-    /* One row per filter, each showing its current value and opening a
-       single-select submenu. */
+    /*
+     * One row per filter, each showing its current value and opening a
+     * single-select submenu.
+     */
     const filterItems = useMemo<DropdownItem[]>(() => {
       const { filterLabels } = labels;
-      /* The menu renders in a portal, outside the root that carries the
-         header vars, so the value span sets its own. */
+      /*
+       * The menu renders in a portal, outside the root that carries the
+       * header vars, so the value span sets its own.
+       */
       const filterValueVars = buildCssVars({
         '--cp-list-header-filter-value': filterValueColor,
       });
-      /* The kit draws a submenu row's chevron itself and ignores
-         `rightControl` there, so the row's content is supplied whole: the
-         name, then the current value right before the chevron. */
+      /*
+       * The kit draws a submenu row's chevron itself and ignores
+       * `rightControl` there, so the row's content is supplied whole: the
+       * name, then the current value right before the chevron.
+       */
       const renderRow = (name: string, value: string) => () => (
         <>
           <span className="min-w-0 flex-1 truncate text-start">{name}</span>

@@ -1,4 +1,4 @@
-import { formatFileSize } from '@epam/ai-dial-chat-shared';
+import { formatFileSize, useIsMobile } from '@epam/ai-dial-chat-shared';
 import {
   ContextFileRejection,
   ProjectNameError,
@@ -31,6 +31,7 @@ export const useProjectCreateFormLabels = ({
   maxFileBytes,
 }: ProjectCreateLabelLimits): ProjectCreateFormLabels => {
   const { t } = useTranslation();
+  const isMobile = useIsMobile();
   const refinement = useTextRefinementLabels();
 
   return useMemo<ProjectCreateFormLabels>(() => {
@@ -38,6 +39,12 @@ export const useProjectCreateFormLabels = ({
     const extensions = allowedExtensions
       .map((extension) => `.${extension}`)
       .join(', ');
+    const dropZoneKey = isMobile
+      ? ProjectsI18nKeys.CreateContextDropZoneMobile
+      : ProjectsI18nKeys.CreateContextDropZone;
+    const dropZoneDeviceOnlyKey = isMobile
+      ? ProjectsI18nKeys.CreateContextDropZoneMobileDeviceOnly
+      : ProjectsI18nKeys.CreateContextDropZoneDeviceOnly;
 
     return {
       title: t(ProjectsI18nKeys.CreateTitle),
@@ -69,9 +76,7 @@ export const useProjectCreateFormLabels = ({
       contextLabel: t(ProjectsI18nKeys.CreateContextLabel),
       dropZoneLabel: ({ fromDevice, fileManager }) =>
         createElement(Trans, {
-          i18nKey: fileManager
-            ? ProjectsI18nKeys.CreateContextDropZone
-            : ProjectsI18nKeys.CreateContextDropZoneDeviceOnly,
+          i18nKey: fileManager ? dropZoneKey : dropZoneDeviceOnlyKey,
           components: fileManager
             ? { device: fromDevice, manager: fileManager }
             : { device: fromDevice },
@@ -101,6 +106,8 @@ export const useProjectCreateFormLabels = ({
           t(ProjectsI18nKeys.CreateErrorDuplicate, { name }),
         [ContextFileRejection.InvalidName]: (name) =>
           t(ProjectsI18nKeys.CreateErrorInvalidFileName, { name }),
+        [ContextFileRejection.InvalidContent]: (name) =>
+          t(ProjectsI18nKeys.CreateErrorInvalidContent, { name }),
       },
       filesAddedStatus: (count) =>
         t(ProjectsI18nKeys.CreateStatusAdded, { count }),
@@ -109,5 +116,5 @@ export const useProjectCreateFormLabels = ({
       creatingStatus: t(ProjectsI18nKeys.CreateStatusCreating),
       refinement,
     };
-  }, [t, refinement, allowedExtensions, maxFileBytes]);
+  }, [t, refinement, allowedExtensions, maxFileBytes, isMobile]);
 };

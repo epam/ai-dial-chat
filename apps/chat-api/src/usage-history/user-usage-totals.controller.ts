@@ -1,7 +1,7 @@
 import { Controller, Get, Header, Query, Req } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
+import { type HttpRequest } from '../http';
 import { GetUserUsageTotalsQueryDto } from './dto/get-user-usage-totals-query.dto';
 import { UserUsageTotalsResponseDto } from './dto/user-usage-totals-response.dto';
 import { UsageTotalsService } from './usage-totals.service';
@@ -52,7 +52,7 @@ export class UserUsageTotalsController {
     description: 'Not authenticated — valid session cookie required',
   })
   getUserUsageTotals(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() query: GetUserUsageTotalsQueryDto,
   ): Promise<UserUsageTotalsResponseDto> {
     const { at } = req.user as SessionUser;

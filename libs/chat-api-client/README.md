@@ -31,11 +31,13 @@ npm exec nx lint chat-api-client
 
 ```sh
 npm run openapi        # emit the OpenAPI document and regenerate the client
-npm run openapi:check  # fail if the committed client drifted from the document
+npm run openapi:check  # fail if a generated API or model file contains `any`
 ```
 
 Run both after any backend endpoint change, then build and lint the client and
-commit the regenerated output. `npm run openapi:spec` and `npm run openapi:sdk`
+commit the regenerated output. Nothing in CI regenerates the client or diffs it
+against the backend, so a skipped regeneration leaves the client stale with
+every check green. `npm run openapi:spec` and `npm run openapi:sdk`
 run the two halves individually.
 
 ## Usage

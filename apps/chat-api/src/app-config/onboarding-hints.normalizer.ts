@@ -3,8 +3,10 @@ import { toNullableText } from './text.util';
 import { OnboardingHintPage } from './types/onboarding-hint-page';
 import { OnboardingHintTarget } from './types/onboarding-hint-target';
 
-/* The id ends up as a localStorage value and in log lines, so it is held to a
- * short allowlist rather than accepted as free text. */
+/*
+ * The id ends up as a localStorage value and in log lines, so it is held to a
+ * short allowlist rather than accepted as free text.
+ */
 const HINT_ID_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
 
 const BUILT_IN_TARGETS: readonly string[] = Object.values(OnboardingHintTarget);
@@ -18,8 +20,10 @@ const KNOWN_PAGES = new Set<string>(Object.values(OnboardingHintPage));
 const isOnboardingHintPage = (value: unknown): value is OnboardingHintPage =>
   typeof value === 'string' && KNOWN_PAGES.has(value);
 
-/* An unset `pages` means the default page, which the client applies; a bad
- * one is warned about and treated the same way, never as "every page". */
+/*
+ * An unset `pages` means the default page, which the client applies; a bad
+ * one is warned about and treated the same way, never as "every page".
+ */
 const normalizePages = (
   id: string,
   value: unknown,

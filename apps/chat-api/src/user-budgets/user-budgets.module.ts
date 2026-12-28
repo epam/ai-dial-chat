@@ -5,5 +5,6 @@ import { UserBudgetsService } from './user-budgets.service';
 @Module({
   controllers: [UserBudgetsController],
   providers: [UserBudgetsService],
+  exports: [UserBudgetsService],
 })
 export class UserBudgetsModule {}

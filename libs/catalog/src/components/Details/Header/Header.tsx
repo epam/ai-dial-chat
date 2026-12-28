@@ -131,8 +131,10 @@ export const Header: FC<HeaderProps> = ({
       try {
         await onDownload?.(item);
       } catch {
-        /* The host owns failure feedback (e.g. a notification); this button
-         * only needs to know the call has settled, to clear its own pending state. */
+        /*
+         * The host owns failure feedback (e.g. a notification); this button
+         * only needs to know the call has settled, to clear its own pending state.
+         */
       } finally {
         setIsDownloading(false);
       }
@@ -217,9 +219,11 @@ export const Header: FC<HeaderProps> = ({
     onRequestPublishHistory?.();
   }, [requestRecipientsCount, onRequestPublishHistory]);
 
-  /* The promoted publish button's identity — "Publish" or "Unpublish" —
+  /*
+   * The promoted publish button's identity — "Publish" or "Unpublish" —
    * depends on the same lookup, so reaching for it starts the request before
-   * the click lands. */
+   * the click lands.
+   */
   const handlePublishTriggerIntent = useCallback(() => {
     onRequestPublishHistory?.();
   }, [onRequestPublishHistory]);

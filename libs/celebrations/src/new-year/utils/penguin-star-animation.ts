@@ -13,8 +13,10 @@ const BOX_KEYS = ['left', 'top', 'width', 'height'] as const;
 
 type Box = Record<(typeof BOX_KEYS)[number], number>;
 
-/* The borrowed control's box without its own transform: offset metrics come
-   from layout, and only the offset parent's client rect is read. */
+/*
+ * The borrowed control's box without its own transform: offset metrics come
+ * from layout, and only the offset parent's client rect is read.
+ */
 interface LayoutBox extends Box {
   parent: Element | null;
 }
@@ -89,8 +91,10 @@ export const animatePenguinStar = (
     borrowed = true;
     const target = plan.targets.borrowed;
     if (target?.element.isConnected) {
-      /* Taken before the transform starts; until now the client rect was
-         compared, so no earlier move goes unnoticed. */
+      /*
+       * Taken before the transform starts; until now the client rect was
+       * compared, so no earlier move goes unnoticed.
+       */
       borrowedLayout = measureLayoutBox(target.element);
       restoreBorrowed = borrowPenguinStarElement(
         target.element,

@@ -47,12 +47,14 @@ describe('AppConfigService', () => {
 
     it('exposes the configured project context limits together', async () => {
       const { service } = buildResolutionStack({
+        PROJECT_INSTRUCTIONS_MAX_LENGTH: '100000',
         PROJECT_CONTEXT_MAX_FILES: '500',
         PROJECT_CONTEXT_FILE_MAX_BYTES: '10485760',
         PROJECT_CONTEXT_TOTAL_MAX_BYTES: '104857600',
         PROJECT_ARCHIVE_READ_MAX_BYTES: '134217728',
       });
       expect((await service.getClientConfig(ctx)).config).toMatchObject({
+        projectInstructionsMaxLength: 100000,
         projectContextMaxFiles: 500,
         projectContextFileMaxBytes: 10_485_760,
         projectContextTotalMaxBytes: 104_857_600,
@@ -73,10 +75,12 @@ describe('AppConfigService', () => {
     });
 
     describe('aiTextRefinementAvailable', () => {
-      /* ConfigService resolves process.env before its constructor config, so
+      /*
+       * ConfigService resolves process.env before its constructor config, so
        * a shell (or local env file) carrying UTILITY_MODEL — set to run the
        * dev chat-api — leaks in and flips the false cases. Each case stubs
-       * the env to its value so the test is hermetic. */
+       * the env to its value so the test is hermetic.
+       */
       afterEach(() => {
         vi.unstubAllEnvs();
       });
@@ -121,8 +125,10 @@ describe('AppConfigService', () => {
     });
 
     describe('themesBaseUrl', () => {
-      /* ConfigService resolves process.env first, so stub the keys to each
-       * case's value to keep the test hermetic. */
+      /*
+       * ConfigService resolves process.env first, so stub the keys to each
+       * case's value to keep the test hermetic.
+       */
       afterEach(() => {
         vi.unstubAllEnvs();
       });
@@ -163,8 +169,10 @@ describe('AppConfigService', () => {
     });
 
     describe('modelCatalogAvailable', () => {
-      /* ConfigService resolves process.env first, so stub the key to each
-       * case's value to keep the test hermetic. */
+      /*
+       * ConfigService resolves process.env first, so stub the key to each
+       * case's value to keep the test hermetic.
+       */
       afterEach(() => {
         vi.unstubAllEnvs();
       });
@@ -279,8 +287,8 @@ describe('AppConfigService', () => {
       ]);
       expect(result.config.maxAttachmentFileSizeBytes).toBe(536_870_912);
       expect(result.config.usageLimitsWarningThresholdPercent).toBe(75);
-      expect(result.config.projectContextFileMaxBytes).toBe(1_048_576);
-      expect(result.config.projectContextTotalMaxBytes).toBe(10_485_760);
+      expect(result.config.projectContextFileMaxBytes).toBe(5_242_880);
+      expect(result.config.projectContextTotalMaxBytes).toBe(66_060_288);
       expect(result.config.projectContextAllowedExtensions).toEqual([
         'csv',
         'pdf',

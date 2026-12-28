@@ -31,16 +31,20 @@ export const useVisualizerMessageSendHandler = ({
   const { registerSender } = useVisualizerMessage();
   const isSendDisabled = useUiFeature(OverlayFeature.DisabledSend);
 
-  /* Read at call time: the visualizer posts long after the render that built
-   * the handler, and the handler must not change identity per stream chunk. */
+  /*
+   * Read at call time: the visualizer posts long after the render that built
+   * the handler, and the handler must not change identity per stream chunk.
+   */
   const latestRef = useRef({
     isStreaming,
     isReadOnly,
     isSendDisabled,
     handleSend,
   });
-  /* Synced after commit, not during render, so a discarded concurrent render
-   * cannot reset the same-tick streaming guard below. */
+  /*
+   * Synced after commit, not during render, so a discarded concurrent render
+   * cannot reset the same-tick streaming guard below.
+   */
   useLayoutEffect(() => {
     latestRef.current = { isStreaming, isReadOnly, isSendDisabled, handleSend };
   });
@@ -50,8 +54,10 @@ export const useVisualizerMessageSendHandler = ({
     if (latest.isStreaming || latest.isReadOnly || latest.isSendDisabled) {
       return;
     }
-    /* Two posts in the same tick would both see the pre-stream state; treat
-     * the conversation as streaming until the next render reports it. */
+    /*
+     * Two posts in the same tick would both see the pre-stream state; treat
+     * the conversation as streaming until the next render reports it.
+     */
     latestRef.current = { ...latest, isStreaming: true };
     void latest.handleSend(content, []);
   }, []);

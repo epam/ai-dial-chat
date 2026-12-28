@@ -71,8 +71,10 @@ describe('getInputMessageHistory', () => {
     ]);
   });
 
-  /* disable-input-history-navigation: with no history the input's Up/Down
-     handler has nothing to recall (covered by useInputHistoryNavigation.spec). */
+  /*
+   * disable-input-history-navigation: with no history the input's Up/Down
+   * handler has nothing to recall (covered by useInputHistoryNavigation.spec).
+   */
   it('returns undefined when navigation is disabled, even with sent messages', () => {
     expect(getInputMessageHistory(MESSAGES, true)).toBeUndefined();
   });

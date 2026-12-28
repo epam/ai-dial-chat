@@ -92,9 +92,9 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
   waitingTitleClassName = 'dial-body-semi-text',
   privacyClassName = 'dial-tiny-text',
   progressClassName = 'dial-tiny-text',
-  consentAccessClassName = 'dial-small-text',
   consentAvatarClassName = 'dial-small-semi-text',
   consentActionClassName = 'dial-small-semi-text',
+  consentPermissionClassName = 'dial-small-text',
 }) => {
   const labels = useMemo(
     () => resolveSigninInterruptLabels(labelsProp),
@@ -204,6 +204,8 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
     };
 
   const cssVars = buildCssVars({
+    '--cat-signin-consent-divider-border': colors?.consentDividerBorder,
+    '--cat-signin-consent-permission-text': colors?.consentPermissionText,
     '--cat-signin-description-text': colors?.descriptionText,
     '--cat-signin-row-hover-background': colors?.rowHoverBackground,
     '--cat-signin-name-text': colors?.nameText,
@@ -215,7 +217,6 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
     '--cat-signin-waiting-background': colors?.waitingBackground,
     '--cat-signin-progress-track-background': colors?.progressTrackBackground,
     '--cat-signin-progress-bar-background': colors?.progressBarBackground,
-    '--cat-signin-consent-access-text': colors?.consentAccessText,
   });
 
   const offlineConsent = isOfflineUsageConsentShown && (
@@ -242,9 +243,9 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
       nameClassName={nameClassName}
       hintClassName={hintClassName}
       errorClassName={errorClassName}
-      consentAccessClassName={consentAccessClassName}
       consentAvatarClassName={consentAvatarClassName}
       consentActionClassName={consentActionClassName}
+      consentPermissionClassName={consentPermissionClassName}
       onAllowConsent={onAllowConsent}
       onRefuseConsent={onRefuseConsent}
       onRetryConsentLoad={onRetryConsentLoad}

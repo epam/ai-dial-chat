@@ -1,8 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { MulterModule } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
 import type { EnvironmentVariables } from '../config/environment.config';
+import { MemoryUploadModule } from '../http';
 import { SkillsDownloadService } from './download/skills-download.service';
 import { SkillArchiveUploadInterceptor } from './import/skill-archive-upload.interceptor';
 import { SkillsArchiveExtractionService } from './import/skills-archive-extraction.service';
@@ -17,7 +16,7 @@ import { SkillsService } from './skills.service';
 import { SkillsUploadService } from './upload/skills-upload.service';
 
 /*
- * MulterModule's ingress limits now bound discrete multipart parts (no ZIP
+ * The memory upload module's ingress limits now bound discrete multipart parts (no ZIP
  * is ever uploaded on the create/update path — see `openspec/changes/archive/2026-08-13-fix-skill-editor-core-contract/design.md`): `fileSize`
  * caps each individual `files` part at the per-file limit, `fieldSize`
  * covers the `skillManifest` text field at the same limit (SKILL.md is
@@ -29,19 +28,16 @@ import { SkillsUploadService } from './upload/skills-upload.service';
  */
 @Module({
   imports: [
-    MulterModule.registerAsync({
+    MemoryUploadModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService<EnvironmentVariables>) => {
         const maxFileBytes =
           config.get<number>('SKILL_FILE_UPLOAD_MAX_BYTES') ?? 1_048_576;
         return {
-          storage: memoryStorage(),
-          limits: {
-            fileSize: maxFileBytes,
-            fieldSize: maxFileBytes,
-            files: config.get<number>('SKILL_UPLOAD_MAX_FILES') ?? 100,
-          },
+          fileSize: maxFileBytes,
+          fieldSize: maxFileBytes,
+          files: config.get<number>('SKILL_UPLOAD_MAX_FILES') ?? 100,
         };
       },
     }),

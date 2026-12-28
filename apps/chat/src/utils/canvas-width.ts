@@ -9,6 +9,7 @@ import {
   MIN_CONTENT_AREA_WIDTH,
   NAVIGATION_SIDEBAR_COLLAPSED_WIDTH,
   NAVIGATION_SIDEBAR_EXPANDED_WIDTH,
+  SOURCES_PANEL_MIN_WIDTH,
 } from '../constants/layout';
 
 /** Inputs for {@link resolveCanvasWidth}. */
@@ -59,3 +60,43 @@ export const getNavigationSidebarWidth = (isExpanded: boolean): number =>
   isExpanded
     ? NAVIGATION_SIDEBAR_EXPANDED_WIDTH
     : NAVIGATION_SIDEBAR_COLLAPSED_WIDTH;
+
+/**
+ * Width the conversation sources panel opens at: the width the user last
+ * resized it to, kept within the panel's minimum and `maxWidth`.
+ */
+export const resolveSourcesPanelWidth = (
+  storedWidth: number,
+  maxWidth: number,
+): number => Math.min(Math.max(storedWidth, SOURCES_PANEL_MIN_WIDTH), maxWidth);
+
+/** Inputs for {@link resolveCanvasHandOffWidth}. */
+interface ResolveCanvasHandOffWidthParams {
+  /** Width the user last resized the sources panel to. */
+  sourcesPanelWidth: number;
+  /** Widest the sources panel may be. */
+  sourcesPanelMaxWidth: number;
+  /** Narrowest the canvas may be. */
+  canvasMinWidth: number;
+  /** Widest the canvas may be. */
+  canvasMaxWidth: number;
+}
+
+/**
+ * Width the canvas opens at when it replaces the open sources panel: the width
+ * the panel was shown at, so the right-hand column keeps the size the user
+ * gave it, kept within the canvas's own bounds.
+ */
+export const resolveCanvasHandOffWidth = ({
+  sourcesPanelWidth,
+  sourcesPanelMaxWidth,
+  canvasMinWidth,
+  canvasMaxWidth,
+}: ResolveCanvasHandOffWidthParams): number =>
+  Math.min(
+    Math.max(
+      resolveSourcesPanelWidth(sourcesPanelWidth, sourcesPanelMaxWidth),
+      canvasMinWidth,
+    ),
+    canvasMaxWidth,
+  );

@@ -1,0 +1,1 @@
+../../.claude/rules/chat-api-client.md

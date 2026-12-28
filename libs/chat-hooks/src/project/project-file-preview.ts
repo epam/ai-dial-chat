@@ -26,10 +26,10 @@ export interface ProjectFileCard {
   contentType: string;
 }
 
-/** Builds the locator a canvas content resolver fetches for a project file, from the project id and the file name. The host owns the scheme. */
+/** Builds a project file locator from the project id and file identity (a context filename or output id). The host owns the scheme. */
 export type ProjectFileLocatorBuilder = (
   projectId: string,
-  name: string,
+  fileIdentity: string,
 ) => string;
 
 /** Resolves a project file locator to the URL that downloads it, or `undefined` when the host serves no download for it. The host owns the endpoints. */
@@ -50,11 +50,11 @@ export const fromProjectPreviewKey = (
   return key?.startsWith(prefix) ? key.slice(prefix.length) : undefined;
 };
 
-/** Returns the card id of an output in a project preview key, `artifacts/{name}`. */
+/** Returns the card id of an output identity in a project preview key, `artifacts/{identity}`. */
 export const toProjectOutputCardId = (name: string): string =>
   `${OUTPUT_CARD_ID_PREFIX}${name}`;
 
-/** Returns the output name behind a card id, or `undefined` when the card is not an output. */
+/** Returns the output identity behind a card id, or `undefined` when the card is not an output. */
 export const fromProjectOutputCardId = (
   cardId: string | undefined,
 ): string | undefined =>
@@ -76,17 +76,19 @@ export const toStoredProjectFileAttachment = (
   url: toLocator(projectId, name),
 });
 
-/** Returns the attachment the project view opens in the canvas for one of its outputs; its `url` is the host-built output locator. */
+/** Returns an output attachment with its display name and host-built identity locator. */
 export const toProjectOutputAttachment = (
-  { name, contentType }: ProjectOutputItem,
+  { id, name, contentType }: ProjectOutputItem,
   projectId: string,
   toLocator: ProjectFileLocatorBuilder,
-): DisplayAttachment =>
-  toStoredProjectFileAttachment(
-    { id: name, name, contentType },
-    projectId,
-    toLocator,
-  );
+): DisplayAttachment => ({
+  id: id ?? name,
+  name,
+  contentType,
+  type: getAttachmentTypeFromMime(contentType),
+  status: RequestStatus.Idle,
+  url: toLocator(projectId, id ?? name),
+});
 
 /** Returns the attachment a project form opens in the canvas for one of its cards: a file added in this session is its own attachment (it carries the `File`), a stored one is built from its project, and a stored file with no project yields `undefined`. */
 export const toProjectContextFileAttachment = (

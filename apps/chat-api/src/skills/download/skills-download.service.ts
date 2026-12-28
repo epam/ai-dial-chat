@@ -23,7 +23,7 @@ export interface SkillDownload {
  * `apps/chat-api/src/files/download/files-download.service.ts`'s
  * `SAFE_DOWNLOAD_HEADERS` and including `etag`, since skill downloads carry
  * a resource-version ETag the plain file-download endpoint has no equivalent
- * for (`openspec/changes/archive/2026-08-24-add-prompt-catalog-entity-type/design.md` D5). `content-length` is intentionally omitted: the SDK's
+ * for. `content-length` is intentionally omitted: the SDK's
  * Fetch response body may already be transport-decoded, so the upstream wire
  * length is not necessarily the number of bytes this BFF streams to its
  * caller. Node must frame the outgoing response from the actual body.

@@ -179,8 +179,10 @@ describe('downloadTextFile', () => {
 
     expect(createObjectURL).toHaveBeenCalledOnce();
     expect(clickSpy).toHaveBeenCalledOnce();
-    /* Revoking in the same task as the click cancels the download in Chrome,
-     * so the object URL must stay alive until the browser has picked it up. */
+    /*
+     * Revoking in the same task as the click cancels the download in Chrome,
+     * so the object URL must stay alive until the browser has picked it up.
+     */
     expect(revokeObjectURL).not.toHaveBeenCalled();
 
     vi.runAllTimers();
@@ -230,8 +232,10 @@ describe('base64ToBlob', () => {
   it('treats a payload that is not valid base64 as raw text', () => {
     const blob = base64ToBlob('# Заголовок', 'text/markdown');
 
-    /* Cyrillic characters are two UTF-8 bytes each — the payload was encoded
-     * as text rather than decoded as base64. */
+    /*
+     * Cyrillic characters are two UTF-8 bytes each — the payload was encoded
+     * as text rather than decoded as base64.
+     */
     expect(blob.size).toBe(new TextEncoder().encode('# Заголовок').length);
   });
 });

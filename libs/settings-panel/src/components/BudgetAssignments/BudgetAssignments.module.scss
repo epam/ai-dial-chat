@@ -1,0 +1,14 @@
+.heading {
+  color: var(--sp-budget-assignments-title, var(--text-primary, #161b2d));
+}
+
+.rowLabel {
+  color: var(--sp-budget-assignments-title, var(--text-primary, #161b2d));
+}
+
+.row {
+  border-bottom-color: var(
+    --sp-budget-assignments-divider,
+    var(--stroke-tertiary, #e0e6f0)
+  );
+}

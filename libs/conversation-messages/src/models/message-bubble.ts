@@ -1,4 +1,7 @@
-import type { AttachmentGroupStyles } from '@epam/ai-dial-attachment-input';
+import type {
+  AttachmentGroupLabels,
+  AttachmentGroupStyles,
+} from '@epam/ai-dial-attachment-input';
 import type {
   CodeBlockTheme,
   DisplayAttachment,
@@ -51,6 +54,20 @@ export interface MessageBubbleStyles {
   timestampClassName?: string;
 }
 
+/**
+ * Texts of a message's attachment group, without the five that have their own
+ * `attachment*` field in `MessageBubbleLabels` (`clickLabel`,
+ * `downloadLabel`, `retryLabel`, `openInNewTabLabel`, `loadingLabel`).
+ */
+export type MessageAttachmentGroupLabels = Omit<
+  AttachmentGroupLabels,
+  | 'clickLabel'
+  | 'downloadLabel'
+  | 'retryLabel'
+  | 'openInNewTabLabel'
+  | 'loadingLabel'
+>;
+
 /** Localised labels for message bubble components. */
 export interface MessageBubbleLabels {
   /** Expand button label. Defaults to `"Show more"`. */
@@ -75,6 +92,15 @@ export interface MessageBubbleLabels {
   attachmentOpenInNewTabLabel?: string;
   /** Announced while an image tile's preview skeleton is drawn (a preview that loads within the kit's show delay announces nothing). Defaults to `'Loading image'`. */
   attachmentImageLoadingLabel?: string;
+  /**
+   * Every other text of the message's attachment group: its region name
+   * (`ariaLabel`), `downloadAllLabel`, the count header
+   * (`getHeaderLabel(count)`), the type names (`promptLabel`, `pastedLabel`,
+   * `imageLabel`) and the error titles of a failed tile (`genericErrorLabel`,
+   * `errorReasonLabels`). The `attachment*` labels above are not part of
+   * it, so each text has one owner.
+   */
+  attachmentLabels?: MessageAttachmentGroupLabels;
   /** Bold prefix for the status banner. Used when `role === MessageRole.Status`. Defaults to `"Model switched."`. */
   statusTitleText?: string;
   /** Body text for the status banner. Required when `role === MessageRole.Status`. */

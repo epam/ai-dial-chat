@@ -9,6 +9,7 @@ import { render, waitFor } from '@testing-library/react';
 import { act, useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  DialFileManagerI18nKeys,
   OrgUnitAccessI18nKeys,
   ResourceSavePanelI18nKeys,
 } from '../../../constants/translation-keys';
@@ -37,6 +38,7 @@ type PanelProps = {
     destination: { rootKey: string; path: string[] } | undefined,
   ) => void;
   isSubmitDisabled?: boolean;
+  panelLabels?: { createFolderLabel?: string };
   getDisabledReason?: (destination: {
     rootKey: string;
     path: string[];
@@ -209,6 +211,14 @@ describe('ResourceSavePanelContainer with org units', () => {
     publishClient.copyCatalogEntityToOrgUnit.mockResolvedValue({
       id: 'applications/public/Delivery/Teams/agent__1.0.0',
     });
+  });
+
+  it('translates the folder-creation button of the Personal root', async () => {
+    await renderEditorSave();
+
+    expect(lastPanel().panelLabels?.createFolderLabel).toBe(
+      DialFileManagerI18nKeys.FolderPickerAddFolderLabel,
+    );
   });
 
   it('saves a Quick App into a unit the user may write to, with no publication request', async () => {

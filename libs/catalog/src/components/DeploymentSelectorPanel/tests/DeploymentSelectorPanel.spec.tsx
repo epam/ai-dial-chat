@@ -76,8 +76,10 @@ describe('DeploymentSelectorPanel', () => {
       renderPanel([longVersionItem]);
 
       const version = screen.getByText('With Google Search Grounding');
-      /* Asserting CSS-level layout (not text/role) has no semantic query
-       equivalent — this repo's spec conventions carve out this exact case. */
+      /*
+       * Asserting CSS-level layout (not text/role) has no semantic query
+       * equivalent — this repo's spec conventions carve out this exact case.
+       */
       expect(version.className).not.toContain('max-w-');
       expect(version.className).not.toContain('truncate');
     });
@@ -87,8 +89,10 @@ describe('DeploymentSelectorPanel', () => {
 
       const version = screen.getByText('With Google Search Grounding');
       expect(version.className).toContain('wrap-break-word');
-      /* The wrap rule lives on the name+version wrapper, which the version text
-       node is the only stable handle on. */
+      /*
+       * The wrap rule lives on the name+version wrapper, which the version text
+       * node is the only stable handle on.
+       */
       expect(version.parentElement?.className).toContain('flex-wrap');
     });
 
@@ -105,8 +109,10 @@ describe('DeploymentSelectorPanel', () => {
     it('renders no version element when the item has an empty version', () => {
       renderPanel([makeItem('model-1', CatalogEntityType.Model)]);
 
-      /* Absence of the version element is only observable through the class that
-       styles it, since an empty version has no text to query by. */
+      /*
+       * Absence of the version element is only observable through the class that
+       * styles it, since an empty version has no text to query by.
+       */
       // eslint-disable-next-line testing-library/no-node-access
       expect(document.querySelector('.dial-tiny-text')).toBeNull();
     });

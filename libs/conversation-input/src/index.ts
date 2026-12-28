@@ -35,6 +35,7 @@ export type {
   CommandMenuConfig,
   CommandMenuContext,
   HighlightedTextRange,
+  InputAttachmentLabels,
   InputColors,
   InputHandle,
   InputProps,

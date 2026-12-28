@@ -261,9 +261,11 @@ export const SkillFileUploadDialog: FC<SkillFileUploadDialogProps> = ({
     setCandidates((prev) => prev.filter((candidate) => candidate.id !== id));
   };
 
-  // Reset all staged state whenever the dialog transitions closed -> open,
-  // immediately staging any files it was opened with (e.g. dropped before
-  // the dialog itself was open).
+  /*
+   * Reset all staged state whenever the dialog transitions closed -> open,
+   * immediately staging any files it was opened with (e.g. dropped before
+   * the dialog itself was open).
+   */
   useEffect(() => {
     if (!isOpen) return;
     openGenerationRef.current += 1;

@@ -1,13 +1,17 @@
 import type { ThemeCatalogDto } from '@epam/ai-dial-chat-api-client';
 import * as hooksUtils from '@epam/ai-dial-chat-hooks/utils';
 import { act, render, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as useFaviconModule from '../../hooks/favicon/useFavicon';
 import * as themesApi from '../../server-api/themes.api';
 import { StorageKey } from '../../types/storage-key';
 import { getIconPath } from '../../utils/icon-path';
 import * as localStorage from '../../utils/local-storage';
-import { THEME_PRELOAD_ATTRIBUTE } from '../../utils/theme-preload';
+import {
+  THEME_PRELOAD_ATTRIBUTE,
+  THEME_PRELOAD_SCHEME_ATTRIBUTE,
+  THEME_PRELOAD_THEME_ATTRIBUTE,
+} from '../../utils/theme-preload';
 import { ThemeProvider, useTheme } from '../ThemeContext';
 
 // Mock modules
@@ -450,7 +454,7 @@ describe('ThemeContext', () => {
    * bundle loads, so a reload does not flash the default palette (#5166).
    */
   describe('early paint on the next load', () => {
-    it('caches every configured theme colours by id once the configuration loads', async () => {
+    it('caches how every configured theme resolves as a version-2 record once the configuration loads', async () => {
       const { result } = renderHook(() => useTheme(), {
         wrapper: ThemeProvider,
       });
@@ -462,9 +466,37 @@ describe('ThemeContext', () => {
       expect(localStorage.setToLocalStorage).toHaveBeenCalledWith(
         StorageKey.ThemeColors,
         JSON.stringify({
-          dark: mockThemeConfig.themes[0].colors,
-          light: mockThemeConfig.themes[1].colors,
+          version: 2,
+          fallbackThemeId: 'light',
+          systemThemeIds: { light: 'light', dark: 'dark' },
+          themes: {
+            dark: {
+              colorScheme: 'dark',
+              colors: mockThemeConfig.themes[0].colors,
+            },
+            light: {
+              colorScheme: 'light',
+              colors: mockThemeConfig.themes[1].colors,
+            },
+          },
         }),
+      );
+    });
+
+    it('writes no first-paint cache when the catalog request fails', async () => {
+      mockGet.mockRejectedValue(new Error('503'));
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+      const { result } = renderHook(() => useTheme(), {
+        wrapper: ThemeProvider,
+      });
+
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+      expect(localStorage.setToLocalStorage).not.toHaveBeenCalledWith(
+        StorageKey.ThemeColors,
+        expect.anything(),
       );
     });
 
@@ -492,6 +524,151 @@ describe('ThemeContext', () => {
 
       expect(root.style.getPropertyValue('--stale-color')).toBe('');
       expect(root.hasAttribute(THEME_PRELOAD_ATTRIBUTE)).toBe(false);
+    });
+  });
+
+  /*
+   * `public/theme-init.js` marks the theme it painted on `<html>`; until the
+   * catalog answers, the context reports that theme rather than guessing.
+   */
+  describe('the preloaded theme before the catalog', () => {
+    const root = document.documentElement;
+    const ACME_NIGHT = {
+      id: 'acme-night',
+      displayName: 'Acme Night',
+      colorScheme: 'dark' as const,
+      colors: { 'bg-layer-0': '#0b0b14' },
+    };
+    const ACME_DAY = {
+      id: 'acme-day',
+      displayName: 'Acme Day',
+      colorScheme: 'light' as const,
+      colors: { 'bg-layer-0': '#fafafa' },
+    };
+
+    /* What the script leaves on `<html>` after painting acme-night. */
+    const preloadAcmeNight = () => {
+      root.style.setProperty('--bg-layer-0', '#0b0b14');
+      root.setAttribute(THEME_PRELOAD_ATTRIBUTE, '--bg-layer-0');
+      root.setAttribute(THEME_PRELOAD_THEME_ATTRIBUTE, 'acme-night');
+      root.setAttribute(THEME_PRELOAD_SCHEME_ATTRIBUTE, 'dark');
+    };
+
+    const cachedRecord = () => {
+      const call = vi
+        .mocked(localStorage.setToLocalStorage)
+        .mock.calls.find(([key]) => key === StorageKey.ThemeColors);
+      return call ? JSON.parse(String(call[1])) : undefined;
+    };
+
+    const renderTheme = () =>
+      renderHook(() => useTheme(), { wrapper: ThemeProvider });
+
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      root.removeAttribute('style');
+      root.removeAttribute(THEME_PRELOAD_ATTRIBUTE);
+      root.removeAttribute(THEME_PRELOAD_THEME_ATTRIBUTE);
+      root.removeAttribute(THEME_PRELOAD_SCHEME_ATTRIBUTE);
+    });
+
+    it('reports the theme and scheme a custom system pair painted', () => {
+      mockGet.mockReturnValue(new Promise<ThemeCatalogDto>(() => undefined));
+      mockGetFromLocalStorage.mockReturnValue('system');
+      preloadAcmeNight();
+
+      const { result } = renderTheme();
+
+      expect(result.current.currentTheme).toBe('acme-night');
+      expect(result.current.selectedTheme).toBe('system');
+      expect(result.current.colorScheme).toBe(hooksUtils.ColorScheme.Dark);
+    });
+
+    it('keeps the preloaded theme, its colours and the cache when the catalog request fails', async () => {
+      mockGet.mockRejectedValue(new Error('503'));
+      mockGetFromLocalStorage.mockReturnValue('system');
+      preloadAcmeNight();
+
+      const { result } = renderTheme();
+
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+      expect(result.current.currentTheme).toBe('acme-night');
+      expect(result.current.colorScheme).toBe(hooksUtils.ColorScheme.Dark);
+      expect(mockApplyThemeColors).not.toHaveBeenCalled();
+      expect(root.style.getPropertyValue('--bg-layer-0')).toBe('#0b0b14');
+      expect(localStorage.setToLocalStorage).not.toHaveBeenCalled();
+    });
+
+    it('applies the default when a refreshed catalog no longer serves the preloaded theme', async () => {
+      mockGetFromLocalStorage.mockReturnValue('acme-night');
+      preloadAcmeNight();
+
+      const { result } = renderTheme();
+
+      await waitFor(() => {
+        expect(result.current.themes).toBeDefined();
+      });
+      expect(result.current.currentTheme).toBe('light');
+      expect(result.current.colorScheme).toBe(hooksUtils.ColorScheme.Light);
+      expect(root.style.getPropertyValue('--bg-layer-0')).toBe('');
+      expect(root.hasAttribute(THEME_PRELOAD_ATTRIBUTE)).toBe(false);
+      expect(root.hasAttribute(THEME_PRELOAD_THEME_ATTRIBUTE)).toBe(false);
+      expect(root.hasAttribute(THEME_PRELOAD_SCHEME_ATTRIBUTE)).toBe(false);
+      expect(cachedRecord().fallbackThemeId).toBe('light');
+      expect(cachedRecord().themes).not.toHaveProperty('acme-night');
+      expect(localStorage.setToLocalStorage).not.toHaveBeenCalledWith(
+        StorageKey.Theme,
+        expect.anything(),
+      );
+    });
+
+    it('applies and caches a changed catalog default', async () => {
+      mockGet.mockResolvedValue({
+        ...mockThemeConfig,
+        defaultThemeId: 'acme-day',
+        themes: [...mockThemeConfig.themes, ACME_DAY, ACME_NIGHT],
+      });
+      preloadAcmeNight();
+
+      const { result } = renderTheme();
+
+      await waitFor(() => {
+        expect(result.current.currentTheme).toBe('acme-day');
+      });
+      expect(root.style.getPropertyValue('--bg-layer-0')).toBe('');
+      expect(mockApplyThemeColors).toHaveBeenLastCalledWith(root, {
+        ...mockThemeConfig.themes[1].colors,
+        ...ACME_DAY.colors,
+      });
+      expect(cachedRecord().fallbackThemeId).toBe('acme-day');
+    });
+
+    it('keeps the preloaded theme when a host re-sends the stored selection before the catalog', () => {
+      mockGet.mockReturnValue(new Promise<ThemeCatalogDto>(() => undefined));
+      mockGetFromLocalStorage.mockReturnValue('system');
+      preloadAcmeNight();
+
+      const { result } = renderTheme();
+      act(() => result.current.setTheme('system'));
+
+      expect(result.current.currentTheme).toBe('acme-night');
+      expect(result.current.colorScheme).toBe(hooksUtils.ColorScheme.Dark);
+    });
+
+    it('drops the preloaded theme when a host selects one before the catalog', () => {
+      mockGet.mockReturnValue(new Promise<ThemeCatalogDto>(() => undefined));
+      preloadAcmeNight();
+
+      const { result } = renderTheme();
+      act(() => result.current.setTheme('light'));
+
+      expect(result.current.currentTheme).toBe('light');
+      expect(result.current.colorScheme).toBe(hooksUtils.ColorScheme.Light);
     });
   });
 
@@ -1063,10 +1240,13 @@ describe('ThemeContext', () => {
       const cacheCall = vi
         .mocked(localStorage.setToLocalStorage)
         .mock.calls.find(([key]) => key === StorageKey.ThemeColors);
-      expect(JSON.parse(String(cacheCall?.[1]))['acme-night']).toEqual({
-        'bg-layer-0': '#090D13',
-        'text-primary': '#F3F4F6',
-        'bg-accent-primary': '#2D6CDF',
+      expect(JSON.parse(String(cacheCall?.[1])).themes['acme-night']).toEqual({
+        colorScheme: 'dark',
+        colors: {
+          'bg-layer-0': '#090D13',
+          'text-primary': '#F3F4F6',
+          'bg-accent-primary': '#2D6CDF',
+        },
       });
     });
 

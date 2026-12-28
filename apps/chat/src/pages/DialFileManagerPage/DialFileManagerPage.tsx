@@ -318,8 +318,10 @@ const DialFileManagerPage: FC = () => {
     ],
   );
 
-  /* The shell paints its surface with `--dfms-surface`; the page's card is the
-     surface at every width, so the shell goes transparent. */
+  /*
+   * The shell paints its surface with `--dfms-surface`; the page's card is the
+   * surface at every width, so the shell goes transparent.
+   */
   const shell = (
     <div className="contents [--dfms-surface:transparent]">
       <DialFileManagerShell
@@ -343,10 +345,12 @@ const DialFileManagerPage: FC = () => {
     </div>
   );
 
-  /* The page is framed at every width: a title, then the manager in a raised
-     card. A phone repeats the desktop frame with tighter spacing (12px margins
-     and 8px card padding instead of 32px and 20px); the side padding sits inside
-     the manager so the grid's shadow is not clipped. */
+  /*
+   * The page is framed at every width: a title, then the manager in a raised
+   * card. A phone repeats the desktop frame with tighter spacing (12px margins
+   * and 8px card padding instead of 32px and 20px); the side padding sits inside
+   * the manager so the grid's shadow is not clipped.
+   */
   return (
     <div className="flex size-full min-h-0 flex-col">
       <header className="flex min-h-12 items-center px-3 py-1 desktop:min-h-[72px] desktop:px-8 desktop:py-4">

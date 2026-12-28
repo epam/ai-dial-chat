@@ -117,8 +117,10 @@ export class InstanceRefreshScheduler {
       }, this.timeoutMs);
       const settle = (late: RuntimeReadResult) => {
         this.clock.clearTimer(deadline);
-        /* After the deadline this resolve is a no-op; after stop() it ends
-         * the attempt, so a pending start() always settles. */
+        /*
+         * After the deadline this resolve is a no-op; after stop() it ends
+         * the attempt, so a pending start() always settles.
+         */
         if (
           controller.signal.aborted &&
           !this.stopped &&

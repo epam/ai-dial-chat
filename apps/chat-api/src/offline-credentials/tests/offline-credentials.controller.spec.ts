@@ -8,13 +8,14 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { useContainer } from 'class-validator';
-import type { Request, Response } from 'express';
+import type { Response } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeatureFlagsService } from '../../app-config/feature-flags/feature-flags.service';
 import { FeatureKey } from '../../app-config/feature-flags/feature-key.enum';
 import { FeatureGuard } from '../../app-config/feature-flags/feature.guard';
 import { UserRolesService } from '../../auth/user-roles.service';
+import type { HttpRequest } from '../../http';
 import { IsAllowedRedirectUriConstraint } from '../dto/offline-credentials.dto';
 import { OfflineCredentialsController } from '../offline-credentials.controller';
 import { OfflineCredentialsService } from '../offline-credentials.service';
@@ -83,7 +84,7 @@ async function buildApp(
     },
   );
   if (!authenticated) {
-    app.use((req: Request, res: Response, next: () => void) =>
+    app.use((req: HttpRequest, res: Response, next: () => void) =>
       req.user ? next() : res.status(401).json({ message: 'Unauthorized' }),
     );
   }
@@ -339,9 +340,11 @@ describe('OfflineCredentialsController (integration)', () => {
 
     it('returns idempotent success when Core reports 404 (no grant stored)', async () => {
       app = await buildApp(service);
-      /* The service absorbs a Core 404 (no grant left to revoke) by
-         resolving — this pins that the HTTP layer never surfaces such an
-         outcome as an error, matching the endpoint's advertised contract. */
+      /*
+       * The service absorbs a Core 404 (no grant left to revoke) by
+       * resolving — this pins that the HTTP layer never surfaces such an
+       * outcome as an error, matching the endpoint's advertised contract.
+       */
       service.signOut.mockResolvedValue(undefined);
 
       const res = await request(app.getHttpServer()).post(

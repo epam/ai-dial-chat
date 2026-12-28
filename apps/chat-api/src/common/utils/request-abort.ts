@@ -1,29 +1,5 @@
 import { ServiceUnavailableException } from '@nestjs/common';
-import type { Request, Response } from 'express';
-
-/**
- * Builds a signal that aborts when the client disconnects before the response
- * is sent. Call `dispose` in a `finally` block to detach the listeners.
- * @param req - incoming request
- * @param res - response the handler writes to
- */
-export const createDisconnectSignal = (
-  req: Request,
-  res: Response,
-): { signal: AbortSignal; dispose: () => void } => {
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  req.once('aborted', abort);
-  res.once('close', abort);
-  if (req.aborted || res.destroyed) abort();
-  return {
-    signal: controller.signal,
-    dispose: () => {
-      req.off('aborted', abort);
-      res.off('close', abort);
-    },
-  };
-};
+import { watchRequestClose, type HttpRequest } from '../../http';
 
 /**
  * Runs an upstream call that is abandoned with a 503 when the caller's signal
@@ -62,5 +38,22 @@ export const runWithDeadline = async <T>(
     signal.removeEventListener('abort', abort);
     if (rejectAborted)
       controller.signal.removeEventListener('abort', rejectAborted);
+  }
+};
+
+/**
+ * Runs `run` with a signal that aborts when the request closes — whether the
+ * response was sent or the connection dropped — and detaches the listener once
+ * `run` settles.
+ */
+export const runUntilRequestClose = async <T>(
+  req: HttpRequest,
+  run: (signal: AbortSignal) => Promise<T>,
+): Promise<T> => {
+  const watch = watchRequestClose(req);
+  try {
+    return await run(watch.signal);
+  } finally {
+    watch.dispose();
   }
 };

@@ -1,7 +1,9 @@
 import { SkillFilePreviewState } from '@epam/ai-dial-chat-hooks/skill-editor';
 import { CodeBlockTheme } from '@epam/ai-dial-chat-shared';
 import { render } from '@testing-library/react';
+import type { TFunction } from 'i18next';
 import { describe, expect, it, vi } from 'vitest';
+import { getAttachmentCanvasBodyLabels } from '../../../utils/attachment-canvas-labels';
 import { configurePdfWorker } from '../../../utils/pdf';
 import { SkillFilePreview } from '../SkillFilePreview';
 
@@ -40,6 +42,19 @@ describe('SkillFilePreview', () => {
     expect(attachmentCanvasBody).toHaveBeenCalledWith(
       expect.objectContaining({ configurePdfWorker }),
     );
+  });
+
+  it('passes a translated text for every content state of the canvas body', () => {
+    render(<SkillFilePreview state={SkillFilePreviewState.Ready} />);
+
+    const { labels } = attachmentCanvasBody.mock.lastCall?.[0] as {
+      labels: Record<string, unknown>;
+    };
+    const keys = Object.keys(
+      getAttachmentCanvasBodyLabels(((key: string) => key) as TFunction),
+    );
+    expect(Object.keys(labels).sort()).toEqual(keys.sort());
+    expect(labels.codeContentLoadingLabel).not.toBe('');
   });
 
   it.each([

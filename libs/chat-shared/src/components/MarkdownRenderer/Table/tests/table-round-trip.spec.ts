@@ -10,11 +10,13 @@ import {
   serializeMarkdownTableRows,
 } from '../table-serialization';
 
-/* String assertions pin the serializer's output; this suite pins what the
-   output means, by reading it back with the same plugin chain
-   `MarkdownRenderer` configures. A cell that serializes to plausible-looking
-   Markdown can still reach the renderer as a different formula — or split the
-   row in two — and only a parse shows it. */
+/*
+ * String assertions pin the serializer's output; this suite pins what the
+ * output means, by reading it back with the same plugin chain
+ * `MarkdownRenderer` configures. A cell that serializes to plausible-looking
+ * Markdown can still reach the renderer as a different formula — or split the
+ * row in two — and only a parse shows it.
+ */
 const parse = unified()
   .use(remarkParse)
   .use(remarkGfm)
@@ -69,9 +71,11 @@ const parseTable = (markdown: string): ParsedCell[][] => {
   );
 };
 
-/* The glyphs KaTeX draws, with the LaTeX annotation stripped, so two spellings
-   of the same formula can be compared. Read through the DOM rather than
-   stripped with regexes, so no markup survives into the comparison. */
+/*
+ * The glyphs KaTeX draws, with the LaTeX annotation stripped, so two spellings
+ * of the same formula can be compared. Read through the DOM rather than
+ * stripped with regexes, so no markup survives into the comparison.
+ */
 const renderGlyphs = (tex: string): string => {
   const container = document.createElement('div');
   container.innerHTML = katex.renderToString(tex, {
@@ -97,8 +101,10 @@ const createRow = (...cells: string[]) => {
   return row;
 };
 
-/* One cell per formula, rendered the way `rehype-katex` renders it in MathML
-   mode: the glyphs, then the LaTeX in an annotation. */
+/*
+ * One cell per formula, rendered the way `rehype-katex` renders it in MathML
+ * mode: the glyphs, then the LaTeX in an annotation.
+ */
 const createMathRow = (...formulas: string[]) => {
   const row = document.createElement('tr');
 
@@ -129,9 +135,11 @@ describe('serializeMarkdownTableRows — reparsed by the renderer', () => {
     expect(cell.formulas).toEqual([tex]);
   });
 
-  /* [#8807](https://github.com/epam/ai-dial-chat/issues/8807): what the reader sees must be what Canvas receives. An escaped
-     pipe used to arrive as `\|`, the norm delimiter, so `|x|` reopened as
-     ‖x‖. */
+  /*
+   * [#8807](https://github.com/epam/ai-dial-chat/issues/8807): what the reader sees must be what Canvas receives. An escaped
+   * pipe used to arrive as `\|`, the norm delimiter, so `|x|` reopened as
+   * ‖x‖.
+   */
   it('keeps a formula with pipes rendering the same glyphs', () => {
     const tex = '\\left|x\\right|';
 
@@ -158,8 +166,10 @@ describe('serializeMarkdownTableRows — reparsed by the renderer', () => {
     expect(cell.formulas).toEqual([tex]);
   });
 
-  /* A pipe the parser does not recognize as escaped ends the cell, so a
-     serialized formula could turn one column into three. */
+  /*
+   * A pipe the parser does not recognize as escaped ends the cell, so a
+   * serialized formula could turn one column into three.
+   */
   it('leaves the column count alone when a formula holds pipes', () => {
     const [header, body] = roundTrip([
       createRow('Set', 'Bound'),
@@ -180,8 +190,10 @@ describe('serializeMarkdownTableRows — reparsed by the renderer', () => {
     expect(backslashes.text).toBe('C:\\path');
   });
 
-  /* A backslash directly before a pipe is where escaping the pipe alone breaks
-     down: `a \| b` serialized as `a \\| b` loses the cell boundary. */
+  /*
+   * A backslash directly before a pipe is where escaping the pipe alone breaks
+   * down: `a \| b` serialized as `a \\| b` loses the cell boundary.
+   */
   it('returns cell text whose backslash precedes a pipe', () => {
     const [[cell]] = roundTrip([createRow('a \\| b')]);
 

@@ -141,6 +141,60 @@ describe('ThemeController (integration)', () => {
       expect(response.headers['content-security-policy']).toBeUndefined();
     });
 
+    describe('complete-body parity', () => {
+      it('serves PNG bytes with Content-Type, Content-Length, ETag and a 304 on revalidation', async () => {
+        const png = Buffer.from([
+          0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+        ]);
+        mockThemeService.getThemeIcon.mockResolvedValue(png);
+
+        const first = await request(app.getHttpServer())
+          .get('/themes/icon?iconName=favicon.png')
+          .expect(200);
+
+        expect(Buffer.compare(first.body as Buffer, png)).toBe(0);
+        expect(first.headers['content-type']).toBe('image/png');
+        expect(first.headers['content-length']).toBe(String(png.length));
+        expect(first.headers['etag']).toBeTruthy();
+
+        const second = await request(app.getHttpServer())
+          .get('/themes/icon?iconName=favicon.png')
+          .set('If-None-Match', first.headers['etag'])
+          .expect(304);
+
+        expect(second.headers['etag']).toBe(first.headers['etag']);
+        expect(second.text ?? '').toBe('');
+      });
+
+      it('serves SVG text with Content-Type, Content-Length, CSP, ETag and a 304 on revalidation', async () => {
+        const svg = '<svg><circle r="10"/></svg>';
+        mockThemeService.getThemeIcon.mockResolvedValue(svg);
+
+        const first = await request(app.getHttpServer())
+          .get('/themes/icon?iconName=icon.svg')
+          .expect(200);
+
+        expect(first.body.toString()).toBe(svg);
+        expect(first.headers['content-type']).toBe(
+          'image/svg+xml; charset=utf-8',
+        );
+        expect(first.headers['content-length']).toBe(
+          String(Buffer.byteLength(svg)),
+        );
+        expect(first.headers['content-security-policy']).toBe(
+          "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        );
+        expect(first.headers['etag']).toBeTruthy();
+
+        const second = await request(app.getHttpServer())
+          .get('/themes/icon?iconName=icon.svg')
+          .set('If-None-Match', first.headers['etag'])
+          .expect(304);
+
+        expect(second.headers['etag']).toBe(first.headers['etag']);
+      });
+    });
+
     it.each([
       [
         'should return 400 for path traversal attempt',

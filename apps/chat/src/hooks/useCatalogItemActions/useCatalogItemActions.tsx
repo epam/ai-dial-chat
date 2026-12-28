@@ -242,10 +242,12 @@ export const useCatalogItemActions = ({
     [setSelectedItemId, navigate, showErrorNotification, t, fetchPromptDto],
   );
 
-  /* Picker mode: a card click selects it and closes the modal immediately,
+  /*
+   * Picker mode: a card click selects it and closes the modal immediately,
    * without opening its details. When `onSelect` is supplied (a form-owned
    * selection, decoupled from the chat input's active deployment), the pick
-   * is routed there instead of committing to `DeploymentsContext`. */
+   * is routed there instead of committing to `DeploymentsContext`.
+   */
   const handleCardSelect = useCallback(
     (item: CatalogItem) => {
       if (onSelect) {

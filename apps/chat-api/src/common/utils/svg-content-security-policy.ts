@@ -1,4 +1,8 @@
-import type { Response } from 'express';
+import {
+  removeResponseHeader,
+  setResponseHeader,
+  type HttpResponse,
+} from '../../http';
 
 /*
  * An SVG is an active document: opened directly from this origin it could run
@@ -34,8 +38,12 @@ export const isActiveXmlContentType = (
  * script inside it never runs on the chat origin however the file is opened.
  * @param res - the response about to stream the document
  */
-export const applyXmlSandboxHeaders = (res: Response): void => {
-  res.setHeader('Content-Security-Policy', SVG_CONTENT_SECURITY_POLICY);
+export const applyXmlSandboxHeaders = (res: HttpResponse): void => {
+  setResponseHeader(
+    res,
+    'Content-Security-Policy',
+    SVG_CONTENT_SECURITY_POLICY,
+  );
   /* Never leave a stale report-only policy beside the enforced one above. */
-  res.removeHeader('Content-Security-Policy-Report-Only');
+  removeResponseHeader(res, 'Content-Security-Policy-Report-Only');
 };

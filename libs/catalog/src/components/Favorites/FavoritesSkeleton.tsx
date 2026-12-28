@@ -10,7 +10,7 @@ import {
   SkeletonListRow,
   SkeletonShimmer,
 } from '@epam/ai-dial-ui-kit';
-import { FC } from 'react';
+import { FC, useRef } from 'react';
 import { CATALOG_CLASS } from '../../constants/public-class-names';
 import { useFavColumns } from '../../utils/use-fav-columns';
 import styles from './Favorites.module.scss';
@@ -41,11 +41,13 @@ export const FavoritesSkeleton: FC<FavoritesSkeletonProps> = ({
   isLeaving = false,
 }) => {
   const isRow = useIsMobile();
-  const favColumns = useFavColumns();
+  const sectionRef = useRef<HTMLElement>(null);
+  const favColumns = useFavColumns(sectionRef);
   const count = isRow ? ROW_SKELETON_COUNT : favColumns;
 
   return (
     <section
+      ref={sectionRef}
       aria-hidden={isLeaving || undefined}
       inert={isLeaving || undefined}
       className={mergeClasses(

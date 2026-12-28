@@ -273,8 +273,10 @@ const AttachmentCanvasBodyBase: FC<AttachmentCanvasBodyProps> = ({
     setFailedPdfViewerKey(pdfViewerKey);
   }, [pdfViewerKey]);
 
-  /* A `fontClassName` replaces the individual typography fields, so their vars
-   * are skipped entirely when one is supplied. */
+  /*
+   * A `fontClassName` replaces the individual typography fields, so their vars
+   * are skipped entirely when one is supplied.
+   */
   const hasFontClassName = typography?.fontClassName != null;
 
   const cssVars = useMemo(
@@ -323,7 +325,7 @@ const AttachmentCanvasBodyBase: FC<AttachmentCanvasBodyProps> = ({
       }),
       ...extraCssVars,
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- every value read here comes from `stylesProp`
     [stylesProp],
   );
 

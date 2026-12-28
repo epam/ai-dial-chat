@@ -20,9 +20,11 @@ export interface ConfigDefinition {
   description: string;
   owner: string;
   envVar?: keyof EnvironmentVariables;
-  /** Env var holding a comma-separated list of allowed roles. Only valid for type='feature'.
+  /**
+   * Env var holding a comma-separated list of allowed roles. Only valid for type='feature'.
    *  When set and non-empty, the feature is restricted to users whose roles include at least one
-   *  entry. When absent or empty, the feature is unrestricted (visible to all). */
+   *  entry. When absent or empty, the feature is unrestricted (visible to all).
+   */
   allowedRolesEnvVar?: StringListEnvironmentVariable;
   expiresAt?: string;
   /**

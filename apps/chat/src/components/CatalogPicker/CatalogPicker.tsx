@@ -1,3 +1,4 @@
+import type { DeploymentItemDto } from '@epam/ai-dial-chat-api-client';
 import type { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { Suspense, lazy, memo, useCallback, useState, type FC } from 'react';
 import CatalogViewSkeleton from '../CatalogView/CatalogViewSkeleton';
@@ -15,6 +16,8 @@ interface Props {
   onSelect?: (id: string) => void;
   /** The entity types the picker shows; omit for models and agents. */
   visibleTypes?: ReadonlySet<CatalogEntityType>;
+  /** Restricts deployments before catalog items and filters are built. */
+  deploymentFilter?: (deployment: DeploymentItemDto) => boolean;
 }
 
 /**
@@ -29,6 +32,7 @@ const CatalogPicker: FC<Props> = ({
   onClose,
   onSelect,
   visibleTypes,
+  deploymentFilter,
 }) => {
   const [isFallbackDrawn, setIsFallbackDrawn] = useState(false);
   /* A closed dialog starts its next open afresh. */
@@ -52,6 +56,7 @@ const CatalogPicker: FC<Props> = ({
           onClose={onClose}
           onSelect={onSelect}
           visibleTypes={visibleTypes}
+          deploymentFilter={deploymentFilter}
           isFallbackSkeletonDrawn={isFallbackDrawn}
         />
       )}

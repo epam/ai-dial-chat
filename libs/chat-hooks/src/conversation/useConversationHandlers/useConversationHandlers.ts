@@ -241,9 +241,11 @@ export const useConversationHandlers = ({
 
       const modelId = resolveModelId();
 
-      /* The tool toggles may have changed since the original send (e.g. Deep
+      /*
+       * The tool toggles may have changed since the original send (e.g. Deep
        * Research switched on after stopping the answer), so regeneration uses
-       * the current toggle state rather than the stored one. */
+       * the current toggle state rather than the stored one.
+       */
       const customContent = withToolConfiguration(
         userMsg.custom_content,
         toolConfigurationValue,
@@ -253,9 +255,11 @@ export const useConversationHandlers = ({
         ...latest.messages[messageIndex],
         content: '',
         custom_content: undefined,
-        /* The new answer may not send a configuration — drop the old one so
+        /*
+         * The new answer may not send a configuration — drop the old one so
          * it does not survive on reload and override the user's
-         * configuration_value. */
+         * configuration_value.
+         */
         custom_fields: undefined,
         wasStoppedByUser: undefined,
         stoppedWithoutContent: undefined,
@@ -375,8 +379,10 @@ export const useConversationHandlers = ({
 
       const conversationPath = getConversationPath(conversationId);
 
-      /* The ref moves with the state: later handlers read it, and a stale
-         optimistic rating would otherwise be persisted by the next save. */
+      /*
+       * The ref moves with the state: later handlers read it, and a stale
+       * optimistic rating would otherwise be persisted by the next save.
+       */
       const revert = () => {
         setConversation((prev) => {
           if (!prev) return prev;
@@ -469,10 +475,12 @@ export const useConversationHandlers = ({
         return next;
       });
 
-      /* `configuration_value` is sent even when `configurationValue` (the
+      /*
+       * `configuration_value` is sent even when `configurationValue` (the
        * form-based starter value) is absent but a tool toggle is active.
        * Active tool config must always be forwarded so the completion
-       * endpoint can apply it regardless of how the starter was triggered. */
+       * endpoint can apply it regardless of how the starter was triggered.
+       */
       startStream(
         conversationId,
         submitText,
@@ -598,8 +606,10 @@ export const useConversationHandlers = ({
       } else {
         updatedCustomContent = undefined;
       }
-      /* As for regenerate, the resubmission carries the current tool toggles
-       * (e.g. Deep Research) rather than the ones stored on the edited message. */
+      /*
+       * As for regenerate, the resubmission carries the current tool toggles
+       * (e.g. Deep Research) rather than the ones stored on the edited message.
+       */
       updatedCustomContent = withToolConfiguration(
         updatedCustomContent,
         toolConfigurationValue,
@@ -626,10 +636,12 @@ export const useConversationHandlers = ({
 
       const updated = { ...latest, messages: updatedMessages };
 
-      /* The ref is assigned outside the updater because startStream reads it
+      /*
+       * The ref is assigned outside the updater because startStream reads it
        * synchronously below to seed its live-message buffer: React may defer a
        * function updater to the next render, which would seed the buffer with
-       * the answer this edit replaces. */
+       * the answer this edit replaces.
+       */
       conversationRef.current = updated;
       setConversation(updated);
 

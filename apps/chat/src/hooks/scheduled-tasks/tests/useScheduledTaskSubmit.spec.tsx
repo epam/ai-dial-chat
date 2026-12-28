@@ -85,8 +85,10 @@ const Harness = () => {
     onFieldErrors: onFieldErrorsMock,
     errorKey: ScheduledTasksI18nKeys.CreateErrorNotification,
     handleExtraError: handleExtraErrorMock,
-    /* The pages render the kit Button; the harness renders a plain one —
-       both land in the toast's action slot with the same accessible name. */
+    /*
+     * The pages render the kit Button; the harness renders a plain one —
+     * both land in the toast's action slot with the same accessible name.
+     */
     renderLoginAndRetryAction: (onAction) => (
       <button type="button" onClick={onAction}>
         scheduledTasks.loginAndRetryAction
@@ -142,6 +144,16 @@ describe('useScheduledTaskSubmit', () => {
     resolveScheduledTaskErrorMessageMock.mockImplementation(
       (_details: unknown, key: unknown) => String(key),
     );
+  });
+
+  it('hands what the save resolved with to the success path', async () => {
+    const saved = { id: 'task_1', repauseFailed: true };
+    saveMock.mockResolvedValue(saved);
+    render(<Harness />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'save' }));
+
+    await waitFor(() => expect(onSuccessMock).toHaveBeenCalledWith(saved));
   });
 
   it('submits the prepared body and runs the success path once', async () => {

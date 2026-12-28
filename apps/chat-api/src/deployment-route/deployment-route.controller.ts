@@ -10,11 +10,19 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ApiExcludeEndpoint } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
 import { redactStackForLog } from '../common/utils/log-safe';
 import { DialClientService } from '../dial/dial-client.service';
+import {
+  getRequestBody,
+  getRouteParams,
+  sendResponseBody,
+  setResponseHeader,
+  setResponseStatus,
+  type HttpRequest,
+  type HttpResponse,
+} from '../http';
 
 const ALLOWED_METHODS: ReadonlySet<string> = new Set([
   'GET',
@@ -49,11 +57,17 @@ export class DeploymentRouteController {
 
   @All(':id/*path')
   @ApiExcludeEndpoint()
-  async proxy(@Req() req: Request, @Res() res: Response): Promise<void> {
+  async proxy(
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
+  ): Promise<void> {
     if (!ALLOWED_METHODS.has(req.method)) {
       throw new MethodNotAllowedException();
     }
-    const { id, path } = req.params as { id: string; path: string[] | string };
+    const { id, path } = getRouteParams(req) as {
+      id: string;
+      path: string[] | string;
+    };
     const routePath = Array.isArray(path) ? path.join('/') : path;
     if (!id || !routePath || hasDotSegment(id) || hasDotSegment(routePath)) {
       throw new BadRequestException('Invalid deployment route');
@@ -64,11 +78,12 @@ export class DeploymentRouteController {
       : '';
     const destination = `${this.dialClient.baseUrl.replace(/\/+$/, '')}/v1/deployments/${encodePath(id)}/route/${encodePath(routePath)}${query}`;
     const user = req.user as SessionUser;
+    const requestBody = getRequestBody(req);
     const hasBody =
       req.method !== 'GET' &&
-      req.body != null &&
-      typeof req.body === 'object' &&
-      Object.keys(req.body as object).length > 0;
+      requestBody != null &&
+      typeof requestBody === 'object' &&
+      Object.keys(requestBody).length > 0;
 
     let upstream: globalThis.Response;
     try {
@@ -81,7 +96,7 @@ export class DeploymentRouteController {
           ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
           ...getBearerAuthHeaders(user.at),
         },
-        ...(hasBody ? { body: JSON.stringify(req.body) } : {}),
+        ...(hasBody ? { body: JSON.stringify(requestBody) } : {}),
       });
     } catch (error) {
       if (error instanceof Error && error.name === 'TimeoutError') {
@@ -96,12 +111,12 @@ export class DeploymentRouteController {
       );
     }
 
-    res.status(upstream.status);
+    setResponseStatus(res, upstream.status);
     for (const name of RELAYED_HEADERS) {
       const value = upstream.headers.get(name);
-      if (value) res.setHeader(name, value);
+      if (value) setResponseHeader(res, name, value);
     }
-    res.setHeader('Cache-Control', 'private, no-store');
-    res.send(Buffer.from(await upstream.arrayBuffer()));
+    setResponseHeader(res, 'Cache-Control', 'private, no-store');
+    sendResponseBody(res, Buffer.from(await upstream.arrayBuffer()));
   }
 }

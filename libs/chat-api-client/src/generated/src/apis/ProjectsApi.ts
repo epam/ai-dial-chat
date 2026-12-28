@@ -1024,7 +1024,7 @@ export class ProjectsApi extends runtime.BaseAPI {
   }
 
   /**
-   * Lists the files directly under the project `artifacts/` folder, where the agents of the project\'s chats save their outputs, newest first. Nested paths are not listed. Any reader of the project may call it.
+   * Lists visible files at every depth under the project `artifacts/` folder, where the agents of the project\'s chats save their outputs, newest first. Files containing a dot-prefixed path segment are excluded. Each name is the file basename; path retains the full artifact-relative location, such as `run-1/report.pdf`, for identity and downloads. Any reader of the project may call it.
    * List a project\'s outputs
    */
   async listProjectArtifactsRaw(
@@ -1073,7 +1073,7 @@ export class ProjectsApi extends runtime.BaseAPI {
   }
 
   /**
-   * Lists the files directly under the project `artifacts/` folder, where the agents of the project\'s chats save their outputs, newest first. Nested paths are not listed. Any reader of the project may call it.
+   * Lists visible files at every depth under the project `artifacts/` folder, where the agents of the project\'s chats save their outputs, newest first. Files containing a dot-prefixed path segment are excluded. Each name is the file basename; path retains the full artifact-relative location, such as `run-1/report.pdf`, for identity and downloads. Any reader of the project may call it.
    * List a project\'s outputs
    */
   async listProjectArtifacts(

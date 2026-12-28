@@ -62,17 +62,23 @@ export const useConversationPublishHistory =
     const [entries, setEntries] = useState<
       Record<string, PublishHistoryEntryState | undefined>
     >({});
-    /* When each path's in-flight-or-resolved lookup started, so reopening the
-     * same menu does not re-issue the request until the result goes stale. */
+    /*
+     * When each path's in-flight-or-resolved lookup started, so reopening the
+     * same menu does not re-issue the request until the result goes stale.
+     */
     const requestedAtRef = useRef(new Map<string, number>());
-    /* Paths with a lookup in flight. The timestamp alone stops a repeat inside
+    /*
+     * Paths with a lookup in flight. The timestamp alone stops a repeat inside
      * the TTL but not one just outside it, and a request that outlives the
      * window would otherwise be joined by a second — which is both a wasted
      * scan and a chance for the slower response to land last and overwrite the
-     * newer folders. One request per path at a time removes both. */
+     * newer folders. One request per path at a time removes both.
+     */
     const inFlightRef = useRef(new Set<string>());
-    /* Bumped by an invalidation, so a lookup that began before it cannot write
-     * its pre-removal folders back when it lands. */
+    /*
+     * Bumped by an invalidation, so a lookup that began before it cannot write
+     * its pre-removal folders back when it lands.
+     */
     const generationRef = useRef(new Map<string, number>());
 
     const requestPublishHistory = useCallback((path: string) => {
@@ -89,8 +95,10 @@ export const useConversationPublishHistory =
       requestedAtRef.current.set(path, Date.now());
       inFlightRef.current.add(path);
       const generation = generationRef.current.get(path) ?? 0;
-      /* A revalidation keeps the folders already on screen: replacing them with
-       * `Loading` would blink the open menu's Unpublish entry out and back. */
+      /*
+       * A revalidation keeps the folders already on screen: replacing them with
+       * `Loading` would blink the open menu's Unpublish entry out and back.
+       */
       setEntries((prev) => ({
         ...prev,
         [path]: prev[path]?.entries

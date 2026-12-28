@@ -6,8 +6,10 @@ import {
 } from '../../../../../types/toolset-auth';
 import { CredentialsBanner } from '../CredentialsBanner';
 
-/* The checkmark badge is decorative, so it carries no accessible name — the
-   mock renders text the queries can look for instead. */
+/*
+ * The checkmark badge is decorative, so it carries no accessible name — the
+ * mock renders text the queries can look for instead.
+ */
 vi.mock('@tabler/icons-react', () => ({
   IconBuildingCommunity: () => <svg />,
   IconCircleCheckFilled: () => <span>active badge</span>,

@@ -186,8 +186,10 @@ describe('AttachmentCanvasBody', () => {
       text: '# Title',
     });
 
-    /* A markdown document flows as tall as its content, so clipping the body
-     * would make everything below the fold unreachable. */
+    /*
+     * A markdown document flows as tall as its content, so clipping the body
+     * would make everything below the fold unreachable.
+     */
     // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- asserting a CSS sizing class on the unlabeled body wrapper, which has no accessible role or text to query
     expect(container.querySelector('.overflow-auto')).toBeTruthy();
     // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- same unlabeled wrapper; verifying the body itself is not clipped
@@ -311,9 +313,11 @@ describe('AttachmentCanvasBody', () => {
       type: AttachmentContentType.Pdf,
       url: 'blob:pdf-url',
     });
-    /* `PdfContent` is behind `lazy()`, so it resolves asynchronously even
+    /*
+     * `PdfContent` is behind `lazy()`, so it resolves asynchronously even
      * though the mocked module itself is synchronous — `findByRole` waits
-     * for the Suspense fallback to be replaced by the real content. */
+     * for the Suspense fallback to be replaced by the real content.
+     */
     expect(
       await screen.findByRole('region', { name: 'pdf-content' }),
     ).toBeTruthy();
@@ -524,8 +528,10 @@ describe('AttachmentCanvasBody', () => {
       format: OoxmlFileType.Docx,
     });
 
-    /* The viewer manages its own scrolling — an outer scroll container would
-     * produce nested scrollbars. */
+    /*
+     * The viewer manages its own scrolling — an outer scroll container would
+     * produce nested scrollbars.
+     */
     // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- asserting a CSS sizing class on the unlabeled body wrapper, which has no accessible role or text to query
     expect(container.querySelector('.overflow-hidden')).toBeTruthy();
     // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- same unlabeled wrapper; verifying the absence of a scroll container

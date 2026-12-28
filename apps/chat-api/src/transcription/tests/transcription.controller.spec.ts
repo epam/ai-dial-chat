@@ -1,7 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { Request, Response, NextFunction } from 'express';
+import type { Response, NextFunction } from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { HttpRequest } from '../../http';
 import { TranscriptionUnavailableException } from '../transcription-unavailable.exception';
 import { TranscriptionController } from '../transcription.controller';
 import { TranscriptionService } from '../transcription.service';
@@ -18,8 +19,8 @@ describe('transcription unavailable HTTP response', () => {
       ],
     }).compile();
     app = module.createNestApplication({ logger: false });
-    app.use((req: Request, _res: Response, next: NextFunction) => {
-      req.user = { at: 'test-token' } as Request['user'];
+    app.use((req: HttpRequest, _res: Response, next: NextFunction) => {
+      req.user = { at: 'test-token' } as HttpRequest['user'];
       next();
     });
     await app.listen(0, '127.0.0.1');

@@ -1,7 +1,9 @@
-/* Run against the celebrations Storybook dev server:
-   node libs/celebrations/browser-tests/reindeer-takeoff.browser.spec.mjs
-   Captures normal-speed playback; structural budgets are assertions, frame
-   timings are measurements on the current machine, not an FPS guarantee. */
+/*
+ * Run against the celebrations Storybook dev server:
+ * node libs/celebrations/browser-tests/reindeer-takeoff.browser.spec.mjs
+ * Captures normal-speed playback; structural budgets are assertions, frame
+ * timings are measurements on the current machine, not an FPS guarantee.
+ */
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -272,8 +274,10 @@ try {
       );
     }
     const metrics = await cdp.send('Performance.getMetrics');
-    /* Inspect native joint transforms after the uninterrupted profiling run.
-       The support probe alone cannot detect a renderer/rig mismatch. */
+    /*
+     * Inspect native joint transforms after the uninterrupted profiling run.
+     * The support probe alone cannot detect a renderer/rig mismatch.
+     */
     await page.getByRole('button', { name: 'Replay' }).click();
     await page.locator(`${scene} svg`).waitFor();
     const contact = await page.evaluate(async () => {

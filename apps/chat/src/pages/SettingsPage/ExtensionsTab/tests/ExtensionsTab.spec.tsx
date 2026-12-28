@@ -117,8 +117,10 @@ describe('ExtensionsTab', () => {
     expect(
       screen.getByText(ExtensionsI18nKeys.DescriptionColumnLabel),
     ).toBeTruthy();
-    /* Visually empty column header: no visible text, but the sr-only label
-       keeps it announced to screen readers. */
+    /*
+     * Visually empty column header: no visible text, but the sr-only label
+     * keeps it announced to screen readers.
+     */
     expect(
       screen.getByText(ExtensionsI18nKeys.ActionsColumnLabel),
     ).toBeTruthy();
@@ -195,8 +197,10 @@ describe('ExtensionsTab', () => {
   it('renders the decorative warning glyph without a tooltip or accessible image while disconnected', () => {
     renderTab();
 
-    /* The glyph is decoration: the Log in action carries the disconnected
-     * state, so the glyph exposes no accessible image role. */
+    /*
+     * The glyph is decoration: the Log in action carries the disconnected
+     * state, so the glyph exposes no accessible image role.
+     */
     expect(screen.queryByRole('img')).toBeNull();
   });
 
@@ -212,9 +216,11 @@ describe('ExtensionsTab', () => {
   });
 
   it('pins the service avatar to the violet palette entry', () => {
-    /* CSS-level assertion: the pinned pair (`AVATAR_PALETTE[AvatarColor.Violet1]`)
+    /*
+     * CSS-level assertion: the pinned pair (`AVATAR_PALETTE[AvatarColor.Violet1]`)
      * lands on the aria-hidden avatar badge's classes — no semantic query
-     * reaches a colour class. */
+     * reaches a colour class.
+     */
 
     const { container } = renderTab();
 
@@ -350,8 +356,10 @@ describe('ExtensionsTab', () => {
   ])(
     'announces the login outcome through the polite live region (%s)',
     (outcomeType, expectedAnnouncement) => {
-      /* The tab is memoized with no props, so outcomes are driven through
-         fresh renders — the effect maps the outcome on mount. */
+      /*
+       * The tab is memoized with no props, so outcomes are driven through
+       * fresh renders — the effect maps the outcome on mount.
+       */
       renderTab(undefined, makeAuthResult({ loginOutcome: outcomeType }));
 
       expect(screen.getByRole('status').textContent).toBe(expectedAnnouncement);

@@ -26,8 +26,10 @@ const toViewer = (
   title: string | undefined,
   applicationId: string,
 ): CustomViewer | undefined =>
-  /* The title is the postMessage namespace, so a viewer without one can never
-   * finish the handshake — treat it as not configured. */
+  /*
+   * The title is the postMessage namespace, so a viewer without one can never
+   * finish the handshake — treat it as not configured.
+   */
   title ? { url, title, applicationId } : undefined;
 
 /** Returns the Custom Viewer configured for `deployment` (direct `viewerUrl` first, then its schema's), or `undefined`. */

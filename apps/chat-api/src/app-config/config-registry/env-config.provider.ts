@@ -52,8 +52,10 @@ export class EnvConfigProvider implements ConfigProvider, OnModuleInit {
     }
   }
 
-  /* `context` is part of the provider contract; ENV values do not vary by
-   * caller now that role gating runs after selection. */
+  /*
+   * `context` is part of the provider contract; ENV values do not vary by
+   * caller now that role gating runs after selection.
+   */
   async resolve(
     key: string,
     _context: AppConfigEvalContext,
@@ -63,10 +65,12 @@ export class EnvConfigProvider implements ConfigProvider, OnModuleInit {
       return undefined;
     }
 
-    /* features.asrEnabled, features.llmConversationNaming and features.footer
+    /*
+     * features.asrEnabled, features.llmConversationNaming and features.footer
      * are derived from local capabilities, not read from a variable of their
      * own. Role gating is not applied here: AppConfigService applies it after
-     * selection, for every source. */
+     * selection, for every source.
+     */
     if (CAPABILITY_FEATURE_KEYS.some((featureKey) => featureKey === key)) {
       return deriveCapabilityFeature(
         key,
@@ -115,10 +119,12 @@ export class EnvConfigProvider implements ConfigProvider, OnModuleInit {
       );
     }
 
-    /* ANNOUNCEMENTS is a JSON array. The generic path below would hand the raw
+    /*
+     * ANNOUNCEMENTS is a JSON array. The generic path below would hand the raw
      * string straight through — `isValidType` does not check 'json' — so it is
      * admitted here, like customVisualizers. Entry-level validation stays in
-     * the shared client-config normalization. */
+     * the shared client-config normalization.
+     */
     if (key === 'announcement.items') {
       return admitAnnouncements(
         this.configService.get('ANNOUNCEMENTS', { infer: true }),
@@ -126,8 +132,10 @@ export class EnvConfigProvider implements ConfigProvider, OnModuleInit {
       );
     }
 
-    /* Same JSON-array contract as ANNOUNCEMENTS; entry validation lives in
-     * normalizeOnboardingHints. */
+    /*
+     * Same JSON-array contract as ANNOUNCEMENTS; entry validation lives in
+     * normalizeOnboardingHints.
+     */
     if (key === 'onboarding.hints') {
       return admitOnboardingHints(
         this.configService.get('ONBOARDING_HINTS', { infer: true }),
@@ -142,8 +150,10 @@ export class EnvConfigProvider implements ConfigProvider, OnModuleInit {
       );
     }
 
-    /* A variable that only holds its typed default is not an operator value,
-     * so the next provider (the registry default) applies. */
+    /*
+     * A variable that only holds its typed default is not an operator value,
+     * so the next provider (the registry default) applies.
+     */
     if (
       !definition.envVar ||
       !this.explicitEnvironment.isExplicit(definition.envVar)
@@ -163,9 +173,11 @@ export class EnvConfigProvider implements ConfigProvider, OnModuleInit {
       return undefined;
     }
 
-    /* A blank managed text carries no operator intent: the client mapping
+    /*
+     * A blank managed text carries no operator intent: the client mapping
      * hides blank and null alike. Returning it would let a variable a chart
-     * templates as "" shadow every lower-priority source. */
+     * templates as "" shadow every lower-priority source.
+     */
     if (
       isManagedKey(definition) &&
       typeof rawValue === 'string' &&

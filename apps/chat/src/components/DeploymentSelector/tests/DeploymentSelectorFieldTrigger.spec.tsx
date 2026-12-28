@@ -103,9 +103,11 @@ describe('DeploymentSelectorFieldTrigger', () => {
 
     expect(screen.queryByText('overlay content')).toBeNull();
 
-    /* The chevron is `aria-hidden` by design (decorative, click bubbles to the
-       combobox wrapper), so it has no accessible role/text a Testing Library
-       query could target — this is the one way to reach that exact node. */
+    /*
+     * The chevron is `aria-hidden` by design (decorative, click bubbles to the
+     * combobox wrapper), so it has no accessible role/text a Testing Library
+     * query could target — this is the one way to reach that exact node.
+     */
     // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
     const chevron = container.querySelector('svg');
     expect(chevron).toBeTruthy();
@@ -204,16 +206,20 @@ describe('DeploymentSelectorFieldTrigger', () => {
         name: 'deploymentSelector.ariaLabel',
       });
       expect(within(sheet).getByText('overlay content')).toBeTruthy();
-      /* The modal sheet hides the page behind it from assistive tech, so the
-       field is counted with hidden elements: it must not be duplicated. */
+      /*
+       * The modal sheet hides the page behind it from assistive tech, so the
+       * field is counted with hidden elements: it must not be duplicated.
+       */
       expect(screen.getAllByRole('combobox', { hidden: true })).toHaveLength(1);
 
       breakpoint.isMobile = false;
       rerender(
         <DeploymentSelectorFieldTrigger {...props} className="desktop-host" />,
       );
-      /* Back on desktop the panel moves from the sheet into the dropdown,
-       which is a dialog of its own named by the same label. */
+      /*
+       * Back on desktop the panel moves from the sheet into the dropdown,
+       * which is a dialog of its own named by the same label.
+       */
       const dropdown = await screen.findByRole('dialog', {
         name: 'deploymentSelector.ariaLabel',
       });
@@ -265,14 +271,18 @@ describe('DeploymentSelectorFieldTrigger', () => {
         name: 'deploymentSelector.ariaLabel',
       });
 
-      /* The mock's overlay button only calls `onClose`, closing the sheet
-       without selecting. */
+      /*
+       * The mock's overlay button only calls `onClose`, closing the sheet
+       * without selecting.
+       */
       await user.click(screen.getByText('overlay content'));
       expect(screen.queryByRole('dialog')).toBeNull();
 
-      /* Selection is exercised through the wrapper the trigger passes into
-       the hook — the same wrapper the real overlay's `onSelect` reaches:
-       it must call `onSelect` and close the sheet. */
+      /*
+       * Selection is exercised through the wrapper the trigger passes into
+       * the hook — the same wrapper the real overlay's `onSelect` reaches:
+       * it must call `onSelect` and close the sheet.
+       */
       await user.click(screen.getByRole('combobox'));
       await screen.findByRole('dialog', {
         name: 'deploymentSelector.ariaLabel',
@@ -341,10 +351,12 @@ describe('DeploymentSelectorFieldTrigger', () => {
       const user = userEvent.setup({ delay: null });
       renderTrigger();
 
-      /* `user.type` would click first — opening the sheet, whose focus trap
-       moves focus to the close button so the Enter lands there and closes
-       it. Focusing without a click keeps focus on the combobox, which is
-       the keyboard-parity path this test exists for. */
+      /*
+       * `user.type` would click first — opening the sheet, whose focus trap
+       * moves focus to the close button so the Enter lands there and closes
+       * it. Focusing without a click keeps focus on the combobox, which is
+       * the keyboard-parity path this test exists for.
+       */
       const trigger = screen.getByRole('combobox');
       trigger.focus();
       await user.keyboard('{Enter}');
@@ -362,10 +374,12 @@ describe('DeploymentSelectorFieldTrigger', () => {
       const user = userEvent.setup({ delay: null });
       const { container } = renderTrigger({ isDisabled: true });
 
-      /* The disabled combobox suppresses pointer events itself, so the tap
-       is aimed at the chevron region of the wrapper — the area only the
-       wrapper's guard protects. Same reachable-node exception as the
-       desktop chevron test above. */
+      /*
+       * The disabled combobox suppresses pointer events itself, so the tap
+       * is aimed at the chevron region of the wrapper — the area only the
+       * wrapper's guard protects. Same reachable-node exception as the
+       * desktop chevron test above.
+       */
       // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const chevron = container.querySelector('svg');
       expect(chevron).toBeTruthy();

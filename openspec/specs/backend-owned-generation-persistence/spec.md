@@ -579,14 +579,14 @@ A client SHALL retain its accumulated assistant payload on an explicit persisten
 
 ### Requirement: The completion response sends a periodic SSE keepalive while streaming
 
-`ConversationController.streamCompletion` (`POST /api/v1/conversations/completions`) SHALL write the existing `SSE_KEEPALIVE_PAYLOAD` (`: keepalive\n\n`) every `SSE_KEEPALIVE_INTERVAL_MS` (15 s), the same interval `completions/attach` and `watch` already use. The timer SHALL start only after `startSseResponse(res)` has sent the headers. That happens in the `onReadyToStream` callback, so a request that fails before the stream opens, for example `409`, writes no keepalive and keeps its documented status code.
+`ConversationController.streamCompletion` (`POST /api/v1/conversations/completions`) SHALL write the existing `SSE_KEEPALIVE_PAYLOAD` (`: keepalive\n\n`) every `SSE_KEEPALIVE_INTERVAL_MS` (15 s), the same interval `completions/attach` and `watch` already use. The timer SHALL start only after the completion's `SseSink` `start()` has sent the headers. That happens in the `onReadyToStream` callback, so a request that fails before the stream opens, for example `409`, writes no keepalive and keeps its documented status code.
 
 A keepalive tick SHALL write only when both of these hold:
 
 - the response is in `SseResponseState.Streaming`;
-- the last write to `res` ended at a line boundary, meaning its final byte was `\n`.
+- the last write to the response ended at a line boundary, meaning its final byte was `\n`.
 
-The line-boundary rule matters because the relay yields raw upstream byte slices that can end mid-line, and a comment written there would corrupt the SSE frame. A tick that finds the stream mid-line SHALL be skipped. Bytes are flowing in that case, so no liveness signal is lost. A keepalive write SHALL go through the same `writableLength > SSE_COMPLETION_MAX_BUFFERED_BYTES` check as a chunk write, and a thrown write SHALL enter `BackpressureDetached` exactly as a chunk write does.
+The line-boundary rule matters because the relay yields raw upstream byte slices that can end mid-line, and a comment written there would corrupt the SSE frame. A tick that finds the stream mid-line SHALL be skipped. Bytes are flowing in that case, so no liveness signal is lost. A keepalive write SHALL go through the same `bufferedBytes` (the response's `writableLength`) `> SSE_COMPLETION_MAX_BUFFERED_BYTES` check as a chunk write, and a thrown write SHALL enter `BackpressureDetached` exactly as a chunk write does.
 
 The timer SHALL be cleared in the handler's `finally` block, before the response is released. It SHALL never outlive the handler, and SHALL never write to a `ClientClosed`, `BackpressureDetached`, or `Completed` response. A keepalive SHALL NOT affect the generation, its persistence, its outcome, or `dial.chat.completion.response.terminations`.
 
@@ -611,7 +611,7 @@ This requirement changes no API contract. An SSE comment is not part of the Open
 
 #### Scenario: The timer is released with the handler
 - **WHEN** the generator returns for any outcome (completed, error, stopped, or failed before streaming)
-- **THEN** the keepalive interval is cleared, and no timer referencing `res` remains
+- **THEN** the keepalive interval is cleared, and no timer referencing the response or its sink remains
 
 ### Requirement: Terminal read failures are distinct from persistence failures
 

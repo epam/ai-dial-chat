@@ -144,8 +144,10 @@ export const useAttachments = ({
     onAttachmentsChangeRef.current = onAttachmentsChange;
   }, [onAttachmentsChange]);
 
-  /* Track whether the current attachments value came from an explicit update
-   * (not the initial mount) so the notification effect below skips the mount. */
+  /*
+   * Track whether the current attachments value came from an explicit update
+   * (not the initial mount) so the notification effect below skips the mount.
+   */
   const isInitialMountRef = useRef(true);
 
   const updateAttachments = useCallback(
@@ -221,11 +223,13 @@ export const useAttachments = ({
 
   const addAttachments = useCallback(
     (newAttachments: Attachment[], upload = true) => {
-      /* Compute toAdd from the ref rather than inside the state updater.
+      /*
+       * Compute toAdd from the ref rather than inside the state updater.
        * React 18 StrictMode double-invokes updaters; a side-effect assignment
        * inside the updater would produce toAdd=[] on the second call (the
        * attachment is already in prev), causing runAtRate to receive an empty
-       * array and skipping upload entirely. */
+       * array and skipping upload entirely.
+       */
       const existingIds = new Set(attachmentsRef.current.map((a) => a.id));
       const toAdd = newAttachments.filter((a) => !existingIds.has(a.id));
 

@@ -1,6 +1,8 @@
-/* ESLint formatter for GitHub Actions: stylish output for the log, plus
-   `::warning`/`::error` annotations and a Step Summary table so every
-   warning is visible on the PR, not only those inside a failed run's log. */
+/*
+ * ESLint formatter for GitHub Actions: stylish output for the log, plus
+ * `::warning`/`::error` annotations and a Step Summary table so every
+ * warning is visible on the PR, not only those inside a failed run's log.
+ */
 import { appendFileSync } from 'node:fs';
 import { dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';

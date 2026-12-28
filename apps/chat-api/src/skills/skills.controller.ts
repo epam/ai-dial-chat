@@ -12,11 +12,8 @@ import {
   Query,
   Req,
   Res,
-  UploadedFile,
-  UploadedFiles,
   UseInterceptors,
 } from '@nestjs/common';
-import { AnyFilesInterceptor, FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBody,
   ApiConsumes,
@@ -25,15 +22,27 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
 import { ResourceIdResponseDto } from '../common/dto/resource-folder.dto';
-import { pipeWebBody } from '../common/utils/stream';
+import { runUntilRequestClose } from '../common/utils/request-abort';
 import {
   applyXmlSandboxHeaders,
   isActiveXmlContentType,
 } from '../common/utils/svg-content-security-policy';
+import {
+  isResponseEnded,
+  MemoryFilesUploadInterceptor,
+  MemoryFileUploadInterceptor,
+  UploadedMemoryFile,
+  onResponseClose,
+  pipeResponseBody,
+  setResponseHeader,
+  UploadedMemoryFiles,
+  type HttpResponse,
+  UploadedDiskFile,
+  type HttpRequest,
+} from '../http';
 import { CreateSkillDto } from './dto/create-skill.dto';
 import { ApiIfMatchHeader, IF_MATCH_HEADER } from './dto/skill-file-path.dto';
 import {
@@ -69,11 +78,10 @@ import { UpdateSkillDto } from './dto/update-skill.dto';
 import { UploadSkillFileDto } from './dto/upload-skill-file.dto';
 import { SkillArchiveUploadInterceptor } from './import/skill-archive-upload.interceptor';
 import { SkillsService } from './skills.service';
-
-interface UploadedMulterFile {
-  buffer: Buffer;
-  mimetype: string;
-}
+import {
+  toUploadedSkillFile,
+  toUploadedSkillFiles,
+} from './upload/uploaded-file.mapper';
 
 @ApiTags('skills')
 @Controller({ path: 'skills', version: '1' })
@@ -97,7 +105,9 @@ export class SkillsController {
       'DIAL Core returned an error, or an invalid listing page (a repeated page token)',
   })
   @ApiResponse({ status: 503, description: 'DIAL Core is unavailable' })
-  listCatalogSkills(@Req() req: Request): Promise<SkillCatalogListResponseDto> {
+  listCatalogSkills(
+    @Req() req: HttpRequest,
+  ): Promise<SkillCatalogListResponseDto> {
     const { at, bucket } = req.user as SessionUser;
     return this.skillsService.listCatalogSkills(bucket, at);
   }
@@ -128,7 +138,7 @@ export class SkillsController {
   })
   listSkills(
     @Query() query: SkillListQueryDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<SkillListResponseDto> {
     const { at } = req.user as SessionUser;
     return this.skillsService.listSkills(
@@ -164,7 +174,7 @@ export class SkillsController {
   })
   listSkillFiles(
     @Query() query: SkillFileListQueryDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<SkillFileListResponseDto> {
     const { at } = req.user as SessionUser;
     return this.skillsService.listSkillFiles(
@@ -206,7 +216,7 @@ export class SkillsController {
   })
   getSkillMetadata(
     @Query() query: SkillResourceQueryDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<SkillMetadataItemDto> {
     const { at } = req.user as SessionUser;
     return this.skillsService.getSkillMetadata(query.bucket, query.path, at);
@@ -248,8 +258,8 @@ export class SkillsController {
   })
   async downloadSkill(
     @Query() query: SkillResourceQueryDto,
-    @Req() req: Request,
-    @Res() res: Response,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
   ): Promise<void> {
     const { at, bucket } = req.user as SessionUser;
     /*
@@ -259,7 +269,7 @@ export class SkillsController {
      * disconnect that already occurred during that wait.
      */
     let clientDisconnected = false;
-    res.on('close', () => {
+    onResponseClose(res, () => {
       clientDisconnected = true;
     });
 
@@ -277,16 +287,16 @@ export class SkillsController {
     }
 
     for (const [key, value] of Object.entries(headers)) {
-      res.setHeader(key, value);
+      setResponseHeader(res, key, value);
     }
 
-    res.on('close', () => {
-      if (!res.writableEnded) {
+    onResponseClose(res, () => {
+      if (!isResponseEnded(res)) {
         abortOnDisconnect();
       }
     });
 
-    await pipeWebBody(stream, res);
+    await pipeResponseBody(res, stream);
   }
 
   @Get('files/download')
@@ -319,8 +329,8 @@ export class SkillsController {
   })
   async downloadSkillFile(
     @Query() query: SkillFileResourceQueryDto,
-    @Req() req: Request,
-    @Res() res: Response,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
   ): Promise<void> {
     const { at, bucket } = req.user as SessionUser;
     /*
@@ -329,7 +339,7 @@ export class SkillsController {
      * see downloadSkill() above for the full rationale.
      */
     let clientDisconnected = false;
-    res.on('close', () => {
+    onResponseClose(res, () => {
       clientDisconnected = true;
     });
 
@@ -348,25 +358,25 @@ export class SkillsController {
     }
 
     for (const [key, value] of Object.entries(headers)) {
-      res.setHeader(key, value);
+      setResponseHeader(res, key, value);
     }
 
     if (isActiveXmlContentType(headers['content-type'])) {
       applyXmlSandboxHeaders(res);
     }
 
-    res.on('close', () => {
-      if (!res.writableEnded) {
+    onResponseClose(res, () => {
+      if (!isResponseEnded(res)) {
         abortOnDisconnect();
       }
     });
 
-    await pipeWebBody(stream, res);
+    await pipeResponseBody(res, stream);
   }
 
   @Post()
   @HttpCode(201)
-  @UseInterceptors(AnyFilesInterceptor())
+  @UseInterceptors(MemoryFilesUploadInterceptor())
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -426,21 +436,21 @@ export class SkillsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   createSkill(
-    @UploadedFiles() files: UploadedMulterFile[],
+    @UploadedMemoryFiles() files: UploadedMemoryFile[] | undefined,
     @Body() body: CreateSkillDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<SkillUploadResponseDto> {
     const { at } = req.user as SessionUser;
-    const abortController = new AbortController();
-    req.on('close', () => abortController.abort());
-    return this.skillsService.createSkill(
-      body.bucket,
-      body.path,
-      body.skillManifest,
-      body.filePaths,
-      files,
-      at,
-      abortController.signal,
+    return runUntilRequestClose(req, (signal) =>
+      this.skillsService.createSkill(
+        body.bucket,
+        body.path,
+        body.skillManifest,
+        body.filePaths,
+        toUploadedSkillFiles(files),
+        at,
+        signal,
+      ),
     );
   }
 
@@ -499,27 +509,27 @@ export class SkillsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   importSkillArchive(
-    @UploadedFile() file: Express.Multer.File | undefined,
-    @Req() req: Request,
+    @UploadedDiskFile() file: UploadedDiskFile | undefined,
+    @Req() req: HttpRequest,
   ): Promise<SkillImportResponseDto> {
     if (file == null) {
       throw new BadRequestException('file is required');
     }
     const { at, bucket } = req.user as SessionUser;
-    const abortController = new AbortController();
-    req.on('close', () => abortController.abort());
-    return this.skillsService.importSkillArchive(
-      bucket,
-      file.originalname,
-      file.path,
-      at,
-      abortController.signal,
+    return runUntilRequestClose(req, (signal) =>
+      this.skillsService.importSkillArchive(
+        bucket,
+        file.originalName,
+        file.path,
+        at,
+        signal,
+      ),
     );
   }
 
   @Put()
   @HttpCode(200)
-  @UseInterceptors(AnyFilesInterceptor())
+  @UseInterceptors(MemoryFilesUploadInterceptor())
   @ApiConsumes('multipart/form-data')
   @ApiIfMatchHeader({ required: true })
   @ApiBody({
@@ -585,9 +595,9 @@ export class SkillsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   updateSkill(
-    @UploadedFiles() files: UploadedMulterFile[],
+    @UploadedMemoryFiles() files: UploadedMemoryFile[] | undefined,
     @Body() body: UpdateSkillDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<SkillUploadResponseDto> {
     const ifMatch = req.headers[IF_MATCH_HEADER];
     if (ifMatch == null) {
@@ -597,23 +607,23 @@ export class SkillsController {
       );
     }
     const { at } = req.user as SessionUser;
-    const abortController = new AbortController();
-    req.on('close', () => abortController.abort());
-    return this.skillsService.updateSkill(
-      body.bucket,
-      body.path,
-      body.skillManifest,
-      body.filePaths,
-      files,
-      ifMatch,
-      at,
-      abortController.signal,
+    return runUntilRequestClose(req, (signal) =>
+      this.skillsService.updateSkill(
+        body.bucket,
+        body.path,
+        body.skillManifest,
+        body.filePaths,
+        toUploadedSkillFiles(files),
+        ifMatch,
+        at,
+        signal,
+      ),
     );
   }
 
   @Put('files')
   @HttpCode(200)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(MemoryFileUploadInterceptor('file'))
   @ApiConsumes('multipart/form-data')
   @ApiIfMatchHeader()
   @ApiBody({
@@ -658,25 +668,25 @@ export class SkillsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   uploadSkillFile(
-    @UploadedFile() file: UploadedMulterFile | undefined,
+    @UploadedMemoryFile() file: UploadedMemoryFile | undefined,
     @Body() body: UploadSkillFileDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<SkillFileUploadResponseDto> {
     if (file == null) {
       throw new BadRequestException('file is required');
     }
     const { at } = req.user as SessionUser;
     const ifMatch = req.headers[IF_MATCH_HEADER];
-    const abortController = new AbortController();
-    req.on('close', () => abortController.abort());
-    return this.skillsService.uploadSkillFile(
-      body.bucket,
-      body.path,
-      body.filePath,
-      file,
-      at,
-      ifMatch,
-      abortController.signal,
+    return runUntilRequestClose(req, (signal) =>
+      this.skillsService.uploadSkillFile(
+        body.bucket,
+        body.path,
+        body.filePath,
+        toUploadedSkillFile(file),
+        at,
+        ifMatch,
+        signal,
+      ),
     );
   }
 
@@ -707,7 +717,7 @@ export class SkillsController {
   })
   deleteSkill(
     @Query() query: DeleteSkillDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<SkillOperationResultDto> {
     const { at } = req.user as SessionUser;
     const ifMatch = req.headers[IF_MATCH_HEADER];
@@ -750,7 +760,7 @@ export class SkillsController {
   })
   deleteSkillFile(
     @Query() query: DeleteSkillFileDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<SkillFileDeleteResponseDto> {
     const { at } = req.user as SessionUser;
     const ifMatch = req.headers[IF_MATCH_HEADER];
@@ -793,7 +803,7 @@ export class SkillsController {
   })
   createSkillGroupingFolder(
     @Query() query: CreateSkillGroupingFolderDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<SkillGroupingFolderResponseDto> {
     const { at } = req.user as SessionUser;
     return this.skillsService.createSkillGroupingFolder(
@@ -831,7 +841,7 @@ export class SkillsController {
   })
   deleteSkillGroupingFolder(
     @Query() query: SkillGroupingFolderDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<SkillOperationResultDto> {
     const { at } = req.user as SessionUser;
     const ifMatch = req.headers[IF_MATCH_HEADER];
@@ -874,7 +884,7 @@ export class SkillsController {
   })
   moveSkill(
     @Body() body: MoveSkillDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<ResourceIdResponseDto> {
     const { at, bucket } = req.user as SessionUser;
     return this.skillsService.moveSkill(bucket, body.path, body.folderPath, at);

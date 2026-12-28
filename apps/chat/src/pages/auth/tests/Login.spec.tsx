@@ -198,8 +198,10 @@ describe('LoginPage', () => {
 
     const { container } = renderLogin();
 
-    /* The logo is a decorative `aria-hidden` image with empty alt, so it has
-     * no role or name to query by. */
+    /*
+     * The logo is a decorative `aria-hidden` image with empty alt, so it has
+     * no role or name to query by.
+     */
     // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
     const faviconEl = container.querySelector('img[src*="favicon.png"]');
     expect(faviconEl).toBeTruthy();

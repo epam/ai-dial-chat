@@ -1,4 +1,5 @@
 import type * as http from 'http';
+import { resolveRouteTemplate } from '../http';
 import { isExcludedFromTelemetry } from './excluded-paths';
 import {
   HttpLifecycleOutcome,
@@ -8,7 +9,6 @@ import {
   resolveHttpMethod,
   resolveTransportKind,
 } from './http-lifecycle-metrics';
-import { resolveRouteTemplate } from './http-metrics';
 import { parseOtelConfig } from './otel-config';
 
 /*
@@ -35,9 +35,7 @@ const settleRequest = (
     const durationNs = process.hrtime.bigint() - entryTime;
     const durationSeconds = Number(durationNs) / 1e9;
 
-    const route = resolveRouteTemplate(
-      res.req as unknown as { route?: { path?: unknown } },
-    );
+    const route = resolveRouteTemplate(res.req);
 
     const attributes: Record<string, string | number> = {
       ...entryAttributes,

@@ -14,8 +14,10 @@ import {
   queryAll,
 } from '../aria-lookup';
 
-/* jsdom lays nothing out, so every element reports no box; elements marked
- * `data-hidden` keep that, the rest report one rect. */
+/*
+ * jsdom lays nothing out, so every element reports no box; elements marked
+ * `data-hidden` keep that, the rest report one rect.
+ */
 const HIDDEN_ATTRIBUTE = 'data-hidden';
 
 const getElement = (selector: string): HTMLElement => {

@@ -18,8 +18,10 @@ if ! command -v node >/dev/null 2>&1; then
   exit 1
 fi
 
-files=$(git diff --cached --name-only --diff-filter=ACM | grep -E \
-  '^(\.agents/skills/.*\.md|\.claude/commands/.*\.md|\.claude/rules/.*\.md|\.claude/skills/.*\.md|\.claude/settings\.json|\.mcp\.json|AGENTS\.md|CLAUDE\.md|openspec/config\.yaml|(apps|libs)/.*\.(css|js|jsx|scss|ts|tsx))$')
+# `.agents/skills/<name>` and `.github/instructions/*` are links: a commit that
+# adds or deletes only a link must still run the link checks.
+files=$(git diff --cached --name-only --diff-filter=ACMD | grep -E \
+  '^(\.agents/skills/[^/]+|\.agents/skills/.*\.md|\.github/instructions/.*\.md|\.claude/commands/.*\.md|\.claude/rules/.*\.md|\.claude/skills/.*\.md|\.claude/settings\.json|\.mcp\.json|AGENTS\.md|CLAUDE\.md|openspec/config\.yaml|(apps|libs)/.*\.(css|js|jsx|scss|ts|tsx))$')
 
 [ -z "$files" ] && exit 0
 

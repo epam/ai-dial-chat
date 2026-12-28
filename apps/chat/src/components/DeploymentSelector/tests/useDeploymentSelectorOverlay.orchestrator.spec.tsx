@@ -110,9 +110,11 @@ const multiModelSchema: DeploymentConfigurationSchema = {
   },
 } as unknown as DeploymentConfigurationSchema;
 
-/* Calls the hook and renders its overlay in the same tree, so a later state
-   update inside the hook (the async configuration fetch resolving) re-renders
-   this component and the overlay's props with it. */
+/*
+ * Calls the hook and renders its overlay in the same tree, so a later state
+ * update inside the hook (the async configuration fetch resolving) re-renders
+ * this component and the overlay's props with it.
+ */
 const Harness = (params?: UseDeploymentSelectorOverlayParams) => {
   const picker = useDeploymentSelectorOverlay(params);
   const { onOpenChange, renderOverlay } = picker;

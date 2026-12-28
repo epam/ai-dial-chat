@@ -34,15 +34,13 @@ import {
   createBudgetHeaderMiddleware,
   createCsrfMiddleware,
   createUnauthorizedMiddleware,
-  type CsrfRefreshOutcome,
 } from '@epam/ai-dial-chat-hooks/utils';
 import {
-  CsrfRefreshStatus,
   UnauthorizedError,
   getCsrfToken,
   isInvalidCsrfErrorBody,
   notifyUnauthorized,
-  refreshCsrfToken,
+  refreshCsrfTokenOutcome,
   setCsrfToken,
 } from './base';
 import { createBootPrefetchFetch } from './boot-prefetch';
@@ -53,24 +51,6 @@ const budgetHeaderMiddleware = createBudgetHeaderMiddleware({
 });
 
 const csrfMiddleware = createCsrfMiddleware({ getCsrfToken, setCsrfToken });
-
-/*
- * Adapts `base.ts`'s enum-based `CsrfRefreshResult` to the factory's
- * plain-literal `CsrfRefreshOutcome`, so `libs/chat-hooks` never needs to
- * import an app-owned enum.
- */
-const refreshCsrfTokenOutcome = async (): Promise<CsrfRefreshOutcome> => {
-  const result = await refreshCsrfToken();
-  if (result.status === CsrfRefreshStatus.Ok) {
-    return { status: 'ok', token: result.token };
-  }
-  return {
-    status:
-      result.status === CsrfRefreshStatus.Unauthorized
-        ? 'unauthorized'
-        : 'failed',
-  };
-};
 
 const unauthorizedMiddleware = createUnauthorizedMiddleware({
   notifyUnauthorized,

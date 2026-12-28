@@ -59,8 +59,10 @@ const UsageLimitsControl: FC<Props> = ({
   deploymentId,
   isGenerationInProgress = false,
 }) => {
-  /* Widened to the plain key/params signature `formatUsageResetTime` and the
-     labels callbacks take, matching `UsageTab`'s own cast. */
+  /*
+   * Widened to the plain key/params signature `formatUsageResetTime` and the
+   * labels callbacks take, matching `UsageTab`'s own cast.
+   */
   const { t } = useTranslation() as {
     t: (key: string, params?: Record<string, unknown>) => string;
   };
@@ -123,8 +125,10 @@ const UsageLimitsControl: FC<Props> = ({
 
   const worstRow = useMemo(() => findWorstCappedRow(limits), [limits]);
 
-  /* The popover is titled with the deployment it reports on. Falls back to the
-     generic string when the selection is not in the list yet. */
+  /*
+   * The popover is titled with the deployment it reports on. Falls back to the
+   * generic string when the selection is not in the list yet.
+   */
   const deploymentName = useMemo(() => {
     const deployment = deployments.find((item) => item.id === deploymentId);
     if (deployment == null) {
@@ -167,16 +171,20 @@ const UsageLimitsControl: FC<Props> = ({
     return 'text-secondary';
   };
 
-  /* Dial face, tinted with the matching light background token so the status
-     reads without relying on the needle's colour alone. */
+  /*
+   * Dial face, tinted with the matching light background token so the status
+   * reads without relying on the needle's colour alone.
+   */
   const getStatusFaceClass = () => {
     if (isLimitReached) return 'bg-error';
     if (isRunningLow) return 'bg-warning';
     return 'bg-info';
   };
 
-  /* The kit's Dropdown owns placement, collision, outside-press, Escape and
-     focus return; opening is the one moment the figures are re-fetched. */
+  /*
+   * The kit's Dropdown owns placement, collision, outside-press, Escape and
+   * focus return; opening is the one moment the figures are re-fetched.
+   */
   const handleOpenChange = (isNextOpen: boolean) => {
     setIsOpen(isNextOpen);
     if (isNextOpen) {
@@ -184,9 +192,11 @@ const UsageLimitsControl: FC<Props> = ({
     }
   };
 
-  /* The Dropdown renders the overlay as the dialog and names it by the title;
-     this panel only takes the opening focus, so it is focusable but not
-     tabbable. */
+  /*
+   * The Dropdown renders the overlay as the dialog and names it by the title;
+   * this panel only takes the opening focus, so it is focusable but not
+   * tabbable.
+   */
   const renderOverlay = () => (
     <div
       ref={dialogRef}
@@ -205,16 +215,20 @@ const UsageLimitsControl: FC<Props> = ({
       <LimitsTab
         limits={limits}
         layout={LimitRowLayout.Stacked}
-        /* The popover lists only what needs attention, so this is the one
-           way to the whole picture from the conversation. */
+        /*
+         * The popover lists only what needs attention, so this is the one
+         * way to the whole picture from the conversation.
+         */
         footerClassName="dial-caption-text pt-3"
         footerNote={
           isUsagePageHidden ? undefined : (
             <Link
               to={ROUTES.Usage}
               onClick={() => setIsOpen(false)}
-              /* The negative inline-start margin cancels the pill's own
-                 padding so the label still lines up with the rows above. */
+              /*
+               * The negative inline-start margin cancels the pill's own
+               * padding so the label still lines up with the rows above.
+               */
               className="dial-tiny-semi-text -ms-2 inline-flex h-6 items-center gap-1 rounded-full px-2 text-accent hover:bg-control-accent-alpha-hover focus-visible:outline focus-visible:-outline-offset-1 focus-visible:outline-focus"
             >
               {t(ConversationInputI18nKeys.FullUsageLink)}
@@ -235,9 +249,11 @@ const UsageLimitsControl: FC<Props> = ({
     <Dropdown
       open={isOpen}
       onOpenChange={handleOpenChange}
-      /* Floating UI mirrors the `-end` alignment under RTL, so the panel
-         stays anchored to the trigger's logical end edge; `shift` keeps it
-         inside a narrow viewport. */
+      /*
+       * Floating UI mirrors the `-end` alignment under RTL, so the panel
+       * stays anchored to the trigger's logical end edge; `shift` keeps it
+       * inside a narrow viewport.
+       */
       placement="top-end"
       matchReferenceWidth={false}
       overlayRole={DropdownOverlayRole.Dialog}

@@ -36,7 +36,7 @@ The menu SHALL show, top to bottom: the kit's identity header (name and email); 
 
 ### Requirement: Product and help links come from the client config
 
-The contract is implemented by `toAccountMenuSections` (`apps/chat/src/utils/account-menu.ts`) and exposed as `useAppConfig().config.accountMenuSections`, SHALL read `customVariables.launchpad.accountMenu` of the client config (`CUSTOM_CLIENT_VARIABLES`, forwarded unchanged by the BFF), the same value the other DIAL applications read:
+The contract is implemented by `toAccountMenuSections` (`apps/chat/src/utils/account-menu.ts`) and exposed as `useAppConfig().config.accountMenuSections`, SHALL read `customVariables.launchpad.accountMenu` of the client config (`CUSTOM_CLIENT_VARIABLES`, forwarded by the BFF, which merges the managed `accountMenu.applications` and `accountMenu.resources` lists into it when managed config supplies them), the same value the other DIAL applications read:
 
 - Only `launchpad.version === 1` with an `accountMenu` object counts; anything else yields no links.
 - `applications` then `resources` become two sections; the first 20 valid entries of each list are kept and an invalid entry takes no place.
@@ -118,6 +118,16 @@ i18n keys: `navigation.resetTour`
 ### Requirement: Choices the menu does not offer
 
 The menu SHALL NOT offer language or Send-on-Enter submenus: both live only in Settings → Preferences, where the language row appears once a second locale ships. It SHALL NOT show the budget package caption under the name. `OverlayFeature.HideUserMenuIdentity` is deprecated and no longer changes the menu, because the kit always draws its header; the feature name remains accepted so existing overlay hosts keep working (see `ui-feature-toggles`).
+
+#### Scenario: Preferences-only choices and the budget caption are absent
+- **WHEN** a signed-in user opens the account menu
+- **THEN** no language or Send-on-Enter submenu is offered
+- **AND** no budget package caption is shown under the user's name
+
+#### Scenario: The deprecated identity feature leaves the header visible
+- **GIVEN** an overlay host supplies `hide-user-menu-identity` and the account menu is otherwise enabled
+- **WHEN** the user opens the account menu
+- **THEN** the kit's identity header is still shown
 
 ### Requirement: Logout confirmation modal
 

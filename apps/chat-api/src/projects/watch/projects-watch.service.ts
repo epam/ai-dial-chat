@@ -96,8 +96,10 @@ export class ProjectsWatchService {
         }
       }
     } finally {
-      /* Reached on Core ending the stream, an abort, or the consumer
-       * returning early; cancelling closes the Core subscription. */
+      /*
+       * Reached on Core ending the stream, an abort, or the consumer
+       * returning early; cancelling closes the Core subscription.
+       */
       await reader.cancel().catch(() => undefined);
     }
   }

@@ -178,8 +178,10 @@ describe('OverlayLoginGate', () => {
   });
 
   it('keeps the polite status region mounted before the attempt runs long and fills it afterwards', () => {
-    /* The gate is memoized and prop-less, so drive the hook through a tiny
-     * external store to re-render it the way the real hook state would. */
+    /*
+     * The gate is memoized and prop-less, so drive the hook through a tiny
+     * external store to re-render it the way the real hook state would.
+     */
     let loginStatus = OverlayExternalLoginStatus.Waiting;
     const listeners = new Set<() => void>();
     const subscribe = (listener: () => void) => {

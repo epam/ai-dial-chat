@@ -1,12 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { MaxCodePoints } from '../../common/validators/max-code-points.validator';
+import { PROJECT_INSTRUCTIONS_MAX_LENGTH } from '../constants/project-context.constants';
 
 /** Code-point cap on a project description, matching `project-description` refinement. */
 export const PROJECT_DESCRIPTION_MAX_LENGTH = 4000;
-
-/** Code-point cap on project instructions, matching `project-instructions` refinement. */
-export const PROJECT_INSTRUCTIONS_MAX_LENGTH = 32000;
 
 /**
  * Multipart text fields for `POST /api/v1/projects`. The repeated binary

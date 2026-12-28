@@ -22,8 +22,10 @@
  */
 (() => {
   try {
-    /* The load right after a logout skips the session probe (#9560); its
-     * requests could only answer 401. */
+    /*
+     * The load right after a logout skips the session probe (#9560); its
+     * requests could only answer 401.
+     */
     const signedOutAt = Number(
       window.sessionStorage.getItem('chat.auth.signedOut'),
     );
@@ -39,8 +41,10 @@
         credentials: 'include',
         cache: 'no-store',
       });
-      /* Keeps a failed request that nobody takes from logging an unhandled
-       * rejection; the taker still sees the rejection. */
+      /*
+       * Keeps a failed request that nobody takes from logging an unhandled
+       * rejection; the taker still sees the rejection.
+       */
       responses[url].catch(() => undefined);
     });
     window.__dialBootPrefetch = {

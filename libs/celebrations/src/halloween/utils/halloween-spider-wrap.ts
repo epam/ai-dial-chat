@@ -26,8 +26,10 @@ export interface HalloweenSilkStrand {
 
 /* The pumpkin body is close to this ellipse in `HalloweenPumpkin`'s viewBox. */
 const BODY = { cx: 80.5, cy: 89, rx: 66, ry: 51 };
-/* Strand ends as heights on the ellipse (-1 top, 1 bottom), start side
-   first. Starts alternate sides, so every pair crosses like a real wrap. */
+/*
+ * Strand ends as heights on the ellipse (-1 top, 1 bottom), start side
+ * first. Starts alternate sides, so every pair crosses like a real wrap.
+ */
 const STRAND_LEVELS: [number, number][] = [
   [-0.8, -0.2],
   [-0.85, -0.3],

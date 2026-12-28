@@ -70,8 +70,10 @@ export const useProjectActions = (
   const [ownDeleteOpen, setOwnDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  /* A host that passes `isDeleteOpen` owns the dialog state; the hook then
-     only reports the changes it would have made. */
+  /*
+   * A host that passes `isDeleteOpen` owns the dialog state; the hook then
+   * only reports the changes it would have made.
+   */
   const isDeleteControlled = controlledDeleteOpen != null;
   const isDeleteOpen = controlledDeleteOpen ?? ownDeleteOpen;
   const setIsDeleteOpen = useCallback(

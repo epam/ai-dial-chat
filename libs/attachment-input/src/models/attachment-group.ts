@@ -1,4 +1,7 @@
-import type { DisplayAttachment } from '@epam/ai-dial-chat-shared';
+import type {
+  AttachmentErrorReason,
+  DisplayAttachment,
+} from '@epam/ai-dial-chat-shared';
 import type { AttachmentTypeLabels } from './attachment-card';
 
 /** Localised accessible labels for the `AttachmentGroup` component. */
@@ -23,6 +26,10 @@ export interface AttachmentGroupLabels extends AttachmentTypeLabels {
    * `'{count} attachments'` pluralization.
    */
   getHeaderLabel?: (count: number) => string;
+  /** Error title of a failed file tile with no `errorReason`; announced and describes its retry button. Defaults to `'Upload failed'`. */
+  genericErrorLabel?: string;
+  /** Per-`AttachmentErrorReason` error title of a failed file tile. Defaults to built-in English reason text. */
+  errorReasonLabels?: Partial<Record<AttachmentErrorReason, string>>;
 }
 
 /** CSS custom-property overrides for the `AttachmentGroup` component. */

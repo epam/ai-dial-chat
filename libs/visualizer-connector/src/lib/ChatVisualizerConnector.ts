@@ -148,8 +148,10 @@ export class ChatVisualizerConnector {
 
     switch (data.type.slice(this.appName.length + 1)) {
       case VisualizerConnectorRequests.SendVisualizeData:
-        /* `mimeType` is not required: Chat 0.x's application editor sends `{ visualizerData: { layout } }`
-           alone, and npm 0.49.0 dropped that layout while still acknowledging it. */
+        /*
+         * `mimeType` is not required: Chat 0.x's application editor sends `{ visualizerData: { layout } }`
+         * alone, and npm 0.49.0 dropped that layout while still acknowledging it.
+         */
         if (payload && hasKeys(payload, ['visualizerData'])) {
           this.callbacks.onData?.(
             payload as unknown as VisualizerAttachmentData,
@@ -164,8 +166,10 @@ export class ChatVisualizerConnector {
         }
         break;
       default:
-        /* Any other request still gets its `/RESPONSE`, or the host's send() waits out its timeout.
-           Unsolicited messages carry no `requestId` and need no answer. */
+        /*
+         * Any other request still gets its `/RESPONSE`, or the host's send() waits out its timeout.
+         * Unsolicited messages carry no `requestId` and need no answer.
+         */
         if (data.requestId === undefined) return;
     }
 

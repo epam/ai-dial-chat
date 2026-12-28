@@ -2,8 +2,7 @@ import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 
 /**
  * The 27 `OverlayFeature` keys enabled by default, reflecting today's
- * unconditional app behavior (see `openspec/changes/archive/2026-07-24-add-chat-overlay-enabled-features/design.md`'s classification table in the
- * `add-chat-overlay-enabled-features` change). Every other transferable key
+ * unconditional app behavior. Every other transferable key
  * ("modifier" keys) defaults off so a deployment that configures nothing
  * observes zero behavior change.
  *

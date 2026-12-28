@@ -14,8 +14,10 @@ import { CookieSessionStrategy } from '../auth/strategies/cookie-session.strateg
 import { PACKAGE_VERSION } from '../common/utils/app-version';
 import { computeBuildId, HealthController } from './health.controller';
 
-/* Point the frontend lookup at a path that never exists, so the build
- * identifier does not depend on whether apps/chat/dist was built locally. */
+/*
+ * Point the frontend lookup at a path that never exists, so the build
+ * identifier does not depend on whether apps/chat/dist was built locally.
+ */
 vi.mock('../app/static-assets', () => ({
   resolveFrontendRootPath: () => '/nonexistent-frontend-dist',
 }));

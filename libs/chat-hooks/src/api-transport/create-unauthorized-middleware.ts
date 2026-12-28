@@ -1,27 +1,23 @@
 import type { Middleware } from '@epam/ai-dial-chat-api-client';
+import {
+  CsrfReplayStatus,
+  readResponseBody,
+  replayWithFreshCsrfToken,
+  type CsrfRecoveryCallbacks,
+  type CsrfReplayDeps,
+} from './csrf-replay';
+
+export type {
+  CsrfRecoveryCallbacks,
+  CsrfRefreshOutcome,
+  UnauthorizedErrorLike,
+} from './csrf-replay';
 
 type MiddlewarePostContext = Parameters<NonNullable<Middleware['post']>>[0];
 
-/** Outcome of a CSRF-token refresh attempt, reported back to {@link createUnauthorizedMiddleware}. */
-export type CsrfRefreshOutcome =
-  { status: 'ok'; token: string } | { status: 'unauthorized' | 'failed' };
-
-/** An error thrown to indicate the caller is unauthenticated. */
-export interface UnauthorizedErrorLike extends Error {
-  readonly status: 401;
-  readonly url: string;
-}
-
 /** Host capabilities {@link createUnauthorizedMiddleware} needs to handle 401s and invalid-CSRF retries. */
-export interface CreateUnauthorizedMiddlewareDeps {
-  /** Notifies the host that a request was unauthorized (also expected to clear any held CSRF token). */
-  notifyUnauthorized: (url: string) => void;
-  /** Attempts to refresh the CSRF token, de-duplicating concurrent calls. */
-  refreshCsrfToken: () => Promise<CsrfRefreshOutcome>;
-  /** Classifies a response body as an invalid-CSRF error. */
-  isInvalidCsrfErrorBody: (body: string) => boolean;
-  /** Returns the currently held CSRF token, or `null` when none is set. */
-  getCsrfToken: () => string | null;
+export interface CreateUnauthorizedMiddlewareDeps
+  extends CsrfRecoveryCallbacks, Pick<CsrfReplayDeps, 'getCsrfToken'> {
   /**
    * Stores a CSRF token captured from a response header. Needed here (in
    * addition to the CSRF middleware's own `post` hook) because the
@@ -29,17 +25,7 @@ export interface CreateUnauthorizedMiddlewareDeps {
    * middleware pipeline, so its response header is never seen by that hook.
    */
   setCsrfToken: (token: string | null) => void;
-  /** Constructs the error thrown to signal an unauthorized request. */
-  createUnauthorizedError: (url: string) => UnauthorizedErrorLike;
 }
-
-const readResponseBody = async (response: Response): Promise<string> => {
-  try {
-    return await response.clone().text();
-  } catch {
-    return '';
-  }
-};
 
 /*
  * The runtime threads the exact `init` object built in the CSRF middleware's
@@ -74,24 +60,16 @@ export const createUnauthorizedMiddleware = (
   const retryWithFreshCsrf = async (
     context: MiddlewarePostContext,
   ): Promise<Response> => {
-    const dispatchToken = getDispatchCsrfToken(context.init);
-    const currentToken = deps.getCsrfToken();
-
-    if (currentToken !== null && currentToken !== dispatchToken) {
-      // A concurrent request already refreshed the token; reuse it.
-      return fetchWithCsrfToken(context, currentToken);
-    }
-
-    const refreshed = await deps.refreshCsrfToken();
-    if (refreshed.status === 'unauthorized') {
-      deps.notifyUnauthorized(context.url);
-      throw deps.createUnauthorizedError(context.url);
-    }
-    if (refreshed.status !== 'ok') {
+    const replay = await replayWithFreshCsrfToken(deps, {
+      url: context.url,
+      sentToken: getDispatchCsrfToken(context.init),
+      send: (token) => fetchWithCsrfToken(context, token),
+    });
+    if (replay.status !== CsrfReplayStatus.Replayed) {
       throw new Error(`CSRF refresh failed for ${context.url}`);
     }
 
-    return fetchWithCsrfToken(context, refreshed.token);
+    return replay.response;
   };
 
   const handleRetryResponse = async (

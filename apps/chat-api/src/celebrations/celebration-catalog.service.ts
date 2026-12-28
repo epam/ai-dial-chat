@@ -310,8 +310,10 @@ export class CelebrationCatalogService {
           : undefined;
       if (file) return file;
     }
-    /* An invalid or missing manifest only hides its own assets; an outage is
-     * reported as one rather than as an unknown asset. */
+    /*
+     * An invalid or missing manifest only hides its own assets; an outage is
+     * reported as one rather than as an unknown asset.
+     */
     const outage = manifests.find(
       (result) =>
         result.status === 'rejected' &&

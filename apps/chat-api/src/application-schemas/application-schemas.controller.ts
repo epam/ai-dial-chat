@@ -1,8 +1,8 @@
 import { Controller, Get, Param, Req } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import { type HttpRequest } from '../http';
 import { ApplicationSchemasService } from './application-schemas.service';
 import {
   ApplicationSchemasResponseDto,
@@ -46,7 +46,7 @@ export class ApplicationSchemasController {
     status: 503,
     description: 'DIAL Core is unavailable or timed out',
   })
-  listApplicationSchemas(@Req() req: Request) {
+  listApplicationSchemas(@Req() req: HttpRequest) {
     const { sub, at } = req.user as SessionUser;
     return this.applicationSchemasService.listApplicationSchemas(sub, at);
   }
@@ -90,7 +90,7 @@ export class ApplicationSchemasController {
     description: 'DIAL Core is unavailable or timed out',
   })
   getApplicationSchema(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetApplicationSchemaDto,
   ) {
     const { sub, at } = req.user as SessionUser;

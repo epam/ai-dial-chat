@@ -236,8 +236,10 @@ describe('bindStationKeyframes', () => {
   });
 });
 
-/* A sled rides from the seat (x 100) to the impact (x 400); the snowbank waits
-   at the impact and the tree further on. */
+/*
+ * A sled rides from the seat (x 100) to the impact (x 400); the snowbank waits
+ * at the impact and the tree further on.
+ */
 const travelLayers = (): LottieLayer[] => [
   nullLayer('anchor:span-start', { p: { a: 0, k: [100, 0, 0] } }),
   nullLayer('anchor:span-end', { p: { a: 0, k: [400, 0, 0] } }),

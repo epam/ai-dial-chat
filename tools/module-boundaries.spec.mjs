@@ -85,8 +85,10 @@ for (const [title, { project, importPath, message }] of [
       message: /type:ui/,
     },
   ],
-  // Every feature lib already depends on chat-shared, so Nx reports the cycle
-  // before it checks tags.
+  /*
+   * Every feature lib already depends on chat-shared, so Nx reports the cycle
+   * before it checks tags.
+   */
   [
     'chat-shared cannot import a feature lib',
     {

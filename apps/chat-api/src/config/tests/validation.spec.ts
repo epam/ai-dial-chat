@@ -513,6 +513,22 @@ describe('validate', () => {
     expect(config.ORG_UNITS_ENABLED).toBe(expected);
   });
 
+  it('defaults SCHEDULED_TASK_BUDGETS_ENABLED to false when unset', () => {
+    const config = validate({ ...baseConfig });
+    expect(config.SCHEDULED_TASK_BUDGETS_ENABLED).toBe(false);
+  });
+
+  it.each([
+    ['true', true],
+    ['false', false],
+  ])('parses SCHEDULED_TASK_BUDGETS_ENABLED=%s as %s', (rawValue, expected) => {
+    const config = validate({
+      ...baseConfig,
+      SCHEDULED_TASK_BUDGETS_ENABLED: rawValue,
+    });
+    expect(config.SCHEDULED_TASK_BUDGETS_ENABLED).toBe(expected);
+  });
+
   it('defaults ORG_UNIT_EDIT_PUBLISHED_ENABLED to false when unset', () => {
     const config = validate({ ...baseConfig });
     expect(config.ORG_UNIT_EDIT_PUBLISHED_ENABLED).toBe(false);
@@ -678,6 +694,30 @@ describe('validate', () => {
     expect(config.CSP_ALLOW_STYLE_ATTRIBUTES).toBe(expected);
   });
 
+  it.each([
+    [undefined, true],
+    ['', true],
+    ['true', true],
+    [' TRUE ', true],
+    ['false', false],
+    ['False\r', false],
+  ])('parses CSP_IMG_SRC_ALLOW_HTTPS=%j as %s', (rawValue, expected) => {
+    const config = validate({
+      ...baseConfig,
+      ...(rawValue === undefined ? {} : { CSP_IMG_SRC_ALLOW_HTTPS: rawValue }),
+    });
+    expect(config.CSP_IMG_SRC_ALLOW_HTTPS).toBe(expected);
+  });
+
+  it.each(['0', 'no', 'off'])(
+    'rejects CSP_IMG_SRC_ALLOW_HTTPS=%j at boot',
+    (rawValue) => {
+      expect(() =>
+        validate({ ...baseConfig, CSP_IMG_SRC_ALLOW_HTTPS: rawValue }),
+      ).toThrow('Environment validation failed');
+    },
+  );
+
   it('defaults OVERLAY_SANDBOX_ENABLED to false when unset', () => {
     const config = validate({ ...baseConfig });
     expect(config.OVERLAY_SANDBOX_ENABLED).toBe(false);
@@ -841,11 +881,11 @@ describe('validate', () => {
     });
   });
   describe('project context limits', () => {
-    it('defaults to 1 MiB per file, 10 MiB in total and csv, pdf, xlsx', () => {
+    it('defaults to 5 MiB per file, 63 MiB in total and csv, pdf, xlsx', () => {
       const config = validate({ ...baseConfig });
 
-      expect(config.PROJECT_CONTEXT_FILE_MAX_BYTES).toBe(1_048_576);
-      expect(config.PROJECT_CONTEXT_TOTAL_MAX_BYTES).toBe(10_485_760);
+      expect(config.PROJECT_CONTEXT_FILE_MAX_BYTES).toBe(5_242_880);
+      expect(config.PROJECT_CONTEXT_TOTAL_MAX_BYTES).toBe(66_060_288);
       expect(config.PROJECT_CONTEXT_ALLOWED_EXTENSIONS).toEqual([
         'csv',
         'pdf',
@@ -882,14 +922,26 @@ describe('validate', () => {
       ).toThrow(/PROJECT_CONTEXT_ALLOWED_EXTENSIONS/);
     });
 
-    it.each(['PROJECT_CONTEXT_MAX_FILES', 'PROJECT_ARCHIVE_READ_MAX_BYTES'])(
-      'rejects invalid %s at startup',
-      (key) => {
-        for (const value of ['0', '-1', '1.5', 'invalid']) {
-          expect(() => validate({ ...baseConfig, [key]: value })).toThrow(key);
-        }
-      },
-    );
+    it('defaults project instructions to 32000 and supports up to 100000', () => {
+      expect(validate(baseConfig).PROJECT_INSTRUCTIONS_MAX_LENGTH).toBe(32000);
+      expect(
+        validate({ ...baseConfig, PROJECT_INSTRUCTIONS_MAX_LENGTH: '100000' })
+          .PROJECT_INSTRUCTIONS_MAX_LENGTH,
+      ).toBe(100000);
+      expect(() =>
+        validate({ ...baseConfig, PROJECT_INSTRUCTIONS_MAX_LENGTH: '100001' }),
+      ).toThrow('PROJECT_INSTRUCTIONS_MAX_LENGTH');
+    });
+
+    it.each([
+      'PROJECT_CONTEXT_MAX_FILES',
+      'PROJECT_ARCHIVE_READ_MAX_BYTES',
+      'PROJECT_INSTRUCTIONS_MAX_LENGTH',
+    ])('rejects invalid %s at startup', (key) => {
+      for (const value of ['0', '-1', '1.5', 'invalid']) {
+        expect(() => validate({ ...baseConfig, [key]: value })).toThrow(key);
+      }
+    });
 
     it('accepts custom byte limits', () => {
       const config = validate({

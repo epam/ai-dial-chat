@@ -21,8 +21,10 @@ export const SNOWMAN_DELIVERY_TIMINGS: LottieSceneTimings = {
 
 const CARD_LAYER_ATTRIBUTE = 'data-snowman-card-layer';
 
-/* One scene-owned layer beneath the renderer's SVG holds the card copy, so
-   the snowman's mittens and the snowbank draw over it. */
+/*
+ * One scene-owned layer beneath the renderer's SVG holds the card copy, so
+ * the snowman's mittens and the snowbank draw over it.
+ */
 const createCardLayer = (host: HTMLElement): HTMLElement => {
   const layer = document.createElement('div');
   layer.setAttribute(CARD_LAYER_ATTRIBUTE, '');
@@ -37,8 +39,10 @@ const createCardLayer = (host: HTMLElement): HTMLElement => {
   return layer;
 };
 
-/* Cancels when a measured host element mutates, moves or disconnects;
-   the renderer's own SVG and the card layer are owned by the scene. */
+/*
+ * Cancels when a measured host element mutates, moves or disconnects;
+ * the renderer's own SVG and the card layer are owned by the scene.
+ */
 const watchTargets = ({
   preparation,
   host,

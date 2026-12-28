@@ -1,7 +1,7 @@
 import { Controller, Get, HttpCode, Query, Req } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
+import { type HttpRequest } from '../http';
 import { ResourceDependenciesResultDto } from '../publish/dto/resource-dependency.dto';
 import { ConversationPublishDependenciesService } from './conversation-publish-dependencies.service';
 import { ConversationPathDto } from './dto/conversation-path.dto';
@@ -41,7 +41,7 @@ export class ConversationPublishDependenciesController {
     description: 'Not authenticated — valid session cookie required',
   })
   getPublishDependencies(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() { path }: ConversationPathDto,
   ): Promise<ResourceDependenciesResultDto> {
     const { at, bucket } = req.user as SessionUser;

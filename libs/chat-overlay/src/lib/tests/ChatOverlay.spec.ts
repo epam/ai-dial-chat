@@ -3,10 +3,13 @@ import {
   OverlayAuthUiMode,
   OverlayEventType,
   OverlayFeature,
+  OverlayPayloadIssueReason,
   OverlayRequestErrorCode,
+  type OverlayAppearance,
   type OverlayMessageRequest,
   OverlayRequestType,
   type ChatOverlayOptions,
+  type SetOverlayOptionsPayload,
 } from '../../protocol';
 import { ChatOverlay, ChatOverlayRequestError } from '../ChatOverlay';
 import { OverlayClassName } from '../internal/overlay-styles';
@@ -1055,6 +1058,539 @@ describe('ChatOverlay', () => {
       await expect(
         overlay.createConversation({ firstMessage: 'Hi' }),
       ).rejects.toThrow(/CREATE_CONVERSATION.*50/);
+    });
+  });
+});
+
+describe('ChatOverlay — appearance', () => {
+  let handles: TestHandle[] = [];
+
+  afterEach(() => {
+    handles.forEach(({ overlay, root }) => {
+      overlay.destroy();
+      root.remove();
+    });
+    handles = [];
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  const setup = (options?: Partial<ChatOverlayOptions>): TestHandle => {
+    const handle = createOverlay(options);
+    handles.push(handle);
+    return handle;
+  };
+
+  const spyOnPosts = (iframe: HTMLIFrameElement) =>
+    vi.spyOn(iframe.contentWindow as Window, 'postMessage');
+
+  const sentOptions = (
+    spy: ReturnType<typeof spyOnPosts>,
+  ): OverlayMessageRequest<SetOverlayOptionsPayload>[] =>
+    spy.mock.calls
+      .map(
+        ([message]) =>
+          message as OverlayMessageRequest<SetOverlayOptionsPayload>,
+      )
+      .filter(({ type }) => type === OverlayRequestType.SetOverlayOptions);
+
+  const lastSent = (
+    spy: ReturnType<typeof spyOnPosts>,
+  ): OverlayMessageRequest<SetOverlayOptionsPayload> => {
+    const sent = sentOptions(spy).at(-1);
+    if (!sent) {
+      throw new Error('test: no SET_OVERLAY_OPTIONS was posted');
+    }
+    return sent;
+  };
+
+  const respond = (
+    iframe: HTMLIFrameElement,
+    request: OverlayMessageRequest,
+    payload: unknown = { applied: true },
+  ): void => {
+    dispatchFromApp(iframe, {
+      type: `${OverlayRequestType.SetOverlayOptions}/RESPONSE`,
+      requestId: request.requestId,
+      payload,
+    });
+  };
+
+  const rejectWith = (
+    iframe: HTMLIFrameElement,
+    request: OverlayMessageRequest,
+    issues: unknown,
+  ): void => {
+    dispatchFromApp(iframe, {
+      type: `${OverlayRequestType.SetOverlayOptions}/RESPONSE`,
+      requestId: request.requestId,
+      error: {
+        code: OverlayRequestErrorCode.InvalidPayload,
+        message: 'appearance rejected',
+        issues,
+      },
+    });
+  };
+
+  const flush = (): Promise<void> =>
+    new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+
+  const colourIssue = {
+    path: 'appearance.tokens.bg-layer-base',
+    reason: OverlayPayloadIssueReason.InvalidColor,
+  };
+
+  describe('structured rejections', () => {
+    it('exposes only the well-formed issues of a rejection', async () => {
+      const { overlay, iframe } = setup();
+      const spy = spyOnPosts(iframe);
+      const promise = overlay.setOverlayOptions({ theme: 'dark' });
+      rejectWith(iframe, lastSent(spy), [
+        colourIssue,
+        { path: 42 },
+        { path: 'appearance.tokens', reason: 'NOT_A_REASON' },
+      ]);
+
+      await expect(promise).rejects.toMatchObject({
+        name: 'ChatOverlayRequestError',
+        code: OverlayRequestErrorCode.InvalidPayload,
+        requestType: OverlayRequestType.SetOverlayOptions,
+        issues: [colourIssue],
+      });
+    });
+
+    it('exposes no issues for a request error without them', async () => {
+      const { overlay, iframe } = setup();
+      advanceHandshakeToReadyToInteract(iframe, 'irrelevant');
+      await overlay.ready();
+      const spy = spyOnPosts(iframe);
+      const promise = overlay.getMessages();
+      await Promise.resolve();
+      const sent = spy.mock.calls[0][0] as OverlayMessageRequest;
+      dispatchFromApp(iframe, {
+        type: `${OverlayRequestType.GetMessages}/RESPONSE`,
+        requestId: sent.requestId,
+        error: {
+          code: OverlayRequestErrorCode.ActiveConversationUnavailable,
+          message: 'Open a conversation first.',
+        },
+      });
+
+      const error = await promise.catch((reason: unknown) => reason);
+      expect(error).toBeInstanceOf(ChatOverlayRequestError);
+      expect((error as ChatOverlayRequestError).issues).toEqual([]);
+    });
+  });
+
+  describe('validation before any effect', () => {
+    it('rejects an invalid multi-field update without storing or posting anything', async () => {
+      const { overlay, iframe } = setup({ theme: 'light' });
+      const spy = spyOnPosts(iframe);
+
+      await expect(
+        overlay.setOverlayOptions({
+          theme: 'dark',
+          modelId: 'gpt-4o',
+          appearance: { tokens: { 'shadow-md': '#000' } },
+        }),
+      ).rejects.toMatchObject({
+        code: OverlayRequestErrorCode.InvalidPayload,
+        requestType: OverlayRequestType.SetOverlayOptions,
+        issues: [
+          {
+            path: 'appearance.tokens.shadow-md',
+            reason: OverlayPayloadIssueReason.TokenNotAllowed,
+          },
+        ],
+      });
+      expect(spy).not.toHaveBeenCalled();
+
+      dispatchFromApp(iframe, { type: OverlayEventType.Ready });
+      const handshake = lastSent(spy).payload;
+      expect(handshake?.theme).toBe('light');
+      expect(handshake).not.toHaveProperty('modelId');
+      expect(handshake).not.toHaveProperty('appearance');
+    });
+
+    it('throws for an invalid constructor appearance before creating the iframe', () => {
+      const root = document.createElement('div');
+      document.body.appendChild(root);
+
+      expect(
+        () =>
+          new ChatOverlay(root, {
+            domain: DOMAIN,
+            appearance: {
+              tokens: { 'bg-layer-base': 7 },
+            } as unknown as OverlayAppearance,
+          }),
+      ).toThrow(ChatOverlayRequestError);
+      expect(root.children).toHaveLength(0);
+      root.remove();
+    });
+  });
+
+  describe('omitted, null and object', () => {
+    const appearance: OverlayAppearance = {
+      tokens: { 'bg-layer-base': '#f7f9fc', 'text-accent': '#2764d9' },
+    };
+
+    it('omits appearance from the handshake when it was never set', () => {
+      const { iframe } = setup({ theme: 'dark' });
+      const spy = spyOnPosts(iframe);
+      dispatchFromApp(iframe, { type: OverlayEventType.Ready });
+
+      expect(lastSent(spy).payload).toEqual({
+        hostDomain: window.location.origin,
+        theme: 'dark',
+      });
+    });
+
+    it('sends the constructor appearance next to the legacy theme in the handshake', () => {
+      const { iframe } = setup({ theme: 'dark', appearance });
+      const spy = spyOnPosts(iframe);
+      dispatchFromApp(iframe, { type: OverlayEventType.Ready });
+
+      expect(lastSent(spy).payload).toMatchObject({
+        theme: 'dark',
+        appearance,
+      });
+    });
+
+    it('keeps the stored appearance when an update omits it', () => {
+      const { overlay, iframe } = setup({ appearance });
+      const spy = spyOnPosts(iframe);
+      void overlay.setOverlayOptions({ theme: 'dark' }).catch(() => undefined);
+
+      expect(lastSent(spy).payload).toMatchObject({
+        theme: 'dark',
+        appearance,
+      });
+    });
+
+    it('sends null to clear and keeps sending it on later updates', () => {
+      const { overlay, iframe } = setup({ appearance });
+      const spy = spyOnPosts(iframe);
+      void overlay
+        .setOverlayOptions({ appearance: null })
+        .catch(() => undefined);
+      expect(lastSent(spy).payload).toHaveProperty('appearance', null);
+
+      void overlay.setOverlayOptions({ theme: 'dark' }).catch(() => undefined);
+      expect(lastSent(spy).payload).toHaveProperty('appearance', null);
+    });
+
+    it('replaces the stored appearance with a new object instead of merging', () => {
+      const { overlay, iframe } = setup({ appearance });
+      const spy = spyOnPosts(iframe);
+      void overlay
+        .setOverlayOptions({
+          appearance: { tokens: { 'text-accent': '#1d4fb8' } },
+        })
+        .catch(() => undefined);
+
+      expect(lastSent(spy).payload?.appearance).toEqual({
+        tokens: { 'text-accent': '#1d4fb8' },
+      });
+    });
+
+    it('ignores host mutations made after the call', () => {
+      const { overlay, iframe } = setup();
+      const spy = spyOnPosts(iframe);
+      const hostAppearance = { tokens: { 'bg-layer-base': '#ffffff' } };
+      void overlay
+        .setOverlayOptions({ appearance: hostAppearance })
+        .catch(() => undefined);
+      hostAppearance.tokens['bg-layer-base'] = 'url(x)';
+      void overlay.setOverlayOptions({ theme: 'dark' }).catch(() => undefined);
+
+      expect(lastSent(spy).payload?.appearance).toEqual({
+        tokens: { 'bg-layer-base': '#ffffff' },
+      });
+    });
+  });
+
+  describe('restore after a rejection', () => {
+    it('restores every option the rejected call changed', async () => {
+      const { overlay, iframe } = setup({ theme: 'light' });
+      const spy = spyOnPosts(iframe);
+      const promise = overlay.setOverlayOptions({
+        theme: 'dark',
+        appearance: { tokens: { 'bg-layer-base': 'notacolor' } },
+      });
+      rejectWith(iframe, lastSent(spy), [colourIssue]);
+      await expect(promise).rejects.toBeInstanceOf(ChatOverlayRequestError);
+
+      void overlay
+        .setOverlayOptions({ modelId: 'gpt-4o' })
+        .catch(() => undefined);
+      const payload = lastSent(spy).payload;
+      expect(payload?.theme).toBe('light');
+      expect(payload?.modelId).toBe('gpt-4o');
+      expect(payload).not.toHaveProperty('appearance');
+    });
+
+    it('restores nothing when a newer call started before the rejection', async () => {
+      const { overlay, iframe } = setup({ theme: 'light' });
+      const spy = spyOnPosts(iframe);
+      const older = overlay.setOverlayOptions({ theme: 'dark' });
+      const olderRequest = lastSent(spy);
+      void overlay.setOverlayOptions({ theme: 'blue' }).catch(() => undefined);
+      rejectWith(iframe, olderRequest, [colourIssue]);
+      await expect(older).rejects.toBeInstanceOf(ChatOverlayRequestError);
+
+      void overlay.setOverlayOptions({}).catch(() => undefined);
+      expect(lastSent(spy).payload?.theme).toBe('blue');
+    });
+
+    it('keeps the values of a timed-out call and resends them on READY', async () => {
+      vi.useFakeTimers();
+      const { overlay, iframe } = setup({ theme: 'light', requestTimeout: 50 });
+      const spy = spyOnPosts(iframe);
+      const promise = overlay.setOverlayOptions({ theme: 'dark' });
+      const settled = expect(promise).rejects.toThrow(/timed out after 50ms/);
+      await vi.advanceTimersByTimeAsync(50);
+      await settled;
+
+      dispatchFromApp(iframe, { type: OverlayEventType.Ready });
+      expect(lastSent(spy).payload?.theme).toBe('dark');
+    });
+  });
+
+  describe('capabilities', () => {
+    it('reports no capabilities before any options response', () => {
+      const { overlay } = setup();
+
+      expect(overlay.getCapabilities()).toBeUndefined();
+    });
+
+    it('reports the appearance version a capable app advertises', async () => {
+      const { overlay, iframe } = setup();
+      const spy = spyOnPosts(iframe);
+      dispatchFromApp(iframe, { type: OverlayEventType.Ready });
+      respond(iframe, lastSent(spy), {
+        applied: true,
+        capabilities: { appearance: 1 },
+      });
+      await flush();
+
+      expect(overlay.getCapabilities()).toEqual({ appearance: 1 });
+    });
+
+    it('reports no appearance support for an older app and still sent the legacy theme', async () => {
+      const { overlay, iframe } = setup({
+        theme: 'dark',
+        appearance: { tokens: { 'bg-layer-base': '#101828' } },
+      });
+      const spy = spyOnPosts(iframe);
+      dispatchFromApp(iframe, { type: OverlayEventType.Ready });
+      const handshake = lastSent(spy);
+      respond(iframe, handshake, { applied: true });
+      await flush();
+
+      expect(overlay.getCapabilities()).toEqual({});
+      expect(handshake.payload?.theme).toBe('dark');
+    });
+
+    it.each([
+      ['a string version', { appearance: '1' }],
+      ['a fractional version', { appearance: 1.5 }],
+      ['zero', { appearance: 0 }],
+      ['a list', ['appearance']],
+    ])('ignores %s as a capability', async (_label, capabilities) => {
+      const { overlay, iframe } = setup();
+      const spy = spyOnPosts(iframe);
+      const promise = overlay.setOverlayOptions({ theme: 'dark' });
+      respond(iframe, lastSent(spy), { applied: true, capabilities });
+      await promise;
+
+      expect(overlay.getCapabilities()).toEqual({});
+    });
+
+    it('ignores capability and rejection responses forged by another window', async () => {
+      const { overlay, iframe } = setup({ theme: 'light' });
+      const spy = spyOnPosts(iframe);
+      let isSettled = false;
+      const promise = overlay.setOverlayOptions({ theme: 'dark' });
+      void promise.then(
+        () => {
+          isSettled = true;
+        },
+        () => {
+          isSettled = true;
+        },
+      );
+      const request = lastSent(spy);
+
+      dispatchFromOther({
+        type: `${OverlayRequestType.SetOverlayOptions}/RESPONSE`,
+        requestId: request.requestId,
+        payload: { applied: true, capabilities: { appearance: 1 } },
+      });
+      dispatchFromOther({
+        type: `${OverlayRequestType.SetOverlayOptions}/RESPONSE`,
+        requestId: request.requestId,
+        error: {
+          code: OverlayRequestErrorCode.InvalidPayload,
+          message: 'forged',
+          issues: [colourIssue],
+        },
+      });
+      await flush();
+
+      expect(isSettled).toBe(false);
+      expect(overlay.getCapabilities()).toBeUndefined();
+      void overlay.setOverlayOptions({}).catch(() => undefined);
+      expect(lastSent(spy).payload?.theme).toBe('dark');
+    });
+  });
+
+  describe('handshake retry', () => {
+    const invalidColour: OverlayAppearance = {
+      tokens: { 'bg-layer-base': 'notacolor' },
+    };
+
+    it('resends the handshake once without appearance and reports the rejection', async () => {
+      const onAppearanceRejected = vi.fn();
+      const { overlay, iframe } = setup({
+        theme: 'dark',
+        appearance: invalidColour,
+        onAppearanceRejected,
+      });
+      const spy = spyOnPosts(iframe);
+      dispatchFromApp(iframe, { type: OverlayEventType.Ready });
+      const first = lastSent(spy);
+      expect(first.payload?.appearance).toEqual(invalidColour);
+
+      rejectWith(iframe, first, [colourIssue]);
+      await flush();
+
+      const retry = lastSent(spy);
+      expect(sentOptions(spy)).toHaveLength(2);
+      expect(retry.payload?.theme).toBe('dark');
+      expect(retry.payload).not.toHaveProperty('appearance');
+      expect(onAppearanceRejected).toHaveBeenCalledOnce();
+      expect(onAppearanceRejected).toHaveBeenCalledWith(
+        expect.objectContaining({
+          code: OverlayRequestErrorCode.InvalidPayload,
+          issues: [colourIssue],
+        }),
+      );
+
+      respond(iframe, retry);
+      dispatchFromApp(iframe, { type: OverlayEventType.ReadyToInteract });
+      await expect(overlay.ready()).resolves.toBe(true);
+    });
+
+    it('does not retry a rejection that names a non-appearance field', async () => {
+      const onAppearanceRejected = vi.fn();
+      const { iframe } = setup({
+        appearance: invalidColour,
+        onAppearanceRejected,
+      });
+      const spy = spyOnPosts(iframe);
+      dispatchFromApp(iframe, { type: OverlayEventType.Ready });
+      rejectWith(iframe, lastSent(spy), [
+        colourIssue,
+        { path: 'theme', reason: OverlayPayloadIssueReason.UnknownField },
+      ]);
+      await flush();
+
+      expect(sentOptions(spy)).toHaveLength(1);
+      expect(onAppearanceRejected).not.toHaveBeenCalled();
+    });
+
+    it('keeps an appearance set by a READY subscriber when the handshake is rejected', async () => {
+      const onAppearanceRejected = vi.fn();
+      const hostAppearance: OverlayAppearance = {
+        tokens: { 'bg-layer-base': '#101828' },
+      };
+      const { overlay, iframe } = setup({
+        appearance: invalidColour,
+        onAppearanceRejected,
+      });
+      overlay.subscribe(OverlayEventType.Ready, () => {
+        void overlay
+          .setOverlayOptions({ appearance: hostAppearance })
+          .catch(() => undefined);
+      });
+      const spy = spyOnPosts(iframe);
+      dispatchFromApp(iframe, { type: OverlayEventType.Ready });
+      const [handshake, hostUpdate] = sentOptions(spy);
+      respond(iframe, hostUpdate, {
+        applied: true,
+        capabilities: { appearance: 1 },
+      });
+      rejectWith(iframe, handshake, [colourIssue]);
+      await flush();
+
+      expect(sentOptions(spy)).toHaveLength(2);
+      expect(onAppearanceRejected).not.toHaveBeenCalled();
+      void overlay.setOverlayOptions({ theme: 'dark' }).catch(() => undefined);
+      expect(lastSent(spy).payload?.appearance).toEqual(hostAppearance);
+    });
+
+    it('does not apply the theme of a concurrently rejected call through the retry', async () => {
+      const { overlay, iframe } = setup({
+        theme: 'light',
+        appearance: invalidColour,
+      });
+      let hostUpdate: Promise<unknown> = Promise.resolve();
+      overlay.subscribe(OverlayEventType.Ready, () => {
+        hostUpdate = overlay.setOverlayOptions({
+          theme: 'dark',
+          appearance: { tokens: { 'text-accent': 'notacolor' } },
+        });
+      });
+      const spy = spyOnPosts(iframe);
+      dispatchFromApp(iframe, { type: OverlayEventType.Ready });
+      const [handshake, update] = sentOptions(spy);
+      rejectWith(iframe, handshake, [colourIssue]);
+      await flush();
+      rejectWith(iframe, update, [
+        {
+          path: 'appearance.tokens.text-accent',
+          reason: OverlayPayloadIssueReason.InvalidColor,
+        },
+      ]);
+      await expect(hostUpdate).rejects.toBeInstanceOf(ChatOverlayRequestError);
+
+      expect(sentOptions(spy)).toHaveLength(2);
+      void overlay.setOverlayOptions({}).catch(() => undefined);
+      expect(lastSent(spy).payload?.theme).toBe('light');
+    });
+
+    it('retries only once when the retry is rejected too', async () => {
+      const { iframe } = setup({ appearance: invalidColour });
+      const spy = spyOnPosts(iframe);
+      dispatchFromApp(iframe, { type: OverlayEventType.Ready });
+      rejectWith(iframe, lastSent(spy), [colourIssue]);
+      await flush();
+      rejectWith(iframe, lastSent(spy), [colourIssue]);
+      await flush();
+
+      expect(sentOptions(spy)).toHaveLength(2);
+    });
+
+    it('still retries when the rejection callback throws', async () => {
+      const warn = vi
+        .spyOn(console, 'warn')
+        .mockImplementation(() => undefined);
+      const { iframe } = setup({
+        appearance: invalidColour,
+        onAppearanceRejected: () => {
+          throw new Error('host bug');
+        },
+      });
+      const spy = spyOnPosts(iframe);
+      dispatchFromApp(iframe, { type: OverlayEventType.Ready });
+      rejectWith(iframe, lastSent(spy), [colourIssue]);
+      await flush();
+
+      expect(sentOptions(spy)).toHaveLength(2);
+      expect(warn).toHaveBeenCalledOnce();
     });
   });
 });

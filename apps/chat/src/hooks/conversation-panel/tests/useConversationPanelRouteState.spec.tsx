@@ -29,8 +29,10 @@ const DEFAULT_PROPS: HookProps = {
   isToggleEnabled: true,
 };
 
-/* The callbacks are created once per render helper, not per render, so a test
-   can assert on them across re-renders. */
+/*
+ * The callbacks are created once per render helper, not per render, so a test
+ * can assert on them across re-renders.
+ */
 const renderSidebarState = (props?: Partial<HookProps>) => {
   const onCloseCanvas = vi.fn();
   const onCloseSourcesPanel = vi.fn();

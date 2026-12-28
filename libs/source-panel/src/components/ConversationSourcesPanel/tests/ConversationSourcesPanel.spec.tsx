@@ -8,8 +8,10 @@ import type { ConversationSourcesPanelLabels } from '../../../models/conversatio
 import type { QuotationSource } from '../../../models/quotation-source';
 import ConversationSourcesPanel from '../ConversationSourcesPanel';
 
-/* jsdom has no layout; report every table as wider than its scroll container
- * so `MarkdownTable` exposes its labelled scroll region. */
+/*
+ * jsdom has no layout; report every table as wider than its scroll container
+ * so `MarkdownTable` exposes its labelled scroll region.
+ */
 const mockOverflowingTables = () => {
   vi.spyOn(HTMLDivElement.prototype, 'scrollWidth', 'get').mockReturnValue(400);
   vi.spyOn(HTMLDivElement.prototype, 'clientWidth', 'get').mockReturnValue(200);

@@ -165,16 +165,20 @@ const getUrlFileName = (url: string): string => {
   try {
     path = new URL(url).pathname;
   } catch {
-    /* A relative DIAL resource path has no base to resolve against, so the
-     * query and hash are stripped by hand instead. */
+    /*
+     * A relative DIAL resource path has no base to resolve against, so the
+     * query and hash are stripped by hand instead.
+     */
     path = stripUrlQueryAndFragment(url);
   }
   const segment = path.split('/').filter(Boolean).pop() ?? '';
   try {
     return decodeURIComponent(segment);
   } catch {
-    /* Malformed percent escape — the raw segment still works for extension
-     * matching. */
+    /*
+     * Malformed percent escape — the raw segment still works for extension
+     * matching.
+     */
     return segment;
   }
 };
@@ -369,8 +373,10 @@ export const useOpenAttachmentCanvas = (
 
       const commitCanvas: CommitCanvasContent = (content, fileName, id) => {
         if (!canCommit()) {
-          /* The canvas revokes only what it actually held, so a payload that
-             never reaches it has to be released here. */
+          /*
+           * The canvas revokes only what it actually held, so a payload that
+           * never reaches it has to be released here.
+           */
           releaseCanvasContent(content);
           return false;
         }
@@ -383,8 +389,10 @@ export const useOpenAttachmentCanvas = (
           const content = resolvers.resolveImageContent(attachment);
           if (content == null) return false;
           onBeforeOpen?.();
-          /* Synchronous: there is no await between the caller's decision and
-             this write, so no staleness is possible. */
+          /*
+           * Synchronous: there is no await between the caller's decision and
+           * this write, so no staleness is possible.
+           */
           openCanvas(content, attachment.name, canvasAttachmentId);
           return true;
         }
@@ -434,9 +442,11 @@ export const useOpenAttachmentCanvas = (
             canvasAttachmentId,
             commitFileCanvas,
           );
-          /* `canCommit` is re-checked here rather than reused from the commit
-             above: closing is itself a canvas write, and a request that has
-             stopped owning the canvas must not close whatever took it over. */
+          /*
+           * `canCommit` is re-checked here rather than reused from the commit
+           * above: closing is itself a canvas write, and a request that has
+           * stopped owning the canvas must not close whatever took it over.
+           */
           if (!opened && canCommit()) closeCanvas();
           return opened;
         }

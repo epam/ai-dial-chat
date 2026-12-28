@@ -34,8 +34,10 @@ export const UsageLimitBannerView: FC<UsageLimitBannerViewProps> = ({
 }) => {
   const limitSentence = <span className={limitTextClassName}>{limitText}</span>;
 
-  /* With a reset, the limit sentence rides the kit `title` slot so the
-     section-message layout lays both sentences out on one wrapping row. */
+  /*
+   * With a reset, the limit sentence rides the kit `title` slot so the
+   * section-message layout lays both sentences out on one wrapping row.
+   */
   const resetSentence = reset != null && (
     <>
       {/* Collapsed by the flex layout (the gap spaces it visually), but keeps
@@ -55,13 +57,15 @@ export const UsageLimitBannerView: FC<UsageLimitBannerViewProps> = ({
     </>
   );
 
-  /* Polite `status` overrides the kit's `alert` for warning/error: the banner
-     reports state on page load and after streaming, not a reply to an action,
-     so it must not interrupt. The sunken fill keeps the neutral section-message
-     surface while the variant still tints the glyph. The kit's own close button
-     has a fixed English name, so a lib-owned `CloseButton` takes its place.
-     `role="none"` keeps a host's always-mounted region the only one, since
-     the kit would otherwise default warning/error to `alert`. */
+  /*
+   * Polite `status` overrides the kit's `alert` for warning/error: the banner
+   * reports state on page load and after streaming, not a reply to an action,
+   * so it must not interrupt. The sunken fill keeps the neutral section-message
+   * surface while the variant still tints the glyph. The kit's own close button
+   * has a fixed English name, so a lib-owned `CloseButton` takes its place.
+   * `role="none"` keeps a host's always-mounted region the only one, since
+   * the kit would otherwise default warning/error to `alert`.
+   */
   return (
     <Notification
       role={isLiveRegion ? 'status' : 'none'}

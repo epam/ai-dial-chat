@@ -71,8 +71,10 @@ describe('ExplicitEnvironment', () => {
   });
 
   it('treats every held value as explicit when nothing was captured', () => {
-    /* ConfigService.get falls back to process.env, which a developer's local
-     * apps/chat-api/.env fills when Nx runs the tests. */
+    /*
+     * ConfigService.get falls back to process.env, which a developer's local
+     * apps/chat-api/.env fills when Nx runs the tests.
+     */
     vi.stubEnv('SCHEDULED_TASKS_ENABLED', undefined);
     try {
       const environment = ExplicitEnvironment.fromConfigService(

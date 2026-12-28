@@ -6,9 +6,7 @@ export interface ThemeConfiguration {
   images: ThemeImages;
 }
 
-/**
- * Theme-specific images and icons
- */
+/** Theme-specific images and icons. */
 export interface ThemeImages {
   /** Fallback icon URL used when an add-on has no custom image. */
   'default-addon': string;

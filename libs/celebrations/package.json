@@ -42,7 +42,7 @@
   },
   "dependencies": {
     "lottie-web": "5.13.0",
-    "react-error-boundary": "^6.1.6"
+    "react-error-boundary": "^6.1.7"
   },
   "peerDependencies": {
     "@epam/ai-dial-chat-shared": "*",

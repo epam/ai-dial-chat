@@ -117,11 +117,47 @@ describe('mapProjectArtifactsToOutputs', () => {
         { name: 'raw.unknownext' },
       ]),
     ).toEqual([
-      { name: 'summary.md', contentType: 'text/markdown' },
-      { name: 'report.pdf', contentType: 'application/pdf' },
-      { name: 'raw.unknownext', contentType: '' },
+      { id: 'summary.md', name: 'summary.md', contentType: 'text/markdown' },
+      { id: 'report.pdf', name: 'report.pdf', contentType: 'application/pdf' },
+      { id: 'raw.unknownext', name: 'raw.unknownext', contentType: '' },
     ]);
   });
+
+  it('separates display names from duplicate-basename identities and accepts legacy paths', () => {
+    expect(
+      mapProjectArtifactsToOutputs([
+        { name: 'report.pdf', path: 'run-1/report.pdf' },
+        { name: 'report.pdf', path: 'run-2/report.pdf' },
+        { name: 'run-3/report.pdf' },
+      ]),
+    ).toEqual([
+      {
+        id: 'run-1/report.pdf',
+        name: 'report.pdf',
+        contentType: 'application/pdf',
+      },
+      {
+        id: 'run-2/report.pdf',
+        name: 'report.pdf',
+        contentType: 'application/pdf',
+      },
+      {
+        id: 'run-3/report.pdf',
+        name: 'report.pdf',
+        contentType: 'application/pdf',
+      },
+    ]);
+  });
+
+  it.each(['work/test_presentation.json', 'outputs/r1/test_presentation.pptx'])(
+    'shows only the filename of the task output %s',
+    (suffix) => {
+      const path = `3f9c2a7e5b1d4e8f9a6c0d2b7e4f1a85/task/8d2e6b1f4a9c47e3b5d0f8a2c6e91b47/${suffix}`;
+      const [output] = mapProjectArtifactsToOutputs([{ name: path }]);
+      expect(output.id).toBe(path);
+      expect(output.name).toBe(suffix.split('/').pop());
+    },
+  );
 });
 
 describe('mapProjectSourceToFilterTab', () => {

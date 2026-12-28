@@ -26,9 +26,11 @@ export class UserRolesService {
     }
 
     const rolesClaim = config.rolesClaim ?? DEFAULT_ROLES_CLAIM;
-    /* A cookie session stores the resolved claim under the flat `rolesClaim`
+    /*
+     * A cookie session stores the resolved claim under the flat `rolesClaim`
      * key (see AuthCallbackService); a header-token session keeps the
-     * verified payload as-is, so a dotted claim is still nested there. */
+     * verified payload as-is, so a dotted claim is still nested there.
+     */
     const rolesValue =
       rolesClaim in user.claims
         ? user.claims[rolesClaim]

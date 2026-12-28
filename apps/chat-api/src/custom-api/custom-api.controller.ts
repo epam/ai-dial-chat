@@ -23,9 +23,14 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import {
+  isResponseEnded,
+  onResponseClose,
+  type HttpRequest,
+  type HttpResponse,
+} from '../http';
 import { CustomApiAdmissionService } from './custom-api-admission.service';
 import {
   CustomApiMethod,
@@ -169,8 +174,8 @@ export class CustomApiController {
   })
   @ApiCustomApiResponses()
   getCustomApiOperation(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: HttpResponse,
     @Param() params: CustomApiOperationParamsDto,
   ): Promise<CustomApiResponseDto> {
     return this.dispatch(CustomApiMethod.Get, req, res, params);
@@ -192,8 +197,8 @@ export class CustomApiController {
   @ApiBody(REQUEST_BODY)
   @ApiCustomApiResponses()
   postCustomApiOperation(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: HttpResponse,
     @Param() params: CustomApiOperationParamsDto,
   ): Promise<CustomApiResponseDto> {
     return this.dispatch(CustomApiMethod.Post, req, res, params);
@@ -209,8 +214,8 @@ export class CustomApiController {
   @ApiBody(REQUEST_BODY)
   @ApiCustomApiResponses()
   putCustomApiOperation(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: HttpResponse,
     @Param() params: CustomApiOperationParamsDto,
   ): Promise<CustomApiResponseDto> {
     return this.dispatch(CustomApiMethod.Put, req, res, params);
@@ -225,8 +230,8 @@ export class CustomApiController {
   })
   @ApiCustomApiResponses()
   deleteCustomApiOperation(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: HttpResponse,
     @Param() params: CustomApiOperationParamsDto,
   ): Promise<CustomApiResponseDto> {
     return this.dispatch(CustomApiMethod.Delete, req, res, params);
@@ -240,8 +245,8 @@ export class CustomApiController {
    */
   private async dispatch(
     method: CustomApiMethod,
-    req: Request,
-    res: Response,
+    req: HttpRequest,
+    res: HttpResponse,
     params: CustomApiOperationParamsDto,
   ): Promise<CustomApiResponseDto> {
     const operation = this.registry.get(params.id);
@@ -291,11 +296,11 @@ export class CustomApiController {
     /* A client disconnect aborts the in-flight Core call and frees the permit. */
     const clientAbort = new AbortController();
     const handleClose = () => {
-      if (!res.writableEnded) {
+      if (!isResponseEnded(res)) {
         clientAbort.abort();
       }
     };
-    res.on('close', handleClose);
+    const offClose = onResponseClose(res, handleClose);
 
     const startedAt = process.hrtime.bigint();
     try {
@@ -324,7 +329,7 @@ export class CustomApiController {
       });
       throw error;
     } finally {
-      res.off('close', handleClose);
+      offClose();
       this.admission.release(principalKey);
     }
   }

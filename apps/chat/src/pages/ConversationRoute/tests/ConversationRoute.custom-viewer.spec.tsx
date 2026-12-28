@@ -229,8 +229,10 @@ describe('ConversationRoute — Custom Viewer', () => {
     await userEvent.click(startButton());
 
     routerMocks.key = 'nav-2';
-    /* A fresh navigation re-renders the route through the router; a new
-     * deployments snapshot stands in for that here. */
+    /*
+     * A fresh navigation re-renders the route through the router; a new
+     * deployments snapshot stands in for that here.
+     */
     act(() => selectDeployment(viewerApp.id));
     rerender(<ConversationRoute />);
 

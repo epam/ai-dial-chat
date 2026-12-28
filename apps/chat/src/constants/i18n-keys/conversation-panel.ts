@@ -4,8 +4,6 @@ export enum ConversationPanelI18nKeys {
   Loading = 'conversationPanel.loading',
   PinnedProjectsLoading = 'conversationPanel.pinnedProjectsLoading',
   ChatsAndTasks = 'conversationPanel.chatsAndTasks',
-  SeeAll = 'conversationPanel.seeAll',
-  SeeAllProjectChats = 'conversationPanel.seeAllProjectChats',
   ExpandProject = 'conversationPanel.expandProject',
   CollapseProject = 'conversationPanel.collapseProject',
   SearchOpen = 'conversationPanel.search.open',

@@ -162,13 +162,15 @@ const budgetsContextValue = (
   overrides: Partial<BudgetsContextValue> = {},
 ): BudgetsContextValue => ({
   budgets: [],
+  defaultBudget: null,
   selectedBudget: null,
+  tasksDefaultBudget: null,
+  isAssignmentsPending: false,
   budgetMandatory: false,
   costObject: undefined,
   hasLoaded: true,
   loadError: undefined,
   reload: reloadBudgets,
-  saveDefaultBudget: vi.fn(),
   notifyGenerationCompleted: vi.fn(),
   ...overrides,
 });

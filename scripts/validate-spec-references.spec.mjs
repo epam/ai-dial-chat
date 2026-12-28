@@ -2,7 +2,7 @@
  * Unit tests for the pure parts of scripts/validate-spec-references.mjs: span
  * extraction, the historical-sentence rule, path normalization, classification,
  * allowlist matching, and checkSpec against a throwaway repository fixture.
- * Run: npm run validate:specs:test
+ * Run: node --test scripts/validate-spec-references.spec.mjs
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';

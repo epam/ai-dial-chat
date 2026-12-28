@@ -7,11 +7,14 @@ import {
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
-import { isExcludedFromTelemetry } from '../../telemetry/excluded-paths';
 import {
-  httpServerRequestDuration,
+  getResponseStatus,
   resolveRouteTemplate,
-} from '../../telemetry/http-metrics';
+  type HttpRequest,
+  type HttpResponse,
+} from '../../http';
+import { isExcludedFromTelemetry } from '../../telemetry/excluded-paths';
+import { httpServerRequestDuration } from '../../telemetry/http-metrics';
 import { getErrorDetails } from '../utils/error-details';
 
 /**
@@ -29,7 +32,7 @@ export class MetricsInterceptor implements NestInterceptor {
   private readonly logger = new Logger('Metrics');
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    const request = context.switchToHttp().getRequest();
+    const request = context.switchToHttp().getRequest<HttpRequest>();
     const { method, url } = request;
     const startTime = Date.now();
     const route = resolveRouteTemplate(request);
@@ -39,8 +42,8 @@ export class MetricsInterceptor implements NestInterceptor {
       tap({
         next: () => {
           const duration = Date.now() - startTime;
-          const response = context.switchToHttp().getResponse();
-          const statusCode = response.statusCode;
+          const response = context.switchToHttp().getResponse<HttpResponse>();
+          const statusCode = getResponseStatus(response);
           const message = `${method} ${url} ${statusCode} - ${duration}ms`;
 
           if (isExcludedFromMetrics) {

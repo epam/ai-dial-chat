@@ -3,7 +3,6 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PinnedProjectGroup } from '../../../models/pinned-projects';
 import { ProjectRow } from '../ProjectRow';
-import { ProjectSeeAllRow } from '../ProjectSeeAllRow';
 
 vi.mock('@epam/ai-dial-ui-kit', () => ({
   DIAL_KIT_ICON_STROKE: 1.5,
@@ -176,7 +175,6 @@ const project: PinnedProjectGroup = {
   name: 'Support',
   href: '/projects/p1',
   conversations: [{ id: 'c1', title: 'Weekly summary' }],
-  hasMore: true,
 };
 
 const actions = () => [
@@ -478,143 +476,17 @@ describe('ProjectRow — collapse toggle', () => {
   });
 });
 
-describe('ProjectSeeAllRow', () => {
-  const onSeeAll = vi.fn();
-  const position = {
-    posInSet: 2,
-    setSize: 2,
-    isFirstNested: false,
-    isLastNested: true,
-  };
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  const renderRow = (
-    props: Partial<React.ComponentProps<typeof ProjectSeeAllRow>> = {},
-  ) =>
+describe('ProjectRow — project actions menu', () => {
+  const renderRow = (props: Partial<React.ComponentProps<typeof ProjectRow>>) =>
     render(
-      <ProjectSeeAllRow
+      <ProjectRow
         project={project}
-        position={position}
-        onSeeAll={onSeeAll}
+        isActive={false}
+        onSelectProject={vi.fn()}
         {...props}
       />,
     );
 
-  it('shows the visible label first and names the row after the project', () => {
-    renderRow();
-
-    expect(screen.getByText('See all')).toBeTruthy();
-    expect(
-      screen.getByRole('link', { name: 'See all chats in Support' }),
-    ).toBeTruthy();
-  });
-
-  it('uses the host labels', () => {
-    renderRow({
-      label: 'Tout voir',
-      ariaLabel: (name) => `Tout voir dans ${name}`,
-    });
-
-    expect(screen.getByText('Tout voir')).toBeTruthy();
-    expect(
-      screen.getByRole('link', { name: 'Tout voir dans Support' }),
-    ).toBeTruthy();
-  });
-
-  it('exposes its level and position', () => {
-    renderRow();
-
-    const row = screen.getByRole('listitem');
-    expect(row.getAttribute('aria-level')).toBe('2');
-    expect(row.getAttribute('aria-posinset')).toBe('2');
-    expect(row.getAttribute('aria-setsize')).toBe('2');
-  });
-
-  it('is indented and closes the guide line', () => {
-    renderRow();
-
-    const row = screen.getByRole('listitem');
-    expect(row.className).toContain('ps-7');
-    expect(row.className).toMatch(/guideLine/);
-    expect(row.className).toMatch(/guideLineLast/);
-    expect(row.className).not.toMatch(/guideLineFirst/);
-  });
-
-  it('renders the text in the secondary color class', () => {
-    renderRow();
-
-    expect(screen.getByText('See all').className).toMatch(/seeAllText/);
-  });
-
-  it('calls onSeeAll on activation', () => {
-    renderRow();
-
-    fireEvent.click(
-      screen.getByRole('link', { name: 'See all chats in Support' }),
-    );
-
-    expect(onSeeAll).toHaveBeenCalledWith('p1');
-  });
-
-  it('renders no actions trigger without actions', () => {
-    renderRow();
-
-    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
-  });
-
-  it('does not activate See all when the actions trigger is clicked', () => {
-    renderRow({ getActions: actions });
-
-    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-
-    expect(onSeeAll).not.toHaveBeenCalled();
-  });
-
-  it('starts its text at the inline start', () => {
-    renderRow();
-
-    expect(screen.getByText('See all').className).toContain('text-start');
-  });
-});
-
-/*
- * Both rows render the same project actions menu, so one suite proves the
- * trigger label, the menu-open report and the hover classes on each.
- */
-describe.each([
-  [
-    'ProjectRow',
-    (props: Partial<React.ComponentProps<typeof ProjectRow>>) =>
-      render(
-        <ProjectRow
-          project={project}
-          isActive={false}
-          onSelectProject={vi.fn()}
-          {...props}
-        />,
-      ),
-  ],
-  [
-    'ProjectSeeAllRow',
-    (props: Partial<React.ComponentProps<typeof ProjectSeeAllRow>>) =>
-      render(
-        <ProjectSeeAllRow
-          project={project}
-          position={{
-            posInSet: 2,
-            setSize: 2,
-            isFirstNested: false,
-            isLastNested: true,
-          }}
-          onSeeAll={vi.fn()}
-          {...props}
-        />,
-      ),
-  ],
-])('%s — project actions menu', (_name, renderRow) => {
   it('renders the actions trigger with the host label and items', () => {
     renderRow({ getActions: actions, actionsLabel: 'Project actions' });
 

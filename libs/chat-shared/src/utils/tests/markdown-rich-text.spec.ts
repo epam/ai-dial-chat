@@ -24,8 +24,10 @@ describe('markdownToRichTextHtml', () => {
 
     const cells = html.match(/<(?:th|td) [^>]*style="[^"]*"/g) ?? [];
 
-    /* The base cell style already sets `text-align:start`, so the column's own
-       alignment only survives if it is appended after it. */
+    /*
+     * The base cell style already sets `text-align:start`, so the column's own
+     * alignment only survives if it is appended after it.
+     */
     const alignedCells = cells.filter((cell) =>
       /text-align:start[^"]*text-align:(?:end|center)/.test(cell),
     );
@@ -68,8 +70,10 @@ describe('markdownToRichTextHtml', () => {
       '# Title\n\nParagraph.\n\n- item\n\n> quote\n\n[link](https://dialx.ai)',
     );
 
-    /* A `color` with no background under it is the dark-theme bug: the host
-       paints the surface, so only structure travels for flowing text. */
+    /*
+     * A `color` with no background under it is the dark-theme bug: the host
+     * paints the surface, so only structure travels for flowing text.
+     */
     const styledFlowingText =
       html.match(/<(?:h1|p|ul|li|blockquote|a) [^>]*style="[^"]*"/g) ?? [];
 
@@ -112,9 +116,11 @@ describe('markdownToRichTextHtml', () => {
     expect(html).toContain('<ul style="font-size:14px');
     expect(html).toContain('<blockquote style="border-inline-start:3px solid');
     expect(html).toContain('<hr style="border:0');
-    /* Attribute order is the serializer's business — `href` lands first here.
-       The link keeps its underline; the color belongs to the host document,
-       which styles hyperlinks itself. */
+    /*
+     * Attribute order is the serializer's business — `href` lands first here.
+     * The link keeps its underline; the color belongs to the host document,
+     * which styles hyperlinks itself.
+     */
     expect(html).toMatch(/<a [^>]*style="text-decoration:underline/);
   });
 
@@ -122,9 +128,11 @@ describe('markdownToRichTextHtml', () => {
     const html = markdownToRichTextHtml('```ts\nconst a = 1;\n```');
 
     expect(html).toContain('<pre style="background:#f8fafc');
-    /* The <pre> already draws the box and the surface behind it; repeating
-       either inside reads as a nested chip, so the fenced <code> carries the
-       monospace face and nothing else. */
+    /*
+     * The <pre> already draws the box and the surface behind it; repeating
+     * either inside reads as a nested chip, so the fenced <code> carries the
+     * monospace face and nothing else.
+     */
     expect(html).toMatch(
       /<code [^>]*style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px"/,
     );
@@ -176,8 +184,10 @@ const writtenFlavours = async (
 
 describe('copyMarkdownAsRichText', () => {
   beforeEach(() => {
-    /* jsdom ships no ClipboardItem, so the multi-format path needs a stand-in
-       that keeps its blobs readable. */
+    /*
+     * jsdom ships no ClipboardItem, so the multi-format path needs a stand-in
+     * that keeps its blobs readable.
+     */
     globalThis.ClipboardItem = class {
       constructor(private readonly data: Record<string, Blob>) {}
       get types(): string[] {
@@ -203,8 +213,10 @@ describe('copyMarkdownAsRichText', () => {
     const flavours = await writtenFlavours(write);
     expect(Object.keys(flavours).sort()).toEqual(['text/html', 'text/plain']);
     expect(flavours['text/html']).toContain('<h1 style="font-size:20px');
-    /* Plain-text targets get the markdown source — the alternative today is an
-       empty paste. */
+    /*
+     * Plain-text targets get the markdown source — the alternative today is an
+     * empty paste.
+     */
     expect(flavours['text/plain']).toBe('# hi');
   });
 

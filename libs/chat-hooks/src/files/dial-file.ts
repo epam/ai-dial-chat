@@ -56,8 +56,10 @@ export const parseDialProjectFileId = (
   if (!id.startsWith(PROJECT_ID_PREFIX)) return undefined;
   const bucketEnd = id.indexOf('/', PROJECT_ID_PREFIX.length);
   if (bucketEnd <= PROJECT_ID_PREFIX.length) return undefined;
-  /* `files` is a name DIAL Core reserves, so no project path holds a `files`
-   * segment and the first one always ends the project id. */
+  /*
+   * `files` is a name DIAL Core reserves, so no project path holds a `files`
+   * segment and the first one always ends the project id.
+   */
   const filesIndex = id.indexOf(PROJECT_FILES_SEGMENT, bucketEnd);
   if (filesIndex <= bucketEnd) return undefined;
 

@@ -16,6 +16,7 @@ import {
   AttachmentsI18nKeys,
   BasicI18nKeys,
   ButtonsI18nKeys,
+  ChatI18nKeys,
   CitationsI18nKeys,
 } from '../../../constants/translation-keys';
 import * as useUiFeatureModule from '../../../hooks/useUiFeature';
@@ -170,6 +171,16 @@ describe('ConversationMessageItem', () => {
       expect(capturedLabels?.attachmentImageLoadingLabel).toBe(
         AttachmentsI18nKeys.ImageLoadingLabel,
       );
+    });
+
+    it('translates the message regions and the avatar fallback', () => {
+      render(<ConversationMessageItem {...defaultProps} />);
+
+      expect(capturedLabels).toMatchObject({
+        userMessageAriaLabel: ChatI18nKeys.UserMessageAriaLabel,
+        assistantMessageAriaLabel: ChatI18nKeys.AssistantMessageAriaLabel,
+        deploymentIconFallbackLabel: ChatI18nKeys.DeploymentIconFallback,
+      });
     });
 
     it('translates the image tile loading announcement of a message being edited', () => {

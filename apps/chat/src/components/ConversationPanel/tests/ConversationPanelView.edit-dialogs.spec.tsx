@@ -277,8 +277,10 @@ describe('ConversationPanelView', () => {
         screen.getByRole('button', { name: 'buttons.duplicate' }),
       );
 
-      /* getConversationRoute is mocked in this file as a plain `/conversations/`
-       * prefix, so the duplicate's id shows up verbatim after it. */
+      /*
+       * getConversationRoute is mocked in this file as a plain `/conversations/`
+       * prefix, so the duplicate's id shows up verbatim after it.
+       */
       await waitFor(() => {
         expect(mockNavigate).toHaveBeenCalledWith(
           '/conversations/conversations/bucket/conv1-copy',

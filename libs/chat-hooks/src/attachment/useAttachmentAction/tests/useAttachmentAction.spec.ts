@@ -161,8 +161,10 @@ describe('useAttachmentAction', () => {
     expect(anchorClickSpy).toHaveBeenCalledOnce();
   });
 
-  /* Regression: a project file reference went to `window.open` as a relative
-   * URL, and a PDF one reached the canvas unresolved. */
+  /*
+   * Regression: a project file reference went to `window.open` as a relative
+   * URL, and a PDF one reached the canvas unresolved.
+   */
   it('downloads a project file referenceUrl through the host resolver', () => {
     const resolveProjectUrl = vi.fn(
       (_fileId: string) => '/api/v1/projects/p/files/notes.md',

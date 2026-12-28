@@ -54,11 +54,13 @@ const baseResolvers: Omit<
     resolveOoxmlCanvasContent(attachment, attachmentCanvasUrlResolvers, format),
   resolveJsonContent: (attachment) =>
     resolveJsonCanvasContent(attachment, attachmentCanvasUrlResolvers),
-  /* `referenceAttachmentToPdfCanvasContent` takes an `AttachmentResource`
+  /*
+   * `referenceAttachmentToPdfCanvasContent` takes an `AttachmentResource`
    * (type/url/title), not a `DisplayAttachment` — the hook only calls this
    * resolver when `attachment.referenceUrl` is set, so the reference URL
    * (not `attachment.url`, which is null in that branch) is what gets
-   * checked for a PDF page reference. */
+   * checked for a PDF page reference.
+   */
   resolveReferencePdfContent: (attachment) =>
     referenceAttachmentToPdfCanvasContent(
       {
@@ -110,8 +112,10 @@ export const useAttachmentCanvasResolvers = (): {
   resolvers: UseOpenAttachmentCanvasResolvers;
   options: UseOpenAttachmentCanvasOptions;
 } => {
-  /* The canvas takes the sources panel's place at the end edge; the navigation
-     sidebar is left as the user set it. */
+  /*
+   * The canvas takes the sources panel's place at the end edge; the navigation
+   * sidebar is left as the user set it.
+   */
   const { handleClose: onBeforeOpen } = useSourcesSidebar();
   const customVisualizers = useCustomVisualizers();
   const {
@@ -121,15 +125,19 @@ export const useAttachmentCanvasResolvers = (): {
   } = useTheme();
   const waitForThemeCatalog = useThemeCatalogWaiter();
 
-  /* Rebuilt only when the scheme changes or the catalog settles: a new
-     resolvers identity makes the canvas reload its content. */
+  /*
+   * Rebuilt only when the scheme changes or the catalog settles: a new
+   * resolvers identity makes the canvas reload its content.
+   */
   const resolvers = useMemo<UseOpenAttachmentCanvasResolvers>(
     () => ({
       ...baseResolvers,
-      /* The app resolver's `themeId` is required; the lib's contract allows
+      /*
+       * The app resolver's `themeId` is required; the lib's contract allows
        * it to be omitted, so a missing theme falls back to an empty string.
        * The scheme is the app's own, so a visualizer that does not know a
-       * custom theme id can still match it. */
+       * custom theme id can still match it.
+       */
       resolveVisualizerContent: async (
         attachment,
         visualizer,

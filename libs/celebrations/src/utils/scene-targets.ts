@@ -85,8 +85,10 @@ export const observeSceneTargets = (
       cancel();
       return;
     }
-    /* Structural changes outside a target can move it; a fixed toast leaving
-       the page must not cancel a scene whose anchors remain in place. */
+    /*
+     * Structural changes outside a target can move it; a fixed toast leaving
+     * the page must not cancel a scene whose anchors remain in place.
+     */
     if (
       external.some(
         (record) =>

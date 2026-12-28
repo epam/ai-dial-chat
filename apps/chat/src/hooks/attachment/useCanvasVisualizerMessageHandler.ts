@@ -17,8 +17,10 @@ export const useCanvasVisualizerMessageHandler = ():
   const { getRegisteredConversationId, sendMessage } = useVisualizerMessage();
   const sourceConversationIdRef = useRef<string | undefined>(undefined);
 
-  /* Every `openCanvas` call happens inside a conversation, so the conversation
-   * registered when the content changes is the one that opened it. */
+  /*
+   * Every `openCanvas` call happens inside a conversation, so the conversation
+   * registered when the content changes is the one that opened it.
+   */
   useEffect(() => {
     sourceConversationIdRef.current = getRegisteredConversationId();
   }, [content, getRegisteredConversationId]);

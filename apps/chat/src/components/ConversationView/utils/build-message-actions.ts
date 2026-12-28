@@ -26,8 +26,10 @@ export const buildMessageActions = (
   handlers: MessageActionHandlers,
   tooltips?: MessageActionTooltips,
   ariaLabels?: MessageActionAriaLabels,
-  /* Assistant markdown with renderer-only markup (e.g. `<cit>` elements)
-     already resolved to the text shown on screen; defaults to `msg.content`. */
+  /*
+   * Assistant markdown with renderer-only markup (e.g. `<cit>` elements)
+   * already resolved to the text shown on screen; defaults to `msg.content`.
+   */
   copyContent: string = msg.content,
 ): MessageActionsProps => {
   if (msg.role === MessageRole.Status) {

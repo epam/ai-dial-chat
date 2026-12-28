@@ -56,8 +56,10 @@ describe('UserLimitStatsResponseDto OpenAPI schema', () => {
   it('reuses LimitStatsDto for the day and month budget windows', () => {
     const budget = schema('BudgetStatsDto');
 
-    /* A described `$ref` is emitted as a single-entry `allOf`, as for the
-     * top-level `*CostStats`; the generator resolves it to `LimitStatsDto`. */
+    /*
+     * A described `$ref` is emitted as a single-entry `allOf`, as for the
+     * top-level `*CostStats`; the generator resolves it to `LimitStatsDto`.
+     */
     for (const window of ['day', 'month']) {
       expect(budget.properties?.[window]).toMatchObject({
         allOf: [{ $ref: '#/components/schemas/LimitStatsDto' }],

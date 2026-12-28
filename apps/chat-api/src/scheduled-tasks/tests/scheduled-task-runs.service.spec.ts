@@ -239,8 +239,10 @@ describe('ScheduledTasksService', () => {
           makeSchedulerConsent() as never,
         );
 
-      /* Routes the list URL to `listRuns` and every per-run URL to a detail
-         carrying `error_text` (or `detailBody` when supplied). */
+      /*
+       * Routes the list URL to `listRuns` and every per-run URL to a detail
+       * carrying `error_text` (or `detailBody` when supplied).
+       */
       const mockScheduler = (
         listRuns: { id: string; status: string }[],
         detailBody?: (runId: string) => unknown,

@@ -91,6 +91,7 @@ const mockUseTranslationResult = {
   i18n: {
     language: 'en',
     changeLanguage: vi.fn(),
+    dir: () => 'ltr',
   },
 };
 

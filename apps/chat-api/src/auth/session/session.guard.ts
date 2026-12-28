@@ -6,8 +6,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { Request, Response } from 'express';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
+import type { HttpRequest, HttpResponse } from '../../http';
 import {
   AUTH_OUTCOME_ATTRIBUTE,
   AUTH_REASON_ATTRIBUTE,
@@ -40,8 +40,8 @@ export class SessionGuard implements CanActivate {
       return true;
     }
 
-    const req = context.switchToHttp().getRequest<Request>();
-    const res = context.switchToHttp().getResponse<Response>();
+    const req = context.switchToHttp().getRequest<HttpRequest>();
+    const res = context.switchToHttp().getResponse<HttpResponse>();
     const requiresHeadroom = this.reflector.getAllAndOverride<boolean>(
       REQUIRE_ACCESS_TOKEN_HEADROOM_KEY,
       [context.getHandler(), context.getClass()],

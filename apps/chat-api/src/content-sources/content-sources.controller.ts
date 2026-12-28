@@ -11,10 +11,17 @@ import {
   Res,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ClientClosedRequestException } from '../common/exceptions/client-closed-request.exception';
 import { SVG_CONTENT_SECURITY_POLICY } from '../common/utils/svg-content-security-policy';
+import {
+  isResponseEnded,
+  onResponseClose,
+  sendResponseBody,
+  setResponseHeader,
+  type HttpResponse,
+  type HttpRequest,
+} from '../http';
 import {
   ContentSourceOperation,
   ContentSourceResult,
@@ -119,8 +126,8 @@ export class ContentSourcesController {
     description: 'The hosting provider is unreachable or timed out',
   })
   getContentSource(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: HttpResponse,
     @Param() params: ContentSourceParamsDto,
   ): Promise<ContentSourceResponseDto> {
     return this.run(
@@ -162,8 +169,8 @@ export class ContentSourcesController {
     description: 'The hosting provider is unreachable or timed out',
   })
   getContentSourceDocument(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: HttpResponse,
     @Param() params: ContentSourceParamsDto,
     @Query() query: ContentSourcePathQueryDto,
   ): Promise<ContentDocumentResponseDto> {
@@ -213,8 +220,8 @@ export class ContentSourcesController {
     description: 'The hosting provider is unreachable or timed out',
   })
   async getContentSourceAsset(
-    @Req() req: Request,
-    @Res() res: Response,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
     @Param() params: ContentSourceParamsDto,
     @Query() query: ContentSourcePathQueryDto,
   ): Promise<void> {
@@ -226,13 +233,17 @@ export class ContentSourcesController {
       (request) => this.service.getAsset(params.sourceId, query.path, request),
     );
 
-    res.setHeader('Content-Type', asset.contentType);
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', ASSET_CACHE_CONTROL);
+    setResponseHeader(res, 'Content-Type', asset.contentType);
+    setResponseHeader(res, 'X-Content-Type-Options', 'nosniff');
+    setResponseHeader(res, 'Cache-Control', ASSET_CACHE_CONTROL);
     if (asset.contentType === SVG_MIME_TYPE) {
-      res.setHeader('Content-Security-Policy', SVG_CONTENT_SECURITY_POLICY);
+      setResponseHeader(
+        res,
+        'Content-Security-Policy',
+        SVG_CONTENT_SECURITY_POLICY,
+      );
     }
-    res.send(asset.bytes);
+    sendResponseBody(res, asset.bytes);
   }
 
   /*
@@ -246,8 +257,8 @@ export class ContentSourcesController {
   private async run<T>(
     operation: ContentSourceOperation,
     sourceId: string,
-    req: Request,
-    res: Response,
+    req: HttpRequest,
+    res: HttpResponse,
     task: (request: ContentSourcesRequest) => Promise<T>,
   ): Promise<T> {
     let known = false;
@@ -261,9 +272,9 @@ export class ContentSourcesController {
 
     const clientAbort = new AbortController();
     const handleClose = () => {
-      if (!res.writableEnded) clientAbort.abort();
+      if (!isResponseEnded(res)) clientAbort.abort();
     };
-    res.on('close', handleClose);
+    const offClose = onResponseClose(res, handleClose);
 
     const startedAt = process.hrtime.bigint();
     try {
@@ -300,7 +311,7 @@ export class ContentSourcesController {
       }
       throw error;
     } finally {
-      res.off('close', handleClose);
+      offClose();
     }
   }
 

@@ -49,8 +49,10 @@ const stubScrollBody = () => {
   return { scrollBody, scrollTo };
 };
 
-/* Frames queue like the real thing and run when flushed, so the hook's
-   one-frame coalescing is exercised rather than bypassed. */
+/*
+ * Frames queue like the real thing and run when flushed, so the hook's
+ * one-frame coalescing is exercised rather than bypassed.
+ */
 let pendingFrames: FrameRequestCallback[] = [];
 
 const flushFrames = () => {

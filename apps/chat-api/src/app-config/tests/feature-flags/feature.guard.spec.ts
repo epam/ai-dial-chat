@@ -9,8 +9,10 @@ import { FeatureGuard } from '../../feature-flags/feature.guard';
 import { ForbidFeature } from '../../feature-flags/forbid-feature.decorator';
 import { RequireFeature } from '../../feature-flags/require-feature.decorator';
 
-/* Every test session comes from `keycloak`, whose provider keeps the default
- * `roles` claim unless a test passes its own `rolesClaim`. */
+/*
+ * Every test session comes from `keycloak`, whose provider keeps the default
+ * `roles` claim unless a test passes its own `rolesClaim`.
+ */
 const makeUserRoles = (rolesClaim?: string) =>
   new UserRolesService({
     getProvider: () => ({ client: {}, config: { rolesClaim } }),

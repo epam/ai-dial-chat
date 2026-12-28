@@ -1,3 +1,4 @@
+import type { DeploymentItemDto } from '@epam/ai-dial-chat-api-client';
 import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
 import {
   getOrchestratorModelDefault,
@@ -17,6 +18,7 @@ import { useAppConfig, useFeatureFlag } from '../../context/AppConfigContext';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useFavoriteApplications } from '../../context/FavoriteApplicationsContext';
 import { useDeploymentOrchestratorModelOptions } from '../../hooks/catalog/useDeploymentOrchestratorModelOptions/useDeploymentOrchestratorModelOptions';
+import { useProjectDeploymentEligibility } from '../../hooks/conversation/useProjectDeploymentEligibility';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { useDeferredOverlayMount } from '../../hooks/useDeferredOverlayMount';
 import { useUiFeature } from '../../hooks/useUiFeature';
@@ -38,6 +40,8 @@ export interface UseDeploymentSelectorOverlayParams {
   selectedOrchestratorModelId?: string;
   /** Called with a deployment id and a picked model id when the user chooses one from its "Use with" submenu. */
   onSelectOrchestratorModel?: (itemId: string, modelId: string) => void;
+  /** Restricts every picker surface, including favorites and the full catalog. */
+  deploymentFilter?: (deployment: DeploymentItemDto) => boolean;
 }
 
 interface UseDeploymentSelectorOverlayResult {
@@ -52,8 +56,11 @@ interface UseDeploymentSelectorOverlayResult {
 export function useDeploymentSelectorOverlay(
   params?: UseDeploymentSelectorOverlayParams,
 ): UseDeploymentSelectorOverlayResult {
-  const { selectedOrchestratorModelId, onSelectOrchestratorModel } =
-    params ?? {};
+  const {
+    selectedOrchestratorModelId,
+    onSelectOrchestratorModel,
+    deploymentFilter,
+  } = params ?? {};
   const [isCatalogOpen, setIsCatalogOpen] = useState(false);
   const [isModelPickerOpen, setIsModelPickerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -64,12 +71,15 @@ export function useDeploymentSelectorOverlay(
 
   const { t } = useTranslation();
   const {
-    items,
+    items: deployments,
     isLoading: isDeploymentsLoading,
     selectedItemId,
     setSelectedItemId,
     selectedDeploymentConfiguration,
   } = useDeployments();
+  const { items, selectedDeployment } = useProjectDeploymentEligibility({
+    deploymentFilter,
+  });
   const { config: appConfig } = useAppConfig();
   const { themesBaseUrl } = appConfig;
   const isDefaultDeploymentPinned = useFeatureFlag('defaultDeploymentPinned');
@@ -88,11 +98,23 @@ export function useDeploymentSelectorOverlay(
   );
 
   const pinnedDeployment = useMemo(
-    () =>
-      isDefaultDeploymentPinned
-        ? findDeploymentByIdOrReference(items, appConfig.defaultDeploymentId)
-        : undefined,
-    [isDefaultDeploymentPinned, items, appConfig.defaultDeploymentId],
+    () => {
+      if (!isDefaultDeploymentPinned) return undefined;
+      const deployment = findDeploymentByIdOrReference(
+        deployments,
+        appConfig.defaultDeploymentId,
+      );
+      return deployment &&
+        (!deploymentFilter || deploymentFilter(deployment))
+        ? deployment
+        : undefined;
+    },
+    [
+      isDefaultDeploymentPinned,
+      deployments,
+      deploymentFilter,
+      appConfig.defaultDeploymentId,
+    ],
   );
 
   const orchestratorModelDeploymentIds = useMemo(() => {
@@ -141,23 +163,19 @@ export function useDeploymentSelectorOverlay(
     ],
   );
 
-  const selectedDeployment = useMemo(
-    () => findDeploymentByIdOrReference(items, selectedItemId),
-    [items, selectedItemId],
-  );
-
-  /* The active deployment's configuration is already fetched by
-     `DeploymentsContext`, so its options come from there rather than from
-     the per-row fetch above; its pick is the host's live selection, not the
-     schema default, overriding it when supplied. */
+  /*
+   * The active deployment's configuration is already fetched by
+   * `DeploymentsContext`, so its options come from there rather than from
+   * the per-row fetch above; its pick is the host's live selection, not the
+   * schema default, overriding it when supplied.
+   */
   const selectedOrchestratorModelOptions = useMemo(
     () =>
-      selectedDeploymentConfiguration
+      selectedDeployment && selectedDeploymentConfiguration
         ? getOrchestratorModelOptions(selectedDeploymentConfiguration)
         : [],
-    [selectedDeploymentConfiguration],
+    [selectedDeployment, selectedDeploymentConfiguration],
   );
-
   const selectedCatalogItem = useMemo(
     () =>
       selectedDeployment
@@ -225,7 +243,9 @@ export function useDeploymentSelectorOverlay(
           onSearchQueryChange={setSearchQuery}
           favorites={favoriteCatalogItems}
           pinnedItem={pinnedCatalogItem}
-          selectedId={selectedItemId}
+          selectedId={
+            deploymentFilter && !selectedDeployment ? null : selectedItemId
+          }
           selectedItem={selectedCatalogItem}
           onSelect={setSelectedItemId}
           onToggleFavorite={toggleFavorite}
@@ -241,6 +261,8 @@ export function useDeploymentSelectorOverlay(
       favoriteCatalogItems,
       pinnedCatalogItem,
       selectedItemId,
+      selectedDeployment,
+      deploymentFilter,
       selectedCatalogItem,
       setSelectedItemId,
       toggleFavorite,
@@ -253,6 +275,7 @@ export function useDeploymentSelectorOverlay(
   const catalogModal = isCatalogMounted ? (
     <Suspense fallback={null}>
       <CatalogModal
+        deploymentFilter={deploymentFilter}
         isOpen={isCatalogOpen}
         onClose={() => setIsCatalogOpen(false)}
       />

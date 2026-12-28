@@ -287,8 +287,10 @@ describe('useToolsMenu', () => {
       );
     });
 
-    /* Switch to Y (schema still X's — the context hides it during render, so null here);
-     * the deployment change clears the pending restore. Conversation C on Y restores web_search. */
+    /*
+     * Switch to Y (schema still X's — the context hides it during render, so null here);
+     * the deployment change clears the pending restore. Conversation C on Y restores web_search.
+     */
     rerender(
       makeParams({
         selectedItemId: 'deploy-Y',
@@ -512,9 +514,11 @@ describe('useToolsMenu', () => {
     });
     expect(result.current.toolsMenuItems[0].isSelected).toBe(false);
 
-    /* Schema goes null and comes back: the restore was already applied (schema
+    /*
+     * Schema goes null and comes back: the restore was already applied (schema
      * was loaded at restore time) and is not buffered, so the manual toggle
-     * survives the refetch. */
+     * survives the refetch.
+     */
     rerender(makeParams({ selectedDeploymentConfiguration: null }));
     rerender(makeParams({}));
 
@@ -673,8 +677,10 @@ describe('useToolsMenu', () => {
       },
     );
 
-    /* Open a conversation on W: the page is not remounted, the hook keeps
-     * its first-render closure; W's schema (with tools) is loaded. */
+    /*
+     * Open a conversation on W: the page is not remounted, the hook keeps
+     * its first-render closure; W's schema (with tools) is loaded.
+     */
     rerender(
       makeParams({
         selectedItemId: 'deploy-W',
@@ -685,11 +691,13 @@ describe('useToolsMenu', () => {
       web_search: false,
     });
 
-    /* Then open a conversation on X saved with deep_research: true. The
+    /*
+     * Then open a conversation on X saved with deep_research: true. The
      * loader calls restoreSelectedItemId + restoreToolConfiguration in one
      * synchronous block, before React re-renders — so at restore time the
      * hook still has W's props and the mount-time closure (selectedItemId
-     * === 'deploy-X'). Call the restore before the rerender to mirror that. */
+     * === 'deploy-X'). Call the restore before the rerender to mirror that.
+     */
     act(() => {
       result.current.restoreToolConfiguration(
         { deep_research: true },
@@ -740,8 +748,10 @@ describe('useToolsMenu', () => {
         'deploy-Y',
       );
     });
-    /* Host delivers Y's schema in the same commit as the switch (no null
-     * intermediate) and with the same tool ids. */
+    /*
+     * Host delivers Y's schema in the same commit as the switch (no null
+     * intermediate) and with the same tool ids.
+     */
     rerender(
       makeParams({
         selectedItemId: 'deploy-Y',
@@ -757,8 +767,10 @@ describe('useToolsMenu', () => {
       result.current.onToolToggle('deep_research');
     });
 
-    /* Refetch with an extra tool id: the consumed restore must not be
-     * re-applied over the manual toggle. */
+    /*
+     * Refetch with an extra tool id: the consumed restore must not be
+     * re-applied over the manual toggle.
+     */
     rerender(
       makeParams({
         selectedItemId: 'deploy-Y',
@@ -850,8 +862,10 @@ describe('useToolsMenu', () => {
       web_search: false,
     });
 
-    /* Chat B on the same X has no configuration_value: the load restore
-     * replaces state with defaults instead of keeping A's toggles. */
+    /*
+     * Chat B on the same X has no configuration_value: the load restore
+     * replaces state with defaults instead of keeping A's toggles.
+     */
     act(() => {
       result.current.restoreToolConfiguration(undefined, 'deploy-X');
     });
@@ -886,8 +900,10 @@ describe('useToolsMenu', () => {
         'deploy-X',
       );
     });
-    /* Chat B (no saved configuration) loads on the same deployment before
-     * the schema arrives: must replace the buffer with an empty restore. */
+    /*
+     * Chat B (no saved configuration) loads on the same deployment before
+     * the schema arrives: must replace the buffer with an empty restore.
+     */
     act(() => {
       result.current.restoreToolConfiguration(undefined, 'deploy-X');
     });

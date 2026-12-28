@@ -269,8 +269,10 @@ describe('ConversationPage — reload before the first answer saved its start', 
     routeState.state = {
       conversation: { ...preStart(), id: routeState.conversationId },
     };
-    /* A premature attach cannot see the generation yet; its final read still
-       sees only the user message, before the completion saves its start. */
+    /*
+     * A premature attach cannot see the generation yet; its final read still
+     * sees only the user message, before the completion saves its start.
+     */
     vi.mocked(conversationsApi.attachToGeneration).mockRejectedValue(
       new Error('not started'),
     );

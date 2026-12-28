@@ -43,8 +43,10 @@ export const AppliedTopicTags: FC<AppliedTopicTagsProps> = ({
 }) => {
   const sorted = useMemo(() => [...topics].sort(), [topics]);
   const tagRefs = useRef<(HTMLSpanElement | null)[]>([]);
-  /* Index of the tag whose remove button takes focus after a removal; -1 is
-   * the fallback element. Applied once the new tag list has rendered. */
+  /*
+   * Index of the tag whose remove button takes focus after a removal; -1 is
+   * the fallback element. Applied once the new tag list has rendered.
+   */
   const [pendingFocus, setPendingFocus] = useState<number | null>(null);
 
   useLayoutEffect(() => {

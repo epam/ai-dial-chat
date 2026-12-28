@@ -13,7 +13,10 @@ export const findPickedPackage = (
     ? undefined
     : budgets.find((entry) => entry.budget === budgetId);
 
-/** Inputs of {@link reconcilePackageDraft}. */
+/**
+ * Inputs of {@link reconcilePackageDraft}.
+ * @deprecated The Settings dialog no longer drafts a default package. Kept for hosts on 1.4.19; removed in a future release.
+ */
 export interface PackageDraftState {
   /** The pick the user drafted in the dialog, or `null`. */
   draft: string | null;
@@ -30,6 +33,7 @@ export interface PackageDraftState {
  * saved pick, an edited draft is kept, and a draft whose package is gone falls back to the listed pick,
  * else to no pick.
  * @param state - the draft, the saved pick before and after the read, and the new list
+ * @deprecated The Settings dialog no longer drafts a default package. Kept for hosts on 1.4.19; removed in a future release.
  */
 export const reconcilePackageDraft = ({
   draft,

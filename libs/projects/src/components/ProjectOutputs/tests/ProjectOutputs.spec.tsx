@@ -1,6 +1,12 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import {
+  advancePastSkeletonDelay,
+  advancePastSkeletonMinDuration,
+  expectDrawnSkeletonLifecycle,
+  expectFastLoadWithoutSkeleton,
+} from '../../../../../../tools/testing/skeleton.mjs';
 import type {
   ProjectOutputItem,
   ProjectOutputsProps,
@@ -37,6 +43,88 @@ describe('ProjectOutputs', () => {
     expect(screen.queryByRole('region')).toBeNull();
     expect(screen.queryByRole('heading')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('holds the Outputs empty state until the loading skeleton is finished', () => {
+    vi.useFakeTimers();
+    const props = { items: [], onOpenOutput: vi.fn(), isEmptyStateShown: true };
+
+    try {
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () => render(<ProjectOutputs {...props} isLoading />),
+        settle: ({ rerender }) => rerender(<ProjectOutputs {...props} />),
+        loadingLabel: 'Loading outputs',
+        querySettled: () => screen.queryByText('No outputs yet'),
+        crossfade: true,
+      });
+      expect(screen.getByRole('region', { name: 'Outputs' })).toBeTruthy();
+      expect(screen.getByRole('status').textContent).toContain(
+        'No outputs yet',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('holds a failed Outputs read until the skeleton finishes and announces the error once', () => {
+    vi.useFakeTimers();
+    const props = { items: [], onOpenOutput: vi.fn(), onRetry: vi.fn() };
+    const errorLabel = 'Could not load outputs';
+
+    try {
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () => render(<ProjectOutputs {...props} isLoading />),
+        settle: ({ rerender }) =>
+          rerender(<ProjectOutputs {...props} hasError />),
+        loadingLabel: 'Loading outputs',
+        querySettled: () => screen.queryByRole('button', { name: 'Retry' }),
+        crossfade: true,
+      });
+      const announcement = screen.getByRole('status');
+      expect(announcement.textContent).toBe(errorLabel);
+      expect(screen.getAllByRole('status')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps a previous Outputs error hidden while its retry is loading', () => {
+    vi.useFakeTimers();
+    const props = { items: [], onOpenOutput: vi.fn(), onRetry: vi.fn() };
+
+    try {
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () =>
+          render(<ProjectOutputs {...props} isLoading hasError />),
+        settle: ({ rerender }) =>
+          rerender(<ProjectOutputs {...props} hasError />),
+        loadingLabel: 'Loading outputs',
+        querySettled: () => screen.queryByRole('button', { name: 'Retry' }),
+        crossfade: true,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows a fast Outputs failure without flashing or announcing loading', () => {
+    vi.useFakeTimers();
+    const props = { items: [], onOpenOutput: vi.fn(), onRetry: vi.fn() };
+
+    try {
+      expectFastLoadWithoutSkeleton({
+        renderLoading: () => render(<ProjectOutputs {...props} isLoading />),
+        settle: ({ rerender }) =>
+          rerender(<ProjectOutputs {...props} hasError />),
+        loadingLabel: 'Loading outputs',
+        querySettled: () => screen.queryByRole('button', { name: 'Retry' }),
+      });
+      expect(screen.getByRole('status').textContent).toBe(
+        'Could not load outputs',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('renders a section named by its Outputs heading', () => {
@@ -114,12 +202,121 @@ describe('ProjectOutputs', () => {
     expect(onOpenOutput).toHaveBeenCalledWith('report-2.pdf');
   });
 
+  it('calls onDownloadOutput with the file name from a card download button', async () => {
+    const onDownloadOutput = vi.fn();
+    const { onOpenOutput } = renderOutputs({ onDownloadOutput });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Download report-2.pdf' }),
+    );
+
+    expect(onDownloadOutput).toHaveBeenCalledWith('report-2.pdf');
+    expect(onOpenOutput).not.toHaveBeenCalled();
+  });
+
+  it('calls onDownloadOutput with the output identity, not its display name', async () => {
+    const onDownloadOutput = vi.fn();
+    renderOutputs({
+      onDownloadOutput,
+      items: [
+        {
+          id: 'run-2/report.pdf',
+          name: 'report.pdf',
+          contentType: 'application/pdf',
+        },
+      ],
+      labels: { downloadOutputLabel: (name, id) => `Download ${id ?? name}` },
+    });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Download run-2/report.pdf' }),
+    );
+
+    expect(onDownloadOutput).toHaveBeenCalledWith('run-2/report.pdf');
+  });
+
+  it('names the download button with the host label', () => {
+    renderOutputs({
+      onDownloadOutput: vi.fn(),
+      labels: { downloadOutputLabel: (name) => `Save ${name}` },
+    });
+
+    expect(
+      screen.getByRole('button', { name: 'Save report-1.pdf' }),
+    ).toBeTruthy();
+  });
+
+  it('shows no download button without onDownloadOutput', () => {
+    renderOutputs();
+
+    expect(screen.queryByRole('button', { name: /^Download / })).toBeNull();
+  });
+
   it('offers no rename, delete or upload action', () => {
     renderOutputs();
 
     expect(
       screen.queryByRole('button', { name: /rename|delete|remove|upload/i }),
     ).toBeNull();
+  });
+
+  it('opens and selects duplicate filenames by opaque identity without showing the path', async () => {
+    const { onOpenOutput } = renderOutputs({
+      items: [
+        {
+          id: 'run-1/report.pdf',
+          name: 'report.pdf',
+          contentType: 'application/pdf',
+        },
+        {
+          id: 'run-2/report.pdf',
+          name: 'report.pdf',
+          contentType: 'application/pdf',
+        },
+      ],
+      selectedOutputName: 'run-2/report.pdf',
+      labels: { openOutputLabel: (name, id) => `Preview ${name} (${id})` },
+    });
+    const first = screen.getByRole('button', {
+      name: 'Preview report.pdf (run-1/report.pdf)',
+    });
+    const second = screen.getByRole('button', {
+      name: 'Preview report.pdf (run-2/report.pdf)',
+    });
+    expect(first.getAttribute('aria-pressed')).toBe('false');
+    expect(second.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getAllByText('report')).toHaveLength(2);
+    expect(screen.queryByText('run-1/report')).toBeNull();
+    await userEvent.click(second);
+    expect(onOpenOutput).toHaveBeenCalledWith('run-2/report.pdf');
+  });
+
+  it('retains legacy name-only selection', () => {
+    renderOutputs({ selectedOutputName: 'report-2.pdf' });
+    expect(
+      screen
+        .getByRole('button', { name: 'Preview report-2.pdf' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+
+  it('does not select a path-qualified card by its display name', () => {
+    renderOutputs({
+      items: [
+        {
+          id: 'run-1/report.pdf',
+          name: 'report.pdf',
+          contentType: 'application/pdf',
+        },
+      ],
+      selectedOutputName: 'report.pdf',
+    });
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Preview report.pdf' })
+        .getAttribute('aria-pressed'),
+    ).toBe('false');
   });
 
   it('announces a failure through the live region that was mounted before it', () => {
@@ -174,6 +371,88 @@ describe('ProjectOutputs', () => {
       screen.getByRole('heading', { name: 'Outputs' }),
     );
   });
+
+  it.each([
+    { outcome: 'failure', hasError: true, changeFocus: false },
+    { outcome: 'success', hasError: false, changeFocus: false },
+    {
+      outcome: 'failure after moving focus',
+      hasError: true,
+      changeFocus: true,
+    },
+  ])(
+    'keeps retry focus through loading and $outcome',
+    ({ hasError, changeFocus }) => {
+      vi.useFakeTimers();
+      const onRetry = vi.fn();
+
+      try {
+        const onOpenOutput = vi.fn();
+        const { rerender } = render(
+          <ProjectOutputs
+            items={[]}
+            hasError
+            onRetry={onRetry}
+            onOpenOutput={onOpenOutput}
+          />,
+          {
+            wrapper: ({ children }) => (
+              <>
+                <button type="button">Other action</button>
+                {children}
+              </>
+            ),
+          },
+        );
+        const heading = screen.getByRole('heading', { name: 'Outputs' });
+
+        const retryButton = screen.getByRole('button', { name: 'Retry' });
+        act(() => retryButton.focus());
+        fireEvent.click(retryButton);
+        expect(onRetry).toHaveBeenCalledOnce();
+        // eslint-disable-next-line testing-library/no-node-access -- The regression is keyboard focus leaving the section.
+        expect(document.activeElement).toBe(heading);
+
+        rerender(
+          <ProjectOutputs
+            items={[]}
+            isLoading
+            hasError
+            onRetry={onRetry}
+            onOpenOutput={onOpenOutput}
+          />,
+        );
+        advancePastSkeletonDelay();
+        expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+        // eslint-disable-next-line testing-library/no-node-access -- The persistent heading must hold focus during loading.
+        expect(document.activeElement).toBe(heading);
+
+        const otherAction = screen.getByRole('button', {
+          name: 'Other action',
+        });
+        if (changeFocus) act(() => otherAction.focus());
+
+        rerender(
+          <ProjectOutputs
+            items={hasError ? [] : itemsOf(1)}
+            hasError={hasError}
+            onRetry={onRetry}
+            onOpenOutput={onOpenOutput}
+          />,
+        );
+        advancePastSkeletonMinDuration();
+
+        const retryTarget = hasError
+          ? screen.getByRole('button', { name: 'Retry' })
+          : heading;
+        const expectedFocus = changeFocus ? otherAction : retryTarget;
+        // eslint-disable-next-line testing-library/no-node-access -- A failed retry must return focus to its replacement Retry button.
+        expect(document.activeElement).toBe(expectedFocus);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it('does not move focus when the outputs change without a retry', () => {
     const onOpenOutput = vi.fn();

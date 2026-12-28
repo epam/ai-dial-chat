@@ -7,7 +7,6 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
-import type { Request, Response } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeatureFlagsService } from '../../app-config/feature-flags/feature-flags.service';
@@ -18,6 +17,7 @@ import { SessionGuard } from '../../auth/session/session.guard';
 import { UserRolesService } from '../../auth/user-roles.service';
 import { EnvironmentVariables } from '../../config/environment.config';
 import { DialClientService } from '../../dial/dial-client.service';
+import type { HttpRequest, HttpResponse } from '../../http';
 import { TextRefinementPurpose } from '../dto/refine-text.dto';
 import { TextRefinementController } from '../text-refinement.controller';
 import { TextRefinementService } from '../text-refinement.service';
@@ -217,6 +217,33 @@ describe('Text refinement HTTP contract', () => {
     });
     expect(JSON.stringify(response.body)).not.toContain('sensitive');
   });
+  it('accepts 100000 project instruction characters when configured', async () => {
+    const get = config.get.bind(config);
+    vi.spyOn(config, 'get').mockImplementation((key) =>
+      key === 'PROJECT_INSTRUCTIONS_MAX_LENGTH' ? 100000 : get(key),
+    );
+    await post()
+      .send({
+        purpose: TextRefinementPurpose.ProjectInstructions,
+        text: 'a'.repeat(100000),
+      })
+      .expect(200);
+  });
+
+  it('returns a complete retry for a full-size project draft whose rewrite grew', async () => {
+    const text = 'a'.repeat(32_000);
+    send.mockResolvedValueOnce({
+      response: new Response(),
+      data: {
+        choices: [{ finish_reason: 'stop', message: { content: text + '!' } }],
+      },
+    });
+    await post()
+      .send({ purpose: TextRefinementPurpose.ProjectInstructions, text })
+      .expect(200, { text: 'Refined' });
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
   it('returns 502 for a truncated result', async () => {
     send.mockResolvedValue({
       response: new globalThis.Response(),
@@ -256,8 +283,8 @@ describe('Text refinement HTTP contract', () => {
     const controller = new TextRefinementController(service);
     const pending = controller.refineText(
       body,
-      req as unknown as Request,
-      res as unknown as Response,
+      req as unknown as HttpRequest,
+      res as unknown as HttpResponse,
       undefined,
     );
     res.emit('close');

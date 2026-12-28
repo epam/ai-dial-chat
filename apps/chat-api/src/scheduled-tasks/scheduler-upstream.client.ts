@@ -12,6 +12,7 @@ import {
   mapDialHttpStatus,
 } from '../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
+import { redactStackForLog } from '../common/utils/log-safe';
 import { EnvironmentVariables } from '../config/environment.config';
 import { DialClientService } from '../dial/dial-client.service';
 import type { ListScheduledTaskRunsQueryDto } from './dto/list-scheduled-task-runs-query.dto';
@@ -242,6 +243,47 @@ export class SchedulerUpstreamClient {
       return handleDialFetchError(err, context, this.logger, this.timeoutMs);
     } finally {
       clearTimeout(timeoutId);
+    }
+  }
+
+  /**
+   * Replaces a schedule and, when it was paused, pauses it again: the
+   * Scheduler re-registers the job on every `PUT`, which drops a pause. A
+   * failed re-pause leaves the applied update in place and is reported, not
+   * thrown.
+   * @param accessToken - the caller's DIAL Core token
+   * @param scheduleId - schedule to replace
+   * @param payload - full Scheduler write body
+   * @param shouldRepause - whether the schedule was paused before the write
+   */
+  async putSchedule(
+    accessToken: string,
+    scheduleId: string,
+    payload: unknown,
+    shouldRepause: boolean,
+  ): Promise<{ schedule: UpstreamScheduleResponse; repauseFailed: boolean }> {
+    const schedule = await this.request(
+      this.schedulesUrl(scheduleId),
+      'PUT',
+      accessToken,
+      `update scheduled task "${scheduleId}"`,
+      payload,
+    );
+    if (!shouldRepause) return { schedule, repauseFailed: false };
+    try {
+      await this.request(
+        this.scheduleActionUrl(scheduleId, ScheduleAction.Pause),
+        'POST',
+        accessToken,
+        `re-pause scheduled task "${scheduleId}"`,
+      );
+      return { schedule, repauseFailed: false };
+    } catch (err) {
+      this.logger.warn(
+        `Updated scheduled task "${scheduleId}" but could not pause it again; it is active.`,
+        redactStackForLog(err),
+      );
+      return { schedule, repauseFailed: true };
     }
   }
 

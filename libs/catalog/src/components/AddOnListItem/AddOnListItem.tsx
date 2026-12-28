@@ -114,8 +114,10 @@ export const AddOnListItem: FC<AddOnListItemProps> = ({
     '--cat-add-on-description': colors?.description,
   });
 
-  /* Hidden as a whole: the button is named by the item, and a badge's meaning
-     belongs in the description the host passes. */
+  /*
+   * Hidden as a whole: the button is named by the item, and a badge's meaning
+   * belongs in the description the host passes.
+   */
   const icon = (
     <span aria-hidden="true" className="relative shrink-0">
       {fileType ? (

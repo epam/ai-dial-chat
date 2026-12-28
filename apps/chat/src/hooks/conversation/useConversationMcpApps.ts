@@ -35,8 +35,10 @@ export const useConversationMcpApps = ({
   const { t } = useTranslation();
   const mcpAppCache = useMcpAppResponseCache(conversationId);
   const mcpAppHostAdapter = useMcpAppHostAdapter('fullscreen');
-  /* The MCP app canvas takes the sources panel's place at the end edge; the
-   navigation sidebar is left as the user set it. */
+  /*
+   * The MCP app canvas takes the sources panel's place at the end edge; the
+   * navigation sidebar is left as the user set it.
+   */
   const { handleClose: closeSourcesPanel } = useSourcesSidebar();
   const mcpAppCanvasLabels = useMemo(
     () => ({

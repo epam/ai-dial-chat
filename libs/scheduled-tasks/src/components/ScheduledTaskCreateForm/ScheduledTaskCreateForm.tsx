@@ -75,6 +75,7 @@ import {
   wallClockToLocalDate,
 } from '../../utils/zoned-wall-clock';
 import { ScheduledTaskBoundaryField } from '../ScheduledTaskBoundaryField/ScheduledTaskBoundaryField';
+import { ScheduledTaskBudgetField } from '../ScheduledTaskBudgetField/ScheduledTaskBudgetField';
 import { ScheduledTaskRunAtField } from '../ScheduledTaskRunAtField/ScheduledTaskRunAtField';
 import {
   buildTimezoneCssVars,
@@ -105,6 +106,7 @@ const MarkdownEditor = lazy(async () => {
 export const ScheduledTaskCreateForm: FC<ScheduledTaskCreateFormProps> = ({
   labels,
   timezone: timezoneProps,
+  budget: budgetProps,
   values,
   initialValues,
   errors,
@@ -187,10 +189,12 @@ export const ScheduledTaskCreateForm: FC<ScheduledTaskCreateFormProps> = ({
   /* Instructions are only mandatory while no skill supplies the content. */
   const isInstructionsRequired = !values.skillUrls?.length;
   const [timeBlurError, setTimeBlurError] = useState<string>();
-  /* Pinned at mount through a ref — `useMemo` is only a performance hint
+  /*
+   * Pinned at mount through a ref — `useMemo` is only a performance hint
    * React may discard, and the earliest selectable day must stay fixed for
    * the component's lifetime — the same pin `ScheduledTaskRunAtField`
-   * applies to the one-shot run-at picker. */
+   * applies to the one-shot run-at picker.
+   */
   const mountedAt = useRef(new Date()).current;
   /* The earliest selectable day is today in the task's zone, not the browser's. */
   const minDate = useMemo(() => {
@@ -293,8 +297,10 @@ export const ScheduledTaskCreateForm: FC<ScheduledTaskCreateFormProps> = ({
     onFieldChange('time', typeof value === 'string' ? value : '');
   };
 
-  /* Every recurring repeat renders the same date-only boundary pickers, so a
-   * repeat switch keeps both window boundaries. */
+  /*
+   * Every recurring repeat renders the same date-only boundary pickers, so a
+   * repeat switch keeps both window boundaries.
+   */
   const handleRepeatChange = (next: string | string[]) => {
     onFieldChange('repeat', next as ScheduledTaskRepeat);
   };
@@ -304,8 +310,10 @@ export const ScheduledTaskCreateForm: FC<ScheduledTaskCreateFormProps> = ({
     values.repeat !== ScheduledTaskRepeat.Hourly;
 
   const isCustomRepeat = values.repeat === ScheduledTaskRepeat.Custom;
-  /* Custom blocks Save until a weekday is selected, like the other
-   * required fields. */
+  /*
+   * Custom blocks Save until a weekday is selected, like the other
+   * required fields.
+   */
   const isCustomDayMissing = isCustomRepeat && !values.daysOfWeek?.length;
 
   /*
@@ -338,9 +346,11 @@ export const ScheduledTaskCreateForm: FC<ScheduledTaskCreateFormProps> = ({
 
   const handleRunAtChange = (value: string) => onFieldChange('runAt', value);
 
-  /* The Custom day row is a required multi-select: activating a day toggles
+  /*
+   * The Custom day row is a required multi-select: activating a day toggles
    * it, except the only selected day, which stays selected. The list stays
-   * sorted Monday first so equal selections compare equal. */
+   * sorted Monday first so equal selections compare equal.
+   */
   const handleCustomDayToggle = (day: string) => {
     const selectedDays = values.daysOfWeek ?? [];
     if (selectedDays.includes(day)) {
@@ -367,13 +377,17 @@ export const ScheduledTaskCreateForm: FC<ScheduledTaskCreateFormProps> = ({
     !values.modelId ||
     (!values.prompt.trim() && !values.skillUrls?.length) ||
     Boolean(errors.skillUrls) ||
-    /* An empty shown run-at blocks Save immediately, like the other required
+    /*
+     * An empty shown run-at blocks Save immediately, like the other required
      * fields — and a submit-time run-at error keeps it blocked until the host
-     * clears the error on the next run-at change. */
+     * clears the error on the next run-at change.
+     */
     (values.repeat === ScheduledTaskRepeat.OneTime &&
       (!values.runAt || Boolean(errors.runAt))) ||
-    /* An empty shown time blocks Save immediately, like the other required
-     * fields — the blur error alone would only catch it on blur or submit. */
+    /*
+     * An empty shown time blocks Save immediately, like the other required
+     * fields — the blur error alone would only catch it on blur or submit.
+     */
     (isTimeFieldShown && !values.time) ||
     isCustomDayMissing ||
     Boolean(timeError);
@@ -432,9 +446,11 @@ export const ScheduledTaskCreateForm: FC<ScheduledTaskCreateFormProps> = ({
             role="group"
             aria-label={labels.detailsSectionTitle}
             className={mergeClasses(
-              /* The column divider only makes sense side by side; below the
+              /*
+               * The column divider only makes sense side by side; below the
                * desktop breakpoint the columns stack and it would draw a
-               * stray vertical line down the Details section. */
+               * stray vertical line down the Details section.
+               */
               'flex flex-1 flex-col gap-5 py-6 desktop:border-e',
               styles.detailsColumn,
               styles.formColumn,
@@ -678,9 +694,11 @@ export const ScheduledTaskCreateForm: FC<ScheduledTaskCreateFormProps> = ({
                                   : ButtonVariant.Neutral
                               }
                               appearance={ButtonAppearance.Solid}
-                              /* 40x40px circular: the kit's Standard size
+                              /*
+                               * 40x40px circular: the kit's Standard size
                                * already gives a 40px height; the fixed
-                               * width makes the row a circle run. */
+                               * width makes the row a circle run.
+                               */
                               className="w-10 rounded-full"
                               label={day.shortLabel}
                               onClick={() => handleCustomDayToggle(day.value)}
@@ -729,9 +747,11 @@ export const ScheduledTaskCreateForm: FC<ScheduledTaskCreateFormProps> = ({
                       integer
                       min={0}
                       max={59}
-                      /* Fixed design width on the field box — `className`
+                      /*
+                       * Fixed design width on the field box — `className`
                        * would land on the inner input element, which is
-                       * `w-full` inside the box and ignores it. */
+                       * `w-full` inside the box and ignores it.
+                       */
                       wrapperClassName="w-[142px]"
                       value={values.minute ?? ''}
                       onChange={(value) =>
@@ -779,6 +799,17 @@ export const ScheduledTaskCreateForm: FC<ScheduledTaskCreateFormProps> = ({
                 </>
               )}
             </div>
+
+            {budgetProps && (
+              <ScheduledTaskBudgetField
+                id="scheduled-task-budget"
+                budget={budgetProps}
+                value={values.budget}
+                onChange={(value) => onFieldChange('budget', value)}
+                error={errors.budget}
+                disabled={isSubmitting}
+              />
+            )}
           </div>
         }
       >
@@ -799,8 +830,10 @@ export const ScheduledTaskCreateForm: FC<ScheduledTaskCreateFormProps> = ({
           {skillSelector != null ? (
             <div className="w-full max-w-[996px] min-w-0">{skillSelector}</div>
           ) : (
-            /* Always mounted so the polite region exists before the error
-               arrives; the kit region takes no space while empty. */
+            /*
+             * Always mounted so the polite region exists before the error
+             * arrives; the kit region takes no space while empty.
+             */
             <ErrorText
               announce={LiveRegionPoliteness.Polite}
               className={mergeClasses(

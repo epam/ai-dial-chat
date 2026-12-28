@@ -121,8 +121,8 @@ import {
 
 The layout is mobile-first:
 
-- On mobile, there is no visible title row (the `<h1>` stays for assistive tech and the subtitle is not shown), the toolbar keeps a standard-size search and a small sort button on one row, and cards use a single column with a 16px gap.
-- From the `desktop` breakpoint, the title row is shown, the search is large, and the grid has three columns with a 20px gap, at most 1116px wide and centred.
+- On mobile, there is no visible title row (the `<h1>` stays for assistive tech and the subtitle is not shown), the toolbar keeps a standard-size search and a small sort button on one row, and cards use a 16px gap: one column on phones, two once two 372px cards fit.
+- From the `desktop` breakpoint, the title row is shown, the search is large, and the grid fits as many cards of at least 372px as the column holds (three at a 1920px viewport) with a 20px gap. The heading, toolbar and cards share one centred column at most 1600px wide; below 372px one column takes the whole width.
 - The empty and no-results states sit at the top of the content area; loading and error states are centred in it.
 
 Only logical properties are used, so the layout follows the inherited `dir`.
@@ -158,8 +158,8 @@ Controlled New project form inside the builder-form shell: a header with a back 
 
 - **Name** is required. `validateProjectName` checks it after the field is first blurred; a host `errors.name` (for example a taken name) takes precedence, is announced as an alert, and moves focus back to the field when editable. The error is linked through `aria-describedby`. With `isNameReadOnly` (default `false`) the input gets the native `readOnly` and `disabled` attributes, so it cannot be edited and is skipped in the tab order. `onFieldChange('name', …)` is never called. `labels.nameReadOnlyHint` (default `"The project name can't be changed after creation"`) is the input's hover tooltip and renders under it as a `CaptionText` that the input's `aria-describedby` also names, keeping the explanation available on touch devices. The lib does not decide when to lock the name: the host sets the flag.
 - **Instructions** (the kit markdown editor) get a Refine with AI action when `onRefineInstructions` is supplied. The form has no description field.
-- **Context** files come from the kit `FileDropzone` (a click or a drop opens and takes the device picker) or a drag anywhere over the form. `labels.dropZoneLabel` places two link elements in its sentence: an underlined "from device" span — the whole zone opens the device picker — and, when `onPickFromFileManager` is supplied, a "file manager" button that opens the host's picker instead. `labels.dropZoneAriaLabel` names the zone's file input. `checkContextFiles` checks the optional `maxFiles` count, `maxFileBytes` and `maxTotalBytes`; each rejection, and a host `errors.context` after them, shows as the kit drop zone's `errorText` — one per line in the error color, with an error border, linked to the file input through `aria-describedby` / `aria-invalid` — and is announced. Each file renders as an `AttachmentCard` with a named remove button. When the host passes `onContextFileClick`, each card is also a button named `labels.openFileLabel(name)` (optional, defaulting to `Preview {name}`) that reports the card's `ProjectContextFile.id`, and the card whose id equals `selectedContextFileId` renders selected (`aria-pressed`); what a click opens, and where its bytes come from, is the host's decision, so the lib never loads a file. When the host passes `onContextFileDownload`, each card also shows a download button named `labels.downloadFileLabel(name)` (optional, defaulting to `Download {name}`) that reports the card's `ProjectContextFile.id`; the lib downloads nothing itself. The form shows no capacity meter.
-- **Create** is disabled while the name is invalid, the host reports `errors.name` on an editable name (the host clears it when the name changes), a refinement is pending, or `isSubmitting` is true.
+- **Context** files come from the kit `FileDropzone` (a click or a drop opens and takes the device picker) or a drag anywhere over the form. `labels.dropZoneLabel` places two link elements in its sentence: an underlined "from device" span — the whole zone opens the device picker — and, when `onPickFromFileManager` is supplied, a "file manager" button that opens the host's picker instead. `labels.dropZoneAriaLabel` names the zone's file input. Every added file first goes through `findInvalidContentFiles`, which finds a `.pdf`, `.xlsx` or `.csv` file whose first bytes do not match its extension, then through `checkContextFiles`, which rejects those first (`ContextFileRejection.InvalidContent`) and checks the optional `maxFiles` count, `maxFileBytes` and `maxTotalBytes`. When the host passes `onContextFilesRejected`, each add that rejected files calls it with one message per file (from `labels.fileRejections`, naming the file and the reason), for the host to show as notifications, and the form shows no rejection caption. Without it, the rejections show as a caption under the drop zone, one per line, until the next add — a remove does not clear them — and are announced; they never make the drop zone invalid. Only a host `errors.context` shows as the drop zone's `errorText`: in the error color, with an error border, linked to the file input through `aria-describedby` / `aria-invalid`. Each file renders as an `AttachmentCard` with a named remove button. While `errors.context` is set, the newly added (never a stored) file named by `errors.contextFileName` (`findRejectedContextFile`) renders in the card's error state, with `errors.context` as its error title, so the user sees which file to remove. When the host passes `onContextFileClick`, each card is also a button named `labels.openFileLabel(name)` (optional, defaulting to `Preview {name}`) that reports the card's `ProjectContextFile.id`, and the card whose id equals `selectedContextFileId` renders selected (`aria-pressed`); what a click opens, and where its bytes come from, is the host's decision, so the lib never loads a file. When the host passes `onContextFileDownload`, each card also shows a download button named `labels.downloadFileLabel(name)` (optional, defaulting to `Download {name}`) that reports the card's `ProjectContextFile.id`; the lib downloads nothing itself. The form shows no capacity meter.
+- **Create** is disabled while the name is invalid, the host reports `errors.name` on an editable name (the host clears it when the name changes), a host `errors.context` names a newly added file (`errors.contextFileName`) that is still in the list, a refinement is pending, or `isSubmitting` is true.
 
 The form shows no unsaved-changes dialog: leaving is the host's decision through `onBack` / `onCancel`.
 
@@ -178,6 +178,7 @@ import { cloneElement } from 'react';
   onFieldChange={(field, value) => {}}
   contextFiles={[]}
   onContextFilesChange={(files) => {}}
+  onContextFilesRejected={(messages) => {}}
   onContextFileClick={(id) => {}}
   onContextFileDownload={(id) => {}}
   selectedContextFileId={undefined}
@@ -232,6 +233,8 @@ import { cloneElement } from 'react';
         `${name}: not enough capacity left`,
       [ContextFileRejection.Duplicate]: (name) => `${name}: already added`,
       [ContextFileRejection.InvalidName]: (name) => `${name}: invalid name`,
+      [ContextFileRejection.InvalidContent]: (name) =>
+        `${name}: the file content doesn't match its format`,
     },
     filesAddedStatus: (count) => `${count} files added`,
     fileRemovedStatus: (name) => `${name} removed`,
@@ -261,6 +264,10 @@ import { cloneElement } from 'react';
 | `helperClassName` | `'dial-tiny-text'`      |
 
 ### ProjectView
+
+Use the optional `filesContent` slot to render a host-owned files section in
+Details. When omitted, the Details panel renders the built-in context cards
+with their search, preview, and download props.
 
 A project's home page: a header with back (its arrow mirrored in RTL), the name (an `<h1>`, truncated with a tooltip), a Pin button (`IconPin` with `labels.pinLabel`, or a crossed-out `IconPin` with `labels.unpinLabel` while `isPinned`, still focusable while `isPinPending`), Share and Edit buttons with icons, and a ⋮ menu with Publish, Download and Delete (each with an icon), then a Details panel — an `<aside>` headed by an `<h2>`, a 488px column on the inline end on desktop framed only by an inline-start border (a top border when stacked under the header on mobile) — with the description, the instructions rendered as markdown, and the context: a search that filters and highlights the files and announces the match count, and one `AttachmentCard` per file. The view shows no capacity meter. On mobile, Pin, Share and Edit move into the ⋮ menu; Publish remains there at every width.
 
@@ -343,7 +350,11 @@ import { ProjectView } from '@epam/ai-dial-projects';
 
 ### ProjectConversationList
 
-A project's conversations as a `<section>` named by its `<h2>` (`labels.title`; with no chats the heading is hidden and the section keeps the name through `aria-label`), with one row per item: a button named `labels.openLabel(title, authorName)` holding an `aria-hidden` status point (an outline when read, filled when unread; an item's `leading` node replaces it and an unread item then shows the dot at the row's end instead, which its `trailing` node replaces) and the title truncated with a tooltip. When `onRename` or `onDelete` is given, each row also has a ⋮ menu (`labels.moreActionsLabel(title)`) with those items — a dropdown, or on a phone a bottom sheet closed by `labels.closeLabel` (default `'Close'`) — shown on `desktop` only while the row is hovered or focused or the menu is open (always on `mobile`); without both it is read-only and rows only open. Exactly one state renders — loading, error with Retry, the empty state, or the rows — and the loading, error and empty states are a `role="status"` region. With `hasMore` and `onLoadMore`, a See more link button (`labels.loadMoreLabel`, default `'See more'`) follows the rows and is disabled while `isLoadingMore`. With `isEmptyStateShown={false}` (default `true`) an empty list renders nothing instead of the empty state. The lib loads nothing: the host passes the rows and handles the callbacks.
+Loading uses the kit's icon-and-text `SkeletonListRows` recipe, with its width
+rhythm and alternating tones. A timed crossfade reveals rows, errors or the
+empty state only after the skeleton's minimum display time finishes.
+
+A project's conversations as a `<section>` named by its `<h2>` (`labels.title`; set `isEmptyHeadingShown` to keep the heading above the empty state), with one row per item: a button named `labels.openLabel(title, authorName)` holding an `aria-hidden` status point (an outline when read, filled when unread; an item's `leading` node replaces it and an unread item then shows the dot at the row's end instead, which its `trailing` node replaces) and the title truncated with a tooltip. When `onRename` or `onDelete` is given, each row also has a ⋮ menu (`labels.moreActionsLabel(title)`) with those items — a dropdown, or on a phone a bottom sheet closed by `labels.closeLabel` (default `'Close'`) — shown on `desktop` only while the row is hovered or focused or the menu is open (always on `mobile`); without both it is read-only and rows only open. The list has a timed loading skeleton, an error with Retry, and an illustrated empty state. A live region announces loading, errors, and empty results. With `hasMore` and `onLoadMore`, a See more link button (`labels.loadMoreLabel`, default `'See more'`) follows the rows and is disabled while `isLoadingMore`. With `isEmptyStateShown={false}` (default `true`) an empty list renders nothing instead of the empty state. The lib loads nothing: the host passes the rows and handles the callbacks.
 
 ```tsx
 import { ProjectConversationList } from '@epam/ai-dial-projects';
@@ -368,8 +379,8 @@ import { ProjectConversationList } from '@epam/ai-dial-projects';
     loadingLabel: 'Loading chats',
     errorLabel: 'Could not load the chats',
     retryLabel: 'Retry',
-    emptyTitle: 'No outputs or chats yet',
-    emptyDescription: 'Your outputs and chats will appear here once started.',
+    emptyTitle: 'No chats yet',
+    emptyDescription: 'Chats from this project will appear here.',
     loadMoreLabel: 'See more',
   }}
 />;
@@ -393,7 +404,7 @@ An item with `isUnread: true` shows its title in `unreadRowTitleClassName` and a
 
 ### ProjectConversationsPanel
 
-A project's chat column for `ProjectView.mainContent`: the host's chat input (`composer`, any node), then the host's `outputs` node (any node, typically `ProjectOutputs`; nothing renders in its place when it is unset), then `ProjectConversationList`; `hasOutputs` (default `false`) tells it that `outputs` shows content, so an empty list drops its "No outputs or chats yet" state, plus the rename dialog (a labelled input seeded with the title, an inline error for an empty name, Cancel and Save buttons, Enter to save, the trimmed value sent to `onRename`) and the delete confirmation. `hasMore`, `isLoadingMore` and `onLoadMore` pass through to the list, and so do `listTypography` and `listColors` (as its `typography` and `colors`). A rename or delete dialog whose row disappears from `items` (a live refresh) closes, and focus moves to the list. Both dialogs return focus to the row's ⋮ trigger when they close; after a delete, whose row is gone, focus moves to the row now in its place, the one before it, or the list. They stay open, and cannot be closed, while the host's promise is pending, and stay open while it rejects, so the host only reports the failure. With `onGenerateTitle` (`(id) => Promise<string>`), the rename dialog also shows a sparkles button (`labels.renameWithAiLabel`, default `'Rename with AI'`) that fills the input with the returned title without saving it; a rejection shows `labels.renameWithAiError` (default `'Could not generate a name. Try again.'`), and a late answer after the dialog closed or reopened is ignored. Omitting `onGenerateTitle` hides the button. Omitting `onRename` and `onDelete` makes it read-only.
+A project's chat column for `ProjectView.mainContent`: the host's chat input (`composer`, any node), then the host's `outputs` node (any node, typically `ProjectOutputs`; nothing renders in its place when it is unset), then `ProjectConversationList`; `isEmptyHeadingShown` keeps the Chats heading above its empty state. Hosts that suppress the Chats empty state when outputs exist can use `hasOutputs` (default `false`). The panel also renders the rename dialog (a labelled input seeded with the title, an inline error for an empty name, Cancel and Save buttons, Enter to save, the trimmed value sent to `onRename`) and the delete confirmation. `hasMore`, `isLoadingMore` and `onLoadMore` pass through to the list, and so do `listTypography` and `listColors` (as its `typography` and `colors`). A rename or delete dialog whose row disappears from `items` (a live refresh) closes, and focus moves to the list. Both dialogs return focus to the row's ⋮ trigger when they close; after a delete, whose row is gone, focus moves to the row now in its place, the one before it, or the list. They stay open, and cannot be closed, while the host's promise is pending, and stay open while it rejects, so the host only reports the failure. With `onGenerateTitle` (`(id) => Promise<string>`), the rename dialog also shows a sparkles button (`labels.renameWithAiLabel`, default `'Rename with AI'`) that fills the input with the returned title without saving it; a rejection shows `labels.renameWithAiError` (default `'Could not generate a name. Try again.'`), and a late answer after the dialog closed or reopened is ignored. Omitting `onGenerateTitle` hides the button. Omitting `onRename` and `onDelete` makes it read-only.
 
 ```tsx
 import { ProjectConversationsPanel } from '@epam/ai-dial-projects';
@@ -417,8 +428,8 @@ import { ProjectConversationsPanel } from '@epam/ai-dial-projects';
       loadingLabel: 'Loading chats',
       errorLabel: 'Could not load the chats',
       retryLabel: 'Retry',
-      emptyTitle: 'No outputs or chats yet',
-      emptyDescription: 'Your outputs and chats will appear here once started.',
+      emptyTitle: 'No chats yet',
+      emptyDescription: 'Chats from this project will appear here.',
     },
     renameTitle: 'Rename chat',
     renameInputLabel: 'Chat name',
@@ -440,10 +451,11 @@ A project's outputs, the files the agents of its chats saved under the project's
 - **Layout.** A `<section>` named by its `<h2>` (`labels.title`, default `'Outputs'`), then one `AttachmentCard` per item: the same 100×100 file cards as the Details panel's context, with the name and the type icon.
 - **Preview row.** The first `previewLimit` items (default `6`) render in one row that scrolls horizontally inside its column at every width, so the page itself never scrolls sideways.
 - **See all.** When there are more items, a See all link (`labels.seeAllLabel(count)`, default `` `See all (${count})` ``, with `aria-expanded` and `aria-controls`) expands the section in place into a wrapping grid of every item. Show less (`labels.showLessLabel`, default `'Show less'`) collapses it again. A new `items` array keeps the expanded state.
-- **Opening.** Activating a card calls `onOpenOutput` with the file name. The card whose name equals `selectedOutputName` renders selected (`aria-pressed`). Each card is named `labels.openOutputLabel(name)` (default `` `Preview ${name}` ``).
-- **Read-only.** The section offers no rename, delete or upload action. The lib downloads and opens nothing; the host decides.
-- **Empty.** When `items` is empty and `hasError` is `false`, it renders no section, only an empty visually hidden live region, so render it unconditionally and let it decide.
-- **Error.** `hasError` shows `labels.errorLabel` (default `'Could not load outputs'`), announced through that always-mounted live region, plus a Retry button (`labels.retryLabel`, default `'Retry'`) when `onRetry` is set. When `hasError` clears after Retry, focus moves to the section heading.
+- **Identity and opening.** `name` is the displayed filename; optional `id` is opaque identity (defaults to `name`) used for keys and `onOpenOutput`. `selectedOutputName` selects by that same identity (`aria-pressed`), retaining the existing prop name and name-only fallback. Equal filenames can have distinct ids. Each card is named `labels.openOutputLabel(name, id?)` (default `` `Preview ${name}` ``); the host may include identity context in that accessible label without changing visible names.
+- **Downloading.** When `onDownloadOutput` is set, each card shows a download button named `labels.downloadOutputLabel(name, id?)` (default `` `Download ${name}` ``) that calls `onDownloadOutput` with the card's identity (`id ?? name`) without opening the file.
+- **Read-only.** The section offers no rename, delete or upload action. The lib downloads and opens nothing itself; the host decides.
+- **Loading and empty states.** Pass the request flag as `isLoading` to show the timed card skeleton. Its minimum display time and crossfade apply to successful, empty and failed reads. Enable `isEmptyStateShown` to render the Outputs heading and illustrated empty state after an empty read. Set `labels.loadingLabel`, `labels.emptyTitle`, and `labels.emptyDescription` for translations. The empty section is hidden by default.
+- **Error.** Once the loading skeleton finishes, `hasError` shows `labels.errorLabel` (default `'Could not load outputs'`), announced through that always-mounted live region, plus a Retry button (`labels.retryLabel`, default `'Retry'`) when `onRetry` is set. Retry moves focus to the persistent section heading during loading. After the timed loading state ends, success keeps focus on that heading and failure returns it to Retry, unless the user has already moved focus elsewhere.
 
 ```tsx
 import { ProjectOutputs } from '@epam/ai-dial-projects';
@@ -451,16 +463,18 @@ import { ProjectOutputs } from '@epam/ai-dial-projects';
 <ProjectOutputs
   items={[
     { name: 'summary.md', contentType: 'text/markdown' },
-    { name: 'report.pdf', contentType: 'application/pdf' },
+    { id: 'output-2', name: 'report.pdf', contentType: 'application/pdf' },
   ]}
-  onOpenOutput={(name) => {}}
-  selectedOutputName={undefined}
+  onOpenOutput={(id) => {}}
+  onDownloadOutput={(id) => {}}
+  selectedOutputName="output-2"
   previewLimit={6}
   labels={{
     title: 'Outputs',
     seeAllLabel: (count) => `See all (${count})`,
     showLessLabel: 'Show less',
     openOutputLabel: (name) => `Preview ${name}`,
+    downloadOutputLabel: (name) => `Download ${name}`,
     errorLabel: 'Could not load outputs',
     retryLabel: 'Retry',
   }}
@@ -518,26 +532,39 @@ validateProjectName('Q4/launch'); // ProjectNameError.InvalidCharacters
 
 ### isProjectInstructionsTooLong
 
-Returns whether Instructions exceed `PROJECT_INSTRUCTIONS_MAX_LENGTH` (32000 Unicode code points, the BFF limit). `ProjectCreateForm` uses it to mark the editor invalid, show `labels.instructionsTooLongError` (default `Use 32000 characters or fewer.`) and disable submit.
+Returns whether Instructions exceed the optional second argument in Unicode code points. The default is `PROJECT_INSTRUCTIONS_MAX_LENGTH` (32000). Pass `instructionsMaxLength` to `ProjectCreateForm` to override the default for both validation and error messages. `ProjectCreateForm` uses it to mark the editor invalid, show `labels.instructionsTooLongError` (default `Use 32000 characters or fewer.`) and disable submit.
 
 ```ts
 import { isProjectInstructionsTooLong } from '@epam/ai-dial-projects';
 
 isProjectInstructionsTooLong('a'.repeat(32001)); // true
+isProjectInstructionsTooLong('a'.repeat(32001), 100000); // false
 ```
 
 ### checkContextFiles
 
-Splits incoming `File`s into staged `Attachment`s to append and `{ name, reason }` rejections, against the files already present — stored or newly added: an allowed extension, the per-file limit, the running total, a unique name and a valid name. `getContextFilesSize` sums the bytes of every context file (a stored file's `size`, an added file's `File.size`), `isStoredContextFile` tells a `StoredProjectContextFile` from an added `Attachment`, and `filterContextFileItems` keeps the files whose name contains a trimmed query.
+Splits incoming `File`s into staged `Attachment`s to append and `{ name, reason }` rejections, against the files already present — stored or newly added: an allowed extension, the per-file limit, the running total, a unique name and a valid name. The optional `invalidContent` set holds the files a content check failed: each is rejected with `ContextFileRejection.InvalidContent` before any other rule, in drop order, and uses up none of the count or capacity. `getContextFilesSize` sums the bytes of every context file (a stored file's `size`, an added file's `File.size`), `isStoredContextFile` tells a `StoredProjectContextFile` from an added `Attachment`, `findRejectedContextFile(files, errors)` returns the newly added file a host `errors.context` names through `errors.contextFileName` while it is still listed (the form marks that card and disables Create; `useProjectDraft` in `@epam/ai-dial-chat-hooks` keeps the error until it is gone), and `filterContextFileItems` keeps the files whose name contains a trimmed query.
 
 ```ts
 import { checkContextFiles } from '@epam/ai-dial-projects';
 
+const invalidContent = new Set(await findInvalidContentFiles(files));
 const { accepted, rejected } = checkContextFiles(files, contextFiles, {
   allowedExtensions: ['csv', 'pdf', 'xlsx'],
   maxFileBytes: 1048576,
   maxTotalBytes: 10485760,
+  invalidContent,
 });
+```
+
+### findInvalidContentFiles
+
+Resolves to the incoming files, in input order, whose first bytes do not match their extension: a `.pdf` must start with `%PDF-`, an `.xlsx` with the ZIP header `PK\x03\x04`, and a `.csv` must have no NUL byte in its first 8 KiB (an empty CSV passes). It reads at most the first 8 KiB of each file. Any other extension passes, and a file that cannot be read counts as invalid. These are the rules the DIAL Chat BFF applies on create and save. `ProjectCreateForm` runs it first and passes the result to `checkContextFiles` as `invalidContent`.
+
+```ts
+import { findInvalidContentFiles } from '@epam/ai-dial-projects';
+
+const invalid = await findInvalidContentFiles(files);
 ```
 
 ## Enums
@@ -556,7 +583,7 @@ Why a name was rejected: `Required` (`'required'`), `InvalidCharacters` (`'inval
 
 ### ContextFileRejection
 
-Why a context file was not added: `TooManyFiles` (`'too-many-files'`), `UnsupportedType` (`'unsupported-type'`), `TooLarge` (`'too-large'`), `CapacityExceeded` (`'capacity-exceeded'`), `Duplicate` (`'duplicate'`), `InvalidName` (`'invalid-name'`).
+Why a context file was not added: `TooManyFiles` (`'too-many-files'`), `UnsupportedType` (`'unsupported-type'`), `TooLarge` (`'too-large'`), `CapacityExceeded` (`'capacity-exceeded'`), `Duplicate` (`'duplicate'`), `InvalidName` (`'invalid-name'`), `InvalidContent` (`'invalid-content'`).
 
 ## Types
 
@@ -565,18 +592,18 @@ Why a context file was not added: `TooManyFiles` (`'too-many-files'`), `Unsuppor
 - `ProjectsProps` — the props of `Projects`.
 - `ProjectsStyles`, `ProjectsColors`, `ProjectsTypography` — style overrides.
 - `ProjectCreateFormValues` — `{ name, instructions }`.
-- `ProjectCreateFormErrors` — `{ name?, context? }`, host-supplied errors.
-- `ProjectCreateFormLabels` — every string of the form, including the `nameErrors` and `fileRejections` maps.
+- `ProjectCreateFormErrors` — `{ name?, context?, contextFileName? }`, host-supplied errors; `contextFileName` names the file `context` is about.
+- `ProjectCreateFormLabels` — every string of the form, including the `nameErrors` and `fileRejections` maps; `fileRejections` may omit `TooManyFiles` (default `${name}: too many context files`) and `InvalidContent` (default `${name}: the file content doesn't match its format`).
 - `ProjectDropZoneLinks` — `{ fromDevice, fileManager? }`, the link elements `labels.dropZoneLabel` places in its sentence.
 - `ProjectCreateFormProps` — the props of `ProjectCreateForm`.
 - `ProjectCreateFormStyles`, `ProjectCreateFormColors`, `ProjectCreateFormTypography` — style overrides.
-- `ContextFileLimits`, `ContextFileCheck`, `RejectedContextFile` — the input and result of `checkContextFiles`.
+- `ContextFileLimits`, `ContextFileCheckOptions`, `ContextFileCheck`, `RejectedContextFile` — the input and result of `checkContextFiles`; `ContextFileCheckOptions` adds the optional `invalidContent` set to the limits.
 - `ProjectContextFile` — `Attachment | StoredProjectContextFile`, the type of `ProjectCreateForm`'s `contextFiles`; `StoredProjectContextFile` is a file already in the project (`size`, `isStored: true`, no `File`), so the same form edits a project.
 - `ProjectViewProps`, `ProjectViewLabels`, `ProjectViewModel`, `ProjectContextFileItem` — the props, strings and content of `ProjectView`.
 - `ProjectViewStyles`, `ProjectViewColors`, `ProjectViewTypography` — style overrides of `ProjectView`.
 - `ProjectConversationListProps`, `ProjectConversationListItem`, `ProjectConversationListLabels`, `ProjectConversationListTypography`, `ProjectConversationListColors` — the props, rows, strings, typography and colours of `ProjectConversationList`.
 - `ProjectConversationsPanelProps`, `ProjectConversationsPanelLabels` — the props and strings of `ProjectConversationsPanel`.
-- `ProjectOutputsProps`, `ProjectOutputItem`, `ProjectOutputsLabels` — the props, cards (`{ name, contentType }`) and strings of `ProjectOutputs`.
+- `ProjectOutputsProps`, `ProjectOutputItem`, `ProjectOutputsLabels` — the props, cards (`{ id?, name, contentType }`) and strings of `ProjectOutputs`.
 - `ProjectOutputsStyles`, `ProjectOutputsColors`, `ProjectOutputsTypography` — style overrides of `ProjectOutputs`.
 - `ProjectChatHeaderProps` — the props of `ProjectChatHeader`.
 

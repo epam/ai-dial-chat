@@ -125,9 +125,11 @@ export const useManageActions = ({
       });
     }
     if (!isPublishInActionRow && shouldShowUnpublish) {
-      /* Not `danger`: unpublishing removes a published copy but destroys
+      /*
+       * Not `danger`: unpublishing removes a published copy but destroys
        * nothing the owner holds — the source item is untouched and can be
-       * published again — so it sits with Edit/Download/Publish. */
+       * published again — so it sits with Edit/Download/Publish.
+       */
       items.push({
         key: 'unpublish',
         label: texts?.unpublishLabel ?? 'Unpublish',
@@ -137,8 +139,10 @@ export const useManageActions = ({
       });
     }
     if (shouldShowRepairAction) {
-      /* Not `danger`: the item survives and everyone can sign in again; the
-       * confirmation says that users have to sign in again. */
+      /*
+       * Not `danger`: the item survives and everyone can sign in again; the
+       * confirmation says that users have to sign in again.
+       */
       items.push({
         key: 'repair',
         label: texts?.repairActionLabel ?? 'Repair',
@@ -171,8 +175,10 @@ export const useManageActions = ({
         onClick: handleUnshare,
       });
     }
-    /* Last, and after the access actions: the destructive entry closes the
-     * menu so it is never the neighbour of something a misclick can reach. */
+    /*
+     * Last, and after the access actions: the destructive entry closes the
+     * menu so it is never the neighbour of something a misclick can reach.
+     */
     if (shouldShowDeleteAction) {
       items.push({
         key: 'delete',

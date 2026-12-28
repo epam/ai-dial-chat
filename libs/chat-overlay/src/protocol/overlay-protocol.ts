@@ -322,12 +322,78 @@ export enum OverlayRequestErrorCode {
   RequestExecutionFailed = 'REQUEST_EXECUTION_FAILED',
 }
 
+/** Why one part of a request payload was refused. */
+export enum OverlayPayloadIssueReason {
+  /** A value that must be a plain object is something else. */
+  NotAnObject = 'NOT_AN_OBJECT',
+  /** A key the contract does not define. */
+  UnknownField = 'UNKNOWN_FIELD',
+  /** The serialized value exceeds its byte limit. */
+  TooLarge = 'TOO_LARGE',
+  /** A map has more entries than its limit allows. */
+  TooManyEntries = 'TOO_MANY_ENTRIES',
+  /** A token name outside the overridable colour families or their name grammar. */
+  TokenNotAllowed = 'TOKEN_NOT_ALLOWED',
+  /** A token value that is not an accepted colour value. */
+  InvalidColor = 'INVALID_COLOR',
+  /** A celebration pack reference that breaks the event id, pack id or version grammar. */
+  InvalidPackRef = 'INVALID_PACK_REF',
+}
+
+/** One refused part of a request payload, located by path; never carries the refused value. */
+export interface OverlayPayloadIssue {
+  /** Dotted key path from the payload field, e.g. `appearance.tokens.bg-layer-base`; an unsafe key is written as its index, e.g. `appearance.tokens[2]`. */
+  path: string;
+  /** Why that part was refused. */
+  reason: OverlayPayloadIssueReason;
+}
+
 /** Structured failure returned for an overlay request. */
 export interface OverlayRequestError {
   /** Stable code suitable for programmatic handling. */
   code: OverlayRequestErrorCode;
   /** Human-readable explanation suitable for logs and diagnostics. */
   message: string;
+  /** What failed, present only with `INVALID_PAYLOAD`. */
+  issues?: OverlayPayloadIssue[];
+}
+
+/** Colour-token families an embedding host may override through `OverlayAppearance.tokens`. */
+export enum OverlayAppearanceTokenFamily {
+  /** Background tokens, e.g. `bg-layer-base`. */
+  Bg = 'bg-',
+  /** Text tokens, e.g. `text-primary`. */
+  Text = 'text-',
+  /** Stroke and border tokens, e.g. `stroke-accent`. */
+  Stroke = 'stroke-',
+}
+
+/**
+ * A registered celebration pack version. Its grammar matches the chat BFF's
+ * theme catalog bindings (`THEME_PACK_ID_PATTERN`, `THEME_PACK_VERSION_PATTERN`).
+ */
+export interface OverlayAppearancePackRef {
+  /** Pack id: lowercase kebab-case, at most 64 characters. */
+  packId: string;
+  /** Strict semver without pre-release or build metadata, e.g. `1.0.0`. */
+  version: string;
+}
+
+/** Host appearance overrides for the embedded app: colour tokens and celebration pack references only. */
+export interface OverlayAppearance {
+  /** Colour-token name without the `--` prefix → colour value; names start with an `OverlayAppearanceTokenFamily`. */
+  tokens?: Record<string, string>;
+  /** Celebration event id → the pack version to prefer for that event. */
+  celebrationPacks?: Record<string, OverlayAppearancePackRef>;
+}
+
+/** Appearance contract version this protocol defines. */
+export const OVERLAY_APPEARANCE_CAPABILITY_VERSION = 1;
+
+/** Optional protocol features the embedded app supports, as advertised in `SET_OVERLAY_OPTIONS/RESPONSE`. */
+export interface OverlayCapabilities {
+  /** Highest `appearance` contract version the app accepts; absent when it does not support `appearance`. */
+  appearance?: number;
 }
 
 /** Settled outcome of an agent execution stage carried over the protocol. */
@@ -420,6 +486,13 @@ export interface ChatOverlayOptions {
   enabledFeatures?: OverlayFeature[];
   /** Theme name applied to the embedded app. */
   theme?: string;
+  /**
+   * Appearance overrides applied over the theme by an app that advertises the
+   * `appearance` capability; `null` clears them. Ignored by older apps.
+   */
+  appearance?: OverlayAppearance | null;
+  /** Called when the app rejects the handshake's `appearance`; the overlay then continues without it. */
+  onAppearanceRejected?: (error: OverlayRequestError) => void;
   /** Deployment/model id to select in the embedded app. */
   modelId?: string;
   /** Conversation id the embedded app should load and display. */
@@ -444,6 +517,8 @@ export interface SetOverlayOptionsPayload {
   hostDomain: string;
   /** Theme name to apply, if provided. */
   theme?: string;
+  /** Appearance overrides: absent keeps the current ones, `null` clears them, an object replaces them all. */
+  appearance?: OverlayAppearance | null;
   /** Deployment/model id to select, if provided. */
   modelId?: string;
   /** Conversation id to navigate to and load, if provided. */
@@ -539,6 +614,8 @@ export interface SetTemperatureResponse {
 export interface SetOverlayOptionsResponse {
   /** Whether the supplied options were applied (`false` only signals a fallback, never a thrown error). */
   applied: boolean;
+  /** Optional features the app supports; absent from apps that predate capability advertisement. */
+  capabilities?: OverlayCapabilities;
 }
 
 /** Response payload of a `GET_CONVERSATIONS` request. */

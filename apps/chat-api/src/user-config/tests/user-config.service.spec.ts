@@ -103,7 +103,7 @@ const getUploadedConfig = async (uploadSpy: ReturnType<typeof vi.spyOn>) => {
   return JSON.parse(await file.text()) as unknown;
 };
 
-/* Stored v2 shape — predates the `prompts`, `skills` and `projects` sections entirely. */
+/* Stored v2 shape — predates the `prompts`, `skills`, `projects` sections entirely. */
 const v2Config = (
   overrides?: Partial<UserConfig>,
 ): Omit<UserConfig, 'prompts' | 'skills' | 'projects'> => ({
@@ -188,6 +188,52 @@ describe('migrateConfig', () => {
     });
     expect(migrateConfig(stored, 'bucket')).toEqual(stored);
   });
+
+  it('leaves a file without chat and scheduler without them', () => {
+    const migrated = migrateConfig(v7Config(), 'bucket');
+
+    expect(migrated).not.toHaveProperty('chat');
+    expect(migrated).not.toHaveProperty('scheduler');
+  });
+
+  it('keeps stored budgets and every other sub-key of chat and scheduler', () => {
+    const stored = v7Config({
+      chat: { budget: 'ORG/personal', other: 1 },
+      scheduler: { budget: 'PRJ/team-a', retries: 2 },
+    });
+
+    const migrated = migrateConfig(stored, 'bucket');
+
+    expect(migrated.chat).toEqual({ budget: 'ORG/personal', other: 1 });
+    expect(migrated.scheduler).toEqual({ budget: 'PRJ/team-a', retries: 2 });
+  });
+
+  it('drops a budget that is not a string and keeps the other sub-keys', () => {
+    const migrated = migrateConfig(
+      {
+        ...v7Config(),
+        chat: { budget: 7 },
+        scheduler: { budget: null, retries: 2 },
+      },
+      'bucket',
+    );
+
+    expect(migrated.chat).toEqual({});
+    expect(migrated.scheduler).toEqual({ retries: 2 });
+  });
+
+  it.each([null, 'text', 7, ['a']])(
+    'drops a chat or scheduler value that is not an object: %j',
+    (value) => {
+      const migrated = migrateConfig(
+        { ...v7Config(), chat: value, scheduler: value },
+        'bucket',
+      );
+
+      expect(migrated).not.toHaveProperty('chat');
+      expect(migrated).not.toHaveProperty('scheduler');
+    },
+  );
 
   it('keeps top-level keys a newer version wrote, so a rollback does not drop them', () => {
     const stored = {
@@ -1485,6 +1531,152 @@ describe('UserConfigService', () => {
         'dep-a',
         'dep-b',
       ]);
+    });
+  });
+
+  describe('updateBudgets', () => {
+    const arrange = (stored: unknown) => {
+      makeSingleDownloadSpy(service, {
+        ok: true,
+        body: JSON.stringify(stored),
+      });
+      return makeUploadSpy(service);
+    };
+
+    it('does not rewrite a file without the objects just by reading it', async () => {
+      const uploadSpy = arrange(v7Config());
+
+      const config = await service.readConfig('token', 'bucket');
+
+      expect(config.chat).toBeUndefined();
+      expect(config.scheduler).toBeUndefined();
+      expect(uploadSpy).not.toHaveBeenCalled();
+    });
+
+    it('creates the object for a value and leaves every other field unchanged', async () => {
+      const stored = v7Config({
+        conversations: { pinnedIds: ['conv-1'] },
+        deployments: { installed: ['dep-a'], selectedId: 'gpt-4o' },
+      });
+      const uploadSpy = arrange(stored);
+
+      const result = await service.updateBudgets(
+        { chat: 'ORG/personal' },
+        'token',
+        'bucket',
+      );
+
+      expect(result).toEqual({ chat: 'ORG/personal', scheduler: null });
+      const uploaded = (await getUploadedConfig(uploadSpy)) as UserConfig;
+      expect(uploaded).toEqual({ ...stored, chat: { budget: 'ORG/personal' } });
+      expect(uploaded).not.toHaveProperty('scheduler');
+    });
+
+    it('leaves a field that is not given unchanged', async () => {
+      const uploadSpy = arrange(
+        v7Config({ scheduler: { budget: 'PRJ/team-a' } }),
+      );
+
+      const result = await service.updateBudgets(
+        { chat: 'ORG/personal' },
+        'token',
+        'bucket',
+      );
+
+      expect(result).toEqual({
+        chat: 'ORG/personal',
+        scheduler: 'PRJ/team-a',
+      });
+      const uploaded = (await getUploadedConfig(uploadSpy)) as UserConfig;
+      expect(uploaded.scheduler).toEqual({ budget: 'PRJ/team-a' });
+    });
+
+    it('keeps the other sub-keys of scheduler when setting a budget', async () => {
+      const uploadSpy = arrange(
+        v7Config({ scheduler: { budget: 'PRJ/team-a', retries: 2 } }),
+      );
+
+      await service.updateBudgets(
+        { scheduler: 'ORG/personal' },
+        'token',
+        'bucket',
+      );
+
+      expect(
+        ((await getUploadedConfig(uploadSpy)) as UserConfig).scheduler,
+      ).toEqual({ budget: 'ORG/personal', retries: 2 });
+    });
+
+    it('keeps the other sub-keys of scheduler when clearing the budget', async () => {
+      const uploadSpy = arrange(
+        v7Config({ scheduler: { budget: 'ORG/personal', retries: 2 } }),
+      );
+
+      const result = await service.updateBudgets(
+        { scheduler: null },
+        'token',
+        'bucket',
+      );
+
+      expect(result.scheduler).toBeNull();
+      expect(
+        ((await getUploadedConfig(uploadSpy)) as UserConfig).scheduler,
+      ).toEqual({ retries: 2 });
+    });
+
+    it('removes the budget key on null and does not create an object that is missing', async () => {
+      const uploadSpy = arrange(v7Config({ chat: { budget: 'ORG/personal' } }));
+
+      const result = await service.updateBudgets(
+        { chat: null, scheduler: null },
+        'token',
+        'bucket',
+      );
+
+      expect(result).toEqual({ chat: null, scheduler: null });
+      const uploaded = (await getUploadedConfig(uploadSpy)) as UserConfig;
+      expect(uploaded.chat).not.toHaveProperty('budget');
+      expect(uploaded).not.toHaveProperty('scheduler');
+    });
+
+    it('keeps an unknown top-level key', async () => {
+      const uploadSpy = arrange({
+        ...v7Config(),
+        workflow: { mode: 'x' },
+      });
+
+      await service.updateBudgets({ chat: 'ORG/personal' }, 'token', 'bucket');
+
+      expect(await getUploadedConfig(uploadSpy)).toMatchObject({
+        workflow: { mode: 'x' },
+      });
+    });
+
+    it('rejects with the mapped error when DIAL Core fails the write', async () => {
+      arrange(v7Config());
+      vi.mocked(handleDialSdkError).mockImplementation(() => {
+        throw new Error('write failed');
+      });
+      makeUploadSpy(service, { error: { status: 503 }, status: 503 });
+
+      await expect(
+        service.updateBudgets({ chat: 'ORG/personal' }, 'token', 'bucket'),
+      ).rejects.toThrow('write failed');
+    });
+
+    it('does not write when the read fails', async () => {
+      vi.mocked(handleDialSdkError).mockImplementation(() => {
+        throw new Error('DIAL Core 503');
+      });
+      makeDownloadSpy(service, [
+        { path: '.client_data/.user-config.json', ok: false, status: 503 },
+      ]);
+      const uploadSpy = makeUploadSpy(service);
+
+      await expect(
+        service.updateBudgets({ chat: 'ORG/personal' }, 'token', 'bucket'),
+      ).rejects.toThrow('DIAL Core 503');
+      expect(uploadSpy).not.toHaveBeenCalled();
     });
   });
 });

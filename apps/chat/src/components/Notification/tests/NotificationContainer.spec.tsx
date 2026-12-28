@@ -144,9 +144,11 @@ describe('NotificationContainer', () => {
   });
 
   describe('scrolling the stack', () => {
-    /* jsdom has no layout, so stub an overflowing stack's scroll metrics.
-       Call it after render(), so the mount effect runs on unstubbed metrics
-       and a test can only pass on the change it makes. */
+    /*
+     * jsdom has no layout, so stub an overflowing stack's scroll metrics.
+     * Call it after render(), so the mount effect runs on unstubbed metrics
+     * and a test can only pass on the change it makes.
+     */
     const stubScrollMetrics = (stack: HTMLElement) => {
       let scrollTop = 0;
       Object.defineProperty(stack, 'scrollHeight', {
@@ -403,8 +405,10 @@ describe('NotificationContainer — Request ID row and Copy control', () => {
     expect(
       await screen.findByText('notification.requestId.copiedStatus'),
     ).toBeTruthy();
-    /* The copy announcement is its own `status` region, so count notification
-     * bodies rather than roles to assert no second notification was pushed. */
+    /*
+     * The copy announcement is its own `status` region, so count notification
+     * bodies rather than roles to assert no second notification was pushed.
+     */
     expect(screen.getAllByText('Test message')).toHaveLength(1);
   });
 

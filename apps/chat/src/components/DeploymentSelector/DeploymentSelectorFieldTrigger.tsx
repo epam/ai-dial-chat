@@ -69,10 +69,12 @@ const DeploymentSelectorFieldTrigger: FC<Props> = ({
 }) => {
   const { t } = useTranslation();
   const isPhone = useIsPhone();
-  /* One open state shared by both presentations (only one is ever mounted).
+  /*
+   * One open state shared by both presentations (only one is ever mounted).
    * Crossing the breakpoint while open — device rotation — intentionally
    * keeps it open: the picker continues in the other presentation instead
-   * of dismissing the user mid-selection. */
+   * of dismissing the user mid-selection.
+   */
   const [isOpen, setIsOpen] = useState(false);
 
   const {

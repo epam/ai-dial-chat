@@ -169,9 +169,11 @@ export const useMessageSelectionReply = ({
         dismiss();
         return;
       }
-      /* Inline controls (citations, annotations, code actions) may sit inside
+      /*
+       * Inline controls (citations, annotations, code actions) may sit inside
        * a prose selection. Require selected message text outside controls,
-       * rather than rejecting the entire range for intersecting one. */
+       * rather than rejecting the entire range for intersecting one.
+       */
       const selectedContent = range.cloneContents();
       selectedContent
         .querySelectorAll(EXCLUDED)

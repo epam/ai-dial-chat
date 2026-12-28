@@ -483,8 +483,10 @@ describe('DeploymentsDetailsService', () => {
           }),
         );
 
-      /* Distinct deployment ids so the second call does not hit the
-       * details cache and actually exercises the non-boolean branch. */
+      /*
+       * Distinct deployment ids so the second call does not hit the
+       * details cache and actually exercises the non-boolean branch.
+       */
       const withoutFlag = await service.getDeploymentDetails(
         'user1',
         'applications/my-app',

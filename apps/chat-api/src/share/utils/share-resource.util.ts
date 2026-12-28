@@ -336,10 +336,12 @@ export const collectApplicationPromptResourceUrls = (
     // Normalize before dedup so encoded/decoded variants collapse to one entry.
     const normalizedUrl = toShareResourceUrl(resourceUrl);
 
-    // Drop `..` traversal segments. Decode the full url before splitting so a
-    // `%2F`-encoded slash (e.g. `..%2F..%2Fother`) can't hide a `..` segment
-    // from the check — `encodeDialResourcePath` decodes each segment but splits
-    // on `/` first, so `%2F` inside a segment survives as a literal.
+    /*
+     * Drop `..` traversal segments. Decode the full url before splitting so a
+     * `%2F`-encoded slash (e.g. `..%2F..%2Fother`) can't hide a `..` segment
+     * from the check — `encodeDialResourcePath` decodes each segment but splits
+     * on `/` first, so `%2F` inside a segment survives as a literal.
+     */
     if (safeDecodeURIComponent(normalizedUrl).split('/').includes('..'))
       continue;
 

@@ -207,8 +207,10 @@ try {
       `export { useExternalServiceLogin } from '@epam/ai-dial-chat-hooks/external-services';`,
       `export { useHtmlTagAnnotationGroups } from '@epam/ai-dial-quotations';`,
       `export { toConversationTransferQueueItems } from '@epam/ai-dial-chat-shared';`,
-      // Each package's README documents this import as the required setup
-      // step — the fixture must do it too, or its CSS never reaches the build.
+      /*
+       * Each package's README documents this import as the required setup
+       * step — the fixture must do it too, or its CSS never reaches the build.
+       */
       `import '@epam/ai-dial-skills/styles.css';`,
       `import '@epam/ai-dial-prompts/styles.css';`,
       `export * from '@epam/ai-dial-skills';`,
@@ -248,9 +250,7 @@ try {
     const outputFiles = readdirSync(outDir);
     const mainChunkName = path.basename(bundle.bundlePath);
 
-    // -------------------------------------------------------------------
     // Required CSS: both packages' ./styles.css must reach the build.
-    // -------------------------------------------------------------------
     const cssFiles = outputFiles.filter((file) => file.endsWith('.css'));
     if (cssFiles.length === 0) {
       fail('The bundle emitted no stylesheet.');
@@ -270,18 +270,18 @@ try {
       }
     }
 
-    // -------------------------------------------------------------------
-    // Feature loading boundary: PromptParametersPopup must live in a chunk
-    // the main chunk only reaches through a dynamic import(), and nothing
-    // the main chunk loads eagerly (itself plus its static-import closure,
-    // which includes shared chunks such as the one carrying
-    // @epam/ai-dial-catalog) may bundle AG Grid.
-    //
-    // The check deliberately does not require AG Grid to appear in the lazy
-    // chunk: the popup only uses AppIdentity/ContentTab/DeploymentSize from
-    // @epam/ai-dial-catalog, so a bundler that tree-shakes the unused
-    // ListView correctly (rolldown >= 1.2) emits no AG Grid anywhere.
-    // -------------------------------------------------------------------
+    /*
+     * Feature loading boundary: PromptParametersPopup must live in a chunk
+     * the main chunk only reaches through a dynamic import(), and nothing
+     * the main chunk loads eagerly (itself plus its static-import closure,
+     * which includes shared chunks such as the one carrying
+     * @epam/ai-dial-catalog) may bundle AG Grid.
+     *
+     * The check deliberately does not require AG Grid to appear in the lazy
+     * chunk: the popup only uses AppIdentity/ContentTab/DeploymentSize from
+     * @epam/ai-dial-catalog, so a bundler that tree-shakes the unused
+     * ListView correctly (rolldown >= 1.2) emits no AG Grid anywhere.
+     */
     const AG_GRID_MARKER = 'ag-grid-community';
     const readChunk = (file) => readFileSync(path.join(outDir, file), 'utf-8');
     const relativeSpecifiers = (source, pattern) =>

@@ -122,8 +122,10 @@ export class FilesBatchOperationsService {
       return { success: false, error: expandFailedError };
     }
 
-    /* Children run one at a time so a large folder does not open one DIAL
-     * Core request per file at once (see the file-manager-copy-move spec). */
+    /*
+     * Children run one at a time so a large folder does not open one DIAL
+     * Core request per file at once (see the file-manager-copy-move spec).
+     */
     const childResults: TChildResult[] = [];
     for (const child of children) {
       childResults.push(await runChild(child));
@@ -452,8 +454,10 @@ export class FilesBatchOperationsService {
       ? destFolderPath
       : `${destFolderPath}/`;
 
-    /* Moving a folder into itself or one of its subfolders would nest every
-       child one level deeper and break links to their old paths. */
+    /*
+     * Moving a folder into itself or one of its subfolders would nest every
+     * child one level deeper and break links to their old paths.
+     */
     if (strategy.rejectsNestedDestination && destPrefix.startsWith(srcPrefix)) {
       this.logger.warn(
         `${strategy.logName}FolderItem rejected: destination inside source, bucket=${bucket}, sourcePath=${sourceFolderPath}, destPath=${destFolderPath}`,

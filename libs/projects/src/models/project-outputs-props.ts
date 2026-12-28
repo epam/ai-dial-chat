@@ -1,6 +1,8 @@
 /** One output of a project, as the {@link ProjectOutputs} section renders it. */
 export interface ProjectOutputItem {
-  /** File name; also the card's id. */
+  /** Opaque card identity, used for keys and activation; defaults to `name`. */
+  id?: string;
+  /** File name shown on the card. */
   name: string;
   /** MIME type, used for the card's type icon; empty when unknown. */
   contentType: string;
@@ -14,12 +16,20 @@ export interface ProjectOutputsLabels {
   seeAllLabel?: (count: number) => string;
   /** Label of the action that returns to the preview row. Defaults to `'Show less'`. */
   showLessLabel?: string;
-  /** Accessible name of an output card, e.g. "Preview report.pdf". Defaults to `` (name) => `Preview ${name}` ``. */
-  openOutputLabel?: (name: string) => string;
+  /** Accessible name of an output card; receives its display name and optional opaque id. Defaults to `` (name) => `Preview ${name}` ``. */
+  openOutputLabel?: (name: string, id?: string) => string;
+  /** Accessible name of an output card's download button; receives its display name and optional opaque id, and is read only when `onDownloadOutput` is set. Defaults to `` (name) => `Download ${name}` ``. */
+  downloadOutputLabel?: (name: string, id?: string) => string;
   /** Shown when the outputs could not be loaded. Defaults to `'Could not load outputs'`. */
   errorLabel?: string;
   /** Retry action label. Defaults to `'Retry'`. */
   retryLabel?: string;
+  /** Announced when the loading skeleton appears. Defaults to `'Loading outputs'`. */
+  loadingLabel?: string;
+  /** Empty-state title. Defaults to `'No outputs yet'`. */
+  emptyTitle?: string;
+  /** Empty-state description. Defaults to `"Outputs from this project's chats will appear here."`. */
+  emptyDescription?: string;
 }
 
 /**
@@ -55,11 +65,17 @@ export interface ProjectOutputsStyles {
 export interface ProjectOutputsProps {
   /** Outputs, in display order. */
   items: ProjectOutputItem[];
-  /** Called with a file name when the user activates its card; the host decides what that opens. */
-  onOpenOutput: (name: string) => void;
-  /** Name of the output whose card renders selected; no card is selected when unset. */
+  /** Called with `item.id ?? item.name` when the user activates its card; the host decides what that opens. */
+  onOpenOutput: (id: string) => void;
+  /** Called with `item.id ?? item.name` from its card's download button; the cards show no download button when omitted. */
+  onDownloadOutput?: (id: string) => void;
+  /** Identity (`item.id ?? item.name`) of the selected output, retained under its legacy property name. No card is selected when unset. */
   selectedOutputName?: string;
-  /** Shows the error text, and the retry action when `onRetry` is set, instead of the cards; focus moves to the heading when it clears after a retry. Defaults to `false`. */
+  /** Shows the loading skeleton while the first read is pending. Defaults to `false`. */
+  isLoading?: boolean;
+  /** Shows the Outputs heading and empty state after an empty read. Defaults to `false`. */
+  isEmptyStateShown?: boolean;
+  /** Shows error text and the retry action when `onRetry` is set; retry focus stays on the heading during loading and returns to Retry on failure unless moved elsewhere. Defaults to `false`. */
   hasError?: boolean;
   /** Called from the retry action of the error state; the action is hidden when omitted. */
   onRetry?: () => void;

@@ -315,8 +315,10 @@ export const copyPathKeyframes = (
   );
 };
 
-/* Holds the first sample from offset 0 and the last to offset 1, so WAAPI never
-   makes up an end keyframe from the element's underlying value. */
+/*
+ * Holds the first sample from offset 0 and the last to offset 1, so WAAPI never
+ * makes up an end keyframe from the element's underlying value.
+ */
 const withEnds = <T extends { ms: number }>(
   samples: readonly T[],
   durationMs: number,

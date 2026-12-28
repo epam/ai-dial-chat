@@ -25,7 +25,7 @@ describe('useProjectChatLastUsedItems', () => {
 
     expect(result.current[0]).toMatchObject({
       id: 'chat-1',
-      lastUsedText: 'now',
+      lastUsedText: 'Now',
     });
     act(() => vi.advanceTimersByTime(60_000));
     expect(result.current[0]?.lastUsedText).toBe('1 minute ago');

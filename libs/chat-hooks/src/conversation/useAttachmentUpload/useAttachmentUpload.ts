@@ -82,9 +82,11 @@ export const useAttachmentUpload = ({
     allocator: UploadPathAllocator;
   } | null>(null);
 
-  /* One allocator per bucket + month folder: names it hands out only need to
+  /*
+   * One allocator per bucket + month folder: names it hands out only need to
    * be free within the folder they are allocated into, and a stale allocator
-   * would keep reserving names in a folder uploads no longer land in. */
+   * would keep reserving names in a folder uploads no longer land in.
+   */
   const getAllocator = useCallback(
     (bucketName: string, date: Date): UploadPathAllocator => {
       const key = `${bucketName}|${formatDateYM(date)}`;
@@ -105,14 +107,16 @@ export const useAttachmentUpload = ({
         throw new Error('User bucket is not available');
       }
       const safeName = getSafeFileName(attachment.name);
-      /* Two attachments sharing a name — two pasted screenshots, or the same
+      /*
+       * Two attachments sharing a name — two pasted screenshots, or the same
        * name picked from two folders — would otherwise resolve to one storage
        * path, so the later upload replaced the earlier one and the message
        * carried the same file twice. The allocator disambiguates names seen in
        * this session; `create-only` catches the ones it cannot see (a file an
        * earlier session left in the same month folder). On a conflict, list
        * stored names before retrying so old uploads do not exhaust the retry
-       * budget, which is reserved for concurrent writers. */
+       * budget, which is reserved for concurrent writers.
+       */
       const allocator = getAllocator(bucket, new Date());
       let attempt = allocator.allocate(safeName);
 
@@ -144,16 +148,20 @@ export const useAttachmentUpload = ({
                     allocator.markTaken(item.name);
                   }
                 } catch {
-                  /* Listing is best-effort: retain local reservations and
-                   * let create-only uploads enforce collision safety. */
+                  /*
+                   * Listing is best-effort: retain local reservations and
+                   * let create-only uploads enforce collision safety.
+                   */
                 }
               }
               attempt = allocator.allocate(safeName);
               continue;
             }
           } else {
-            /* Nothing was stored under this name, so hand it back for the
-             * next upload (or for the user's retry of this one). */
+            /*
+             * Nothing was stored under this name, so hand it back for the
+             * next upload (or for the user's retry of this one).
+             */
             allocator.release(attempt.fileName);
           }
 

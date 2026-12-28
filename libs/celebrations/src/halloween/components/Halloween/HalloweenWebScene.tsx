@@ -24,8 +24,10 @@ const HalloweenWebScene: FC = () => {
     let disposed = false;
     let stop: (() => void) | undefined;
     const prepare = async () => {
-      /* Measure after this commit: a disposed StrictMode rehearsal or an
-         early interaction must never read layout. */
+      /*
+       * Measure after this commit: a disposed StrictMode rehearsal or an
+       * early interaction must never read layout.
+       */
       await Promise.resolve();
       if (disposed) return;
       /* Without anchors the random connected mesh remains available. */

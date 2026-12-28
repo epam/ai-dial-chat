@@ -47,8 +47,10 @@ const at = (property: StarProperty, seconds: number): number[] => {
   if (!next) return keys[0].s;
   const from = keys[next - 1];
   const to = keys[next];
-  /* Contact assertions use exact authored frames; interpolation only checks
-     the held reaction and travel between those frames. */
+  /*
+   * Contact assertions use exact authored frames; interpolation only checks
+   * the held reaction and travel between those frames.
+   */
   const progress = (seconds * 60 - from.t) / (to.t - from.t);
   return from.s.map((value, axis) => value + (to.s[axis] - value) * progress);
 };

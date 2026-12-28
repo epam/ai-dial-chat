@@ -37,13 +37,13 @@ describe('useSettingsTabConfig', () => {
     mocks.isScheduledTasksEnabled = false;
   });
 
-  it('has no Package tab when the user holds no package', () => {
+  it('has no Budget Assignments tab when the user holds no budget', () => {
     const { items } = renderConfig(SettingsSurface.Dialog);
 
     expect(items.map((item) => item.id)).toEqual([SettingsTabs.Preferences]);
   });
 
-  it('lists Package first in the dialog while the user holds a package', () => {
+  it('lists Budget Assignments first in the dialog while the user holds a budget', () => {
     mocks.budgets = [{ budget: 'ORG/personal' }];
     mocks.isScheduledTasksEnabled = true;
 
@@ -54,10 +54,31 @@ describe('useSettingsTabConfig', () => {
       SettingsTabs.Preferences,
       SettingsTabs.Extensions,
     ]);
-    expect(items[0].label).toBe(SettingsI18nKeys.Package);
+    expect(items[0].label).toBe(SettingsI18nKeys.BudgetAssignments);
   });
 
-  it('gives the Package tab no component of its own', () => {
+  it('labels the tab "Budget Assignments" and keeps its id and an outline package icon', () => {
+    mocks.budgets = [{ budget: 'ORG/personal' }];
+
+    const { items } = renderConfig(SettingsSurface.Dialog);
+
+    expect(items[0].id).toBe(SettingsTabs.Package);
+    expect(items[0].label).toBe('settings.budgetAssignments');
+    expect(items[0].icon).toBeTruthy();
+  });
+
+  it('keeps the tab with exactly one budget', () => {
+    mocks.budgets = [{ budget: 'ORG/personal' }];
+
+    const { items } = renderConfig(SettingsSurface.Dialog);
+
+    expect(items.map((item) => item.id)).toEqual([
+      SettingsTabs.Package,
+      SettingsTabs.Preferences,
+    ]);
+  });
+
+  it('gives the Budget Assignments tab no component of its own', () => {
     mocks.budgets = [{ budget: 'ORG/personal' }];
 
     const { tabComponents } = renderConfig(SettingsSurface.Dialog);
@@ -66,7 +87,7 @@ describe('useSettingsTabConfig', () => {
     expect(tabComponents[SettingsTabs.Preferences]).toBeDefined();
   });
 
-  it('withholds Package from the page surface even when the user holds a package', () => {
+  it('withholds Budget Assignments from the page surface even when the user holds a budget', () => {
     mocks.budgets = [{ budget: 'ORG/personal' }];
 
     const { items } = renderConfig(SettingsSurface.Page);

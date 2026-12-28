@@ -73,6 +73,7 @@ jobs:
       trivy-severity: "CRITICAL,HIGH,MEDIUM,LOW"
       trivy-severity-for-sarif: "CRITICAL,HIGH,MEDIUM,LOW"
       runs-on: '["ubuntu-24.04"]'
+      platforms: "linux/amd64,linux/arm64"
     secrets:
       registry-auths: |
         - registry: ghcr.io
@@ -121,7 +122,7 @@ jobs:
     steps:
       - name: Calculate version
         id: semantic_versioning
-        uses: epam/ai-dial-ci/actions/semantic_versioning@6.0.1
+        uses: epam/ai-dial-ci/actions/semantic_versioning@6.1.0
         with:
           promote: ${{ github.event_name == 'workflow_dispatch' && inputs.promote }}
 
@@ -166,6 +167,7 @@ jobs:
       dockerfile-path: ${{ matrix.image.dockerfile }}
       pre-build-script: ${{ matrix.image.stamp-version && format('npm version "{0}" --no-git-tag-version --allow-same-version', needs.calculate_version.outputs.next-version) || '' }}
       runs-on: '["ubuntu-24.04"]'
+      platforms: "linux/amd64,linux/arm64"
     secrets:
       registry-auths: |
         - registry: ghcr.io

@@ -24,8 +24,10 @@ export class CelebrationCatalogPackDto extends CelebrationPackRefDto {
   eventId!: string;
 }
 
-/* CelebrationPackRefDto is reachable only through an additionalProperties
- * $ref, which Swagger does not follow when collecting schemas. */
+/*
+ * CelebrationPackRefDto is reachable only through an additionalProperties
+ * $ref, which Swagger does not follow when collecting schemas.
+ */
 @ApiExtraModels(CelebrationPackRefDto)
 export class CelebrationCatalogDto {
   @ApiProperty({

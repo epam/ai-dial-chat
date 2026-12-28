@@ -1,9 +1,13 @@
 import { Controller, Get, Header, Query, Res } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Response } from 'express';
 import { lookup } from 'mime-types';
 import { Public } from '../common/decorators/public.decorator';
 import { SVG_CONTENT_SECURITY_POLICY } from '../common/utils/svg-content-security-policy';
+import {
+  sendResponseBody,
+  setResponseHeader,
+  type HttpResponse,
+} from '../http';
 import { ThemeConfigResponseDto } from '../openapi/openapi-response.dto';
 import { GetThemeIconDto } from './dto/get-theme-icon.dto';
 import { ThemeService } from './theme.service';
@@ -123,17 +127,24 @@ export class ThemeController {
     status: 503,
     description: 'Theme service is unavailable or request timed out',
   })
-  async getThemeIcon(@Query() query: GetThemeIconDto, @Res() res: Response) {
+  async getThemeIcon(
+    @Query() query: GetThemeIconDto,
+    @Res() res: HttpResponse,
+  ) {
     const file = await this.themeService.getThemeIcon(query.iconName || '');
 
     const mimeType =
       lookup(query.iconName || '') || `${SVG_MIME_TYPE}; charset=utf-8`;
 
-    res.setHeader('Content-Type', mimeType);
+    setResponseHeader(res, 'Content-Type', mimeType);
     if (mimeType.startsWith(SVG_MIME_TYPE)) {
-      res.setHeader('Content-Security-Policy', SVG_CONTENT_SECURITY_POLICY);
+      setResponseHeader(
+        res,
+        'Content-Security-Policy',
+        SVG_CONTENT_SECURITY_POLICY,
+      );
     }
 
-    return res.send(file);
+    sendResponseBody(res, file);
   }
 }

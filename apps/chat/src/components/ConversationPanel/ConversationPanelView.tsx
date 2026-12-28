@@ -134,8 +134,10 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
     selectedItemId,
   } = useDeployments();
 
-  /* Menu lookups run for every visible row after recipient/history updates.
-     Normalize the deployment list once instead of scanning it per candidate. */
+  /*
+   * Menu lookups run for every visible row after recipient/history updates.
+   * Normalize the deployment list once instead of scanning it per candidate.
+   */
   const findDeployment = useMemo(
     () => createDeploymentLookup(deployments),
     [deployments],
@@ -247,8 +249,10 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
     () => groupScheduledTaskConversations(items, { conversationIdsMatch }),
     [items],
   );
-  /* Keeps the grouping's own array unless an older run is open, so most
-     navigations leave the panel list — and every row — untouched. */
+  /*
+   * Keeps the grouping's own array unless an older run is open, so most
+   * navigations leave the panel list — and every row — untouched.
+   */
   const panelItems = useMemo(
     () =>
       applyActiveScheduledTaskRun(scheduledTaskGrouping, activeConversationId),
@@ -435,9 +439,8 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
       actionsLabel: t(ButtonsI18nKeys.MoreActions),
       unreadIndicatorLabel,
       draftLabel: t(ConversationPanelI18nKeys.DraftLabel),
-      seeAllLabel: t(ConversationPanelI18nKeys.SeeAll),
-      seeAllAriaLabel: (name: string) =>
-        t(ConversationPanelI18nKeys.SeeAllProjectChats, { name }),
+      showMoreLabel: t(ButtonsI18nKeys.ShowMore),
+      showLessLabel: t(ButtonsI18nKeys.ShowLess),
       expandProjectLabel: t(ConversationPanelI18nKeys.ExpandProject),
       collapseProjectLabel: t(ConversationPanelI18nKeys.CollapseProject),
     }),
@@ -447,8 +450,10 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
   const sidebarBlock = (
     <ConversationListSection
       conversations={displayedConversations}
-      /* Only the conversations hold the list; the pinned project trees hold
-         just the Pinned section, through `pinnedProjects.isLoading`. */
+      /*
+       * Only the conversations hold the list; the pinned project trees hold
+       * just the Pinned section, through `pinnedProjects.isLoading`.
+       */
       isLoading={isLoading}
       isUpdatingTitles={isUpdatingTitles}
       preserveActiveSearchResult

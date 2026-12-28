@@ -250,8 +250,10 @@ describe('FavoriteSkillsPanel — public class name', () => {
   it('stamps the panel root', () => {
     renderPanel({ favorites: [], onViewDetails: vi.fn() });
 
-    /* The panel root carries no role of its own, so the assertion walks up from
-       its heading; querying *by* the class would pass with it on the wrong node. */
+    /*
+     * The panel root carries no role of its own, so the assertion walks up from
+     * its heading; querying *by* the class would pass with it on the wrong node.
+     */
     const heading = screen.getByText('My Collection');
     // eslint-disable-next-line testing-library/no-node-access -- see above
     const root = heading.closest(`.${SKILLS_CLASS.favoritesPanel}`);

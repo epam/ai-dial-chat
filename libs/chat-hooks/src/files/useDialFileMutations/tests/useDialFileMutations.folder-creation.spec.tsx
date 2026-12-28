@@ -105,10 +105,12 @@ describe('useDialFileMutations', () => {
         items: [],
       };
 
-      // Simulates the host grid showing an inline error while the user
-      // types "/New folder", then confirming with a path where the leading
-      // "/" got absorbed as a path separator, leaving a clean derived name
-      // — see [#7968](https://github.com/epam/ai-dial-chat/issues/7968).
+      /*
+       * Simulates the host grid showing an inline error while the user
+       * types "/New folder", then confirming with a path where the leading
+       * "/" got absorbed as a path separator, leaving a clean derived name
+       * — see [#7968](https://github.com/epam/ai-dial-chat/issues/7968).
+       */
       act(() => {
         result.current.onCreateFolderValidate('/New folder', parentFolder);
       });
@@ -285,14 +287,18 @@ describe('useDialFileMutations', () => {
     });
 
     it('rejects an invalid name without erroring when creating outside the currently browsed folder', async () => {
-      // currentFolder/folderPath reflect "reports/", but the new folder is
-      // being created under a different parent (e.g. a destination-folder
-      // popup) — parentFolder falls back to the minimal shim with no items.
+      /*
+       * currentFolder/folderPath reflect "reports/", but the new folder is
+       * being created under a different parent (e.g. a destination-folder
+       * popup) — parentFolder falls back to the minimal shim with no items.
+       */
       const { result, filesApi } = renderMutations({ folderPath: 'reports/' });
 
       await act(async () => {
-        // Trailing double slash parses to an empty final name segment,
-        // under a parent ("archive/") different from folderPath ("reports/").
+        /*
+         * Trailing double slash parses to an empty final name segment,
+         * under a parent ("archive/") different from folderPath ("reports/").
+         */
         await result.current.onCreateFolder(
           uploadItem(''),
           '/My files/archive//',

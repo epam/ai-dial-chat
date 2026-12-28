@@ -92,24 +92,30 @@ export const OnboardingTour: FC<OnboardingTourProps> = ({
     [target],
   );
 
-  /* Remember where focus was each time a tour opens, to give it back when
+  /*
+   * Remember where focus was each time a tour opens, to give it back when
    * that tour ends; a later tour must not return to an element saved before
-   * an earlier one, which is usually gone with its page. */
+   * an earlier one, which is usually gone with its page.
+   */
   useLayoutEffect(() => {
     if (isOpen) {
       returnFocusRef.current = document.activeElement as HTMLElement | null;
     }
   }, [isOpen]);
 
-  /* Only steps that were on screen count as shown; a step skipped because its
-   * element was gone stays unseen for a page that renders it. */
+  /*
+   * Only steps that were on screen count as shown; a step skipped because its
+   * element was gone stays unseen for a page that renders it.
+   */
   const shownIdsRef = useRef<Set<string>>(new Set());
   useLayoutEffect(() => {
     shownIdsRef.current = new Set();
   }, [steps]);
   useLayoutEffect(() => {
-    /* The step's own lookup: `target` still holds the previous step's
-     * element for the render in which the step changes. */
+    /*
+     * The step's own lookup: `target` still holds the previous step's
+     * element for the render in which the step changes.
+     */
     if (step && target && step.getTarget()) {
       shownIdsRef.current.add(step.id);
     }
@@ -153,8 +159,10 @@ export const OnboardingTour: FC<OnboardingTourProps> = ({
       ],
       whileElementsMounted: autoUpdate,
     });
-  /* Escape ends the tour; a click elsewhere on the page leaves the card
-   * open, so a stray tap cannot dismiss a hint the user has not read. */
+  /*
+   * Escape ends the tour; a click elsewhere on the page leaves the card
+   * open, so a stray tap cannot dismiss a hint the user has not read.
+   */
   const dismissInteraction = useDismiss(context, { outsidePress: false });
   const { getFloatingProps } = useInteractions([dismissInteraction]);
   const cardRefs = useMergeRefs([refs.setFloating, cardRef]);
@@ -175,9 +183,11 @@ export const OnboardingTour: FC<OnboardingTourProps> = ({
     target?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [target]);
 
-  /* The tour is portaled outside any open drawer or popover, so a press on the
+  /*
+   * The tour is portaled outside any open drawer or popover, so a press on the
    * card or on the blocking layer would count as an outside press and close
-   * what the hint points at. */
+   * what the hint points at.
+   */
   useEffect(() => {
     if (!step) {
       return undefined;
@@ -200,8 +210,10 @@ export const OnboardingTour: FC<OnboardingTourProps> = ({
     };
   }, [step]);
 
-  /* Each step moves focus to its card so the new title is announced; the
-   * modal focus manager keeps it there until the tour ends. */
+  /*
+   * Each step moves focus to its card so the new title is announced; the
+   * modal focus manager keeps it there until the tour ends.
+   */
   useEffect(() => {
     if (step) {
       cardRef.current?.focus();
@@ -224,14 +236,18 @@ export const OnboardingTour: FC<OnboardingTourProps> = ({
   const isLast = index === steps.length - 1;
   const stepCounter = labels?.stepCounter ?? defaultStepCounter;
 
-  /* Without a target to sit next to (on mobile, or while a target is briefly
-   * gone) the card is a sheet. */
+  /*
+   * Without a target to sit next to (on mobile, or while a target is briefly
+   * gone) the card is a sheet.
+   */
   const isSheet = isMobile || !target;
   const rect = target
     ? (middlewareData[TARGET_RECT_MIDDLEWARE] as TargetRect | undefined)
     : undefined;
-  /* A sheet docks at the edge away from its target, so it never covers the
-   * element it explains (the composer sits at the bottom on a phone). */
+  /*
+   * A sheet docks at the edge away from its target, so it never covers the
+   * element it explains (the composer sits at the bottom on a phone).
+   */
   const isTargetLow =
     rect != null && rect.top + rect.height / 2 > window.innerHeight / 2;
 
@@ -250,8 +266,10 @@ export const OnboardingTour: FC<OnboardingTourProps> = ({
         style={cssVars}
         className={mergeClasses(
           ONBOARDING_TOUR_CLASS.root,
-          /* The layer covers the page and takes its presses, so nothing
-           * behind the tour opens until the tour ends; only the card acts. */
+          /*
+           * The layer covers the page and takes its presses, so nothing
+           * behind the tour opens until the tour ends; only the card acts.
+           */
           'fixed inset-0 z-60',
           className,
         )}

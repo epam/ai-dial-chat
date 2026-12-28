@@ -22,8 +22,10 @@ const listProps = vi.hoisted(() => ({
   current: undefined as Record<string, unknown> | undefined,
 }));
 
-/* The list and its header have their own suites; they are replaced by stubs
-   that expose what the section hands them, so these tests cover the wiring. */
+/*
+ * The list and its header have their own suites; they are replaced by stubs
+ * that expose what the section hands them, so these tests cover the wiring.
+ */
 vi.mock('../../ConversationListHeader/ConversationListHeader', () => ({
   ConversationListHeader: ({
     actions,

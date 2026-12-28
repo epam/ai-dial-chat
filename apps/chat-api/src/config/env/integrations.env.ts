@@ -14,6 +14,8 @@ import {
   DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS,
   DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES,
   DEFAULT_PROJECT_CONTEXT_MAX_FILES,
+  DEFAULT_PROJECT_INSTRUCTIONS_MAX_LENGTH,
+  PROJECT_INSTRUCTIONS_MAX_LENGTH,
   DEFAULT_PROJECT_ARCHIVE_READ_MAX_BYTES,
   DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES,
   parseProjectContextExtensions,
@@ -41,8 +43,7 @@ export class IntegrationsEnv {
 
   /*
    * Server-only registry of GitHub/GitLab content sources served through
-   * GET /api/v1/content-sources/:sourceId (see
-   * openspec/changes/archive/2026-11-24-add-content-sources-proxy/design.md). JSON object,
+   * GET /api/v1/content-sources/:sourceId. JSON object,
    * `{"version":1,"sources":[...]}`. Unset, empty or whitespace-only values
    * mean no sources are configured. Parsed by ContentSourcesRegistryService,
    * not by this schema, so an invalid value fails startup there with a
@@ -102,6 +103,12 @@ export class IntegrationsEnv {
   @IsInt()
   @Min(1)
   PROJECT_CONTEXT_MAX_FILES: number = DEFAULT_PROJECT_CONTEXT_MAX_FILES;
+
+  @IsInt()
+  @Min(1)
+  @Max(PROJECT_INSTRUCTIONS_MAX_LENGTH)
+  PROJECT_INSTRUCTIONS_MAX_LENGTH: number =
+    DEFAULT_PROJECT_INSTRUCTIONS_MAX_LENGTH;
 
   @IsInt()
   @Min(1)

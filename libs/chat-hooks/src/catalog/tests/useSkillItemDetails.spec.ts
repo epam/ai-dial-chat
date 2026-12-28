@@ -49,9 +49,11 @@ const SKILL_PATH = 'my-skill';
 const SKILL_ID = `skills/${SKILL_BUCKET}/${SKILL_PATH}`;
 const MANIFEST_TEXT = '---\ndescription: My skill\n---\nBody text';
 
-/* The SKILL.md file-listing entry's own author/updatedAt must never leak
+/*
+ * The SKILL.md file-listing entry's own author/updatedAt must never leak
  * into the Overview — these values are intentionally different from every
- * other fixture's provenance so a leak would be caught. */
+ * other fixture's provenance so a leak would be caught.
+ */
 const FILE_LIST: SkillFileListResponseDto = {
   bucket: SKILL_BUCKET,
   path: SKILL_PATH,

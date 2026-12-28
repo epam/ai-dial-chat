@@ -333,9 +333,11 @@ export const ScheduledTaskRunHistoryList: FC<
       );
     }
 
-    /* A `role="button"` on the `<li>` would replace its listitem role, which
-       leaves the list with children it may not own — so a clickable row nests
-       a native button inside the item instead. */
+    /*
+     * A `role="button"` on the `<li>` would replace its listitem role, which
+     * leaves the list with children it may not own — so a clickable row nests
+     * a native button inside the item instead.
+     */
     if (isClickable) {
       return (
         <li key={run.id}>

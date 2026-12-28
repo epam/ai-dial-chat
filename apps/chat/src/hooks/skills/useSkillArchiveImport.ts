@@ -84,8 +84,10 @@ export const useSkillArchiveImport = (): UseSkillArchiveImportResult => {
   const isCreationAllowed =
     useCatalogCreationDecision({ type: CatalogCreationType.Skill }) ===
     CatalogCreationDecision.Allowed;
-  /* Read by callbacks a picker or drop zone may still hold from an earlier
-   * render, so they act on the current permission, not the one they saw. */
+  /*
+   * Read by callbacks a picker or drop zone may still hold from an earlier
+   * render, so they act on the current permission, not the one they saw.
+   */
   const isCreationAllowedRef = useRef(isCreationAllowed);
   useEffect(() => {
     isCreationAllowedRef.current = isCreationAllowed;
@@ -142,8 +144,10 @@ export const useSkillArchiveImport = (): UseSkillArchiveImportResult => {
     handleFilesSelected: handleControllerFilesSelected,
   } = controller;
 
-  /* Losing permission closes an idle dialog; a request already sent keeps
-   * its existing in-flight behaviour, since a client policy cannot recall it. */
+  /*
+   * Losing permission closes an idle dialog; a request already sent keeps
+   * its existing in-flight behaviour, since a client policy cannot recall it.
+   */
   useEffect(() => {
     if (!isCreationAllowed && isDialogOpen && !isUploading) {
       closeDialog();

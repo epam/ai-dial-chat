@@ -25,8 +25,10 @@ const ProjectSharedInvitationPage: FC = () => {
     <SharedInvitationPage
       getTargetRoute={getProjectViewRoute}
       errorFallbackRoute={ROUTES.Projects}
-      /* The project view loads the project itself; the catalog lists are
-       * irrelevant to it. */
+      /*
+       * The project view loads the project itself; the catalog lists are
+       * irrelevant to it.
+       */
       shouldRefreshCatalog={false}
     />
   );

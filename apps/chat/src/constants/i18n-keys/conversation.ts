@@ -1,5 +1,6 @@
 export enum ConversationI18nKeys {
   ModelUnavailableNotice = 'conversation.modelUnavailableNotice',
+  ProjectModelUnavailableNotice = 'conversation.projectModelUnavailableNotice',
   StatusModelChangedTitle = 'conversation.statusMessage.modelChangedTitle',
   StatusModelChangedBody = 'conversation.statusMessage.modelChangedBody',
   StagesExecuted = 'conversation.stages.executed',

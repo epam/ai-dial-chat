@@ -67,8 +67,10 @@ export const ItemCell: FC<ItemCellProps> = ({
             {row.name}
           </span>
           {row.version != null && (
-            /* Capped at 30% of the row so a long version truncates instead of
-               squeezing the name out of the cell, matching the Catalog pattern. */
+            /*
+             * Capped at 30% of the row so a long version truncates instead of
+             * squeezing the name out of the cell, matching the Catalog pattern.
+             */
             <EllipsisTooltip
               text={row.version}
               className={mergeClasses(

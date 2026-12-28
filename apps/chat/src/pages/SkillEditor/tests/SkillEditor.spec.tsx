@@ -235,8 +235,10 @@ vi.mock('@epam/ai-dial-ui-kit/editors', () => ({
     }),
 }));
 
-// jsdom has no layout engine, so floating-ui's positioning (used by the file
-// row's hover-reveal Dropdown) needs this browser-only API stubbed.
+/*
+ * jsdom has no layout engine, so floating-ui's positioning (used by the file
+ * row's hover-reveal Dropdown) needs this browser-only API stubbed.
+ */
 if (!document.elementFromPoint) {
   document.elementFromPoint = () => null;
 }
@@ -337,8 +339,10 @@ const fillRequiredFields = async (
   }
 };
 
-/* Per-keystroke typing into the full editor form runs close to the 5s default
-   when the whole suite shares the CPU, so this file gets extra headroom. */
+/*
+ * Per-keystroke typing into the full editor form runs close to the 5s default
+ * when the whole suite shares the CPU, so this file gets extra headroom.
+ */
 describe('SkillEditor page', { timeout: 15000 }, () => {
   const user = userEvent.setup({ delay: null });
 

@@ -34,9 +34,11 @@ export const MarkdownMathBlock: FC<MarkdownMathBlockProps> = memo(
     return (
       <div
         ref={scrollContainerRef}
-        /* `overflow-x-auto` alone computes `overflow-y` to `auto` too, which adds a
-           spurious vertical scrollbar once the horizontal one claims height; tall
-           formulas grow the container instead, so pinning it clips nothing. */
+        /*
+         * `overflow-x-auto` alone computes `overflow-y` to `auto` too, which adds a
+         * spurious vertical scrollbar once the horizontal one claims height; tall
+         * formulas grow the container instead, so pinning it clips nothing.
+         */
         className={mergeClasses(
           'w-full max-w-full min-w-0 overflow-x-auto overflow-y-hidden',
           styles.scrollContainer,

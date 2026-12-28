@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { ProjectNameError } from '../../types/project-name-error';
 import { validateProjectName } from '../project-name';
 
-/* The same accept/reject table as the BFF's `dial-entity-name.validator.spec.ts`,
- * so a name the form accepts is one `POST /api/v1/projects` accepts. */
+/*
+ * The same accept/reject table as the BFF's `dial-entity-name.validator.spec.ts`,
+ * so a name the form accepts is one `POST /api/v1/projects` accepts.
+ */
 describe('validateProjectName', () => {
   it.each([
     'Handbook',

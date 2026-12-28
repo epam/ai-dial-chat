@@ -167,9 +167,11 @@ describe('useOfflineCredentialsAuth', () => {
   });
 
   it('tracks the in-flight state while the logout request is running', async () => {
-    /* The deferred resolve keeps the promise's own signature — the untyped
-       `new Promise` resolve takes a `value` argument, so a zero-arg variable
-       type would reject the assignment. */
+    /*
+     * The deferred resolve keeps the promise's own signature — the untyped
+     * `new Promise` resolve takes a `value` argument, so a zero-arg variable
+     * type would reject the assignment.
+     */
     let resolveSignOut: (value?: unknown) => void;
     signOutOfflineCredentialsMock.mockReturnValue(
       new Promise((resolve) => {

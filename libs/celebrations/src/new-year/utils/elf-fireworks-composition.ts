@@ -917,8 +917,10 @@ export const buildElfFireworksComposition = (
         },
       ),
     ];
-    /* Each streak flies out and slows; one shared channel adds the fall, and
-       the layer fades the whole burst. */
+    /*
+     * Each streak flies out and slows; one shared channel adds the fall, and
+     * the layer fades the whole burst.
+     */
     const streaks: SnowmanShape[] = [];
     for (let k = 0; k < sparks; k++) {
       const angle = (360 * k) / sparks + (index % 2) * (180 / sparks);
@@ -1263,9 +1265,11 @@ export const buildElfFireworksComposition = (
   /* ---- Button copy frames (DOM), on the same clock ---- */
   const buttonFrames: ElfButtonFrame[] = [];
   if (button) {
-    /* The snapshot helper fades the original out over 1 % of the playback
-       before `hideAt` and back over 4 % after `restoreAt`; the copy covers
-       both fades in place, so the swap is invisible. */
+    /*
+     * The snapshot helper fades the original out over 1 % of the playback
+     * before `hideAt` and back over 4 % after `restoreAt`; the copy covers
+     * both fades in place, so the swap is invisible.
+     */
     const showFrom = B.hook - 0.3;
     const fadeStart = B.restore + 0.04 * END + 0.05;
     const times = [

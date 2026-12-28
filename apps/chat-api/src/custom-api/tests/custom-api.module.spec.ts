@@ -94,9 +94,11 @@ describe('CustomApiModule startup regression', () => {
   });
 
   it('adds no BFF role/schema duplication module alongside the registry', () => {
-    // A custom-api-access.service.ts or role-policy module would indicate
-    // the BFF re-implementing Core's own role authorization, which
-    // `openspec/changes/archive/2026-10-02-add-configured-core-api-operations/design.md` explicitly forbids.
+    /*
+     * A custom-api-access.service.ts or role-policy module would indicate
+     * the BFF re-implementing Core's own role authorization, which
+     * `openspec/changes/archive/2026-10-02-add-configured-core-api-operations/design.md` explicitly forbids.
+     */
     expect(() =>
       readFileSync(join(__dirname, '../custom-api-access.service.ts'), 'utf8'),
     ).toThrow();
@@ -108,8 +110,10 @@ describe('CustomApiModule startup regression', () => {
       'utf8',
     );
     expect(appModuleSource).toContain('CustomApiModule');
-    // The feature's only capability gate is CUSTOM_CORE_API_CONFIG itself —
-    // no additional APP_GUARD/APP_INTERCEPTOR was introduced for it.
+    /*
+     * The feature's only capability gate is CUSTOM_CORE_API_CONFIG itself —
+     * no additional APP_GUARD/APP_INTERCEPTOR was introduced for it.
+     */
     expect(appModuleSource).not.toMatch(/CustomApi.*(?:Guard|Interceptor)/);
   });
 });

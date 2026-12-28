@@ -228,8 +228,10 @@ const PromptEditorPage: FC = () => {
         setErrors(nextErrors);
         return;
       }
-      /* The form may have opened under a permission the current config no
-       * longer grants; nothing is created then. */
+      /*
+       * The form may have opened under a permission the current config no
+       * longer grants; nothing is created then.
+       */
       const creationBlockedMessage = isEditMode
         ? undefined
         : getCreationBlockedMessage();

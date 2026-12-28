@@ -130,10 +130,12 @@ export const useCatalogDetails = ({
       ) => boolean,
     ): Promise<void> => {
       for (let attempt = 0; attempt < POST_AUTH_REFRESH_ATTEMPTS; attempt++) {
-        /* The user may close the panel (or open a different item) while a
+        /*
+         * The user may close the panel (or open a different item) while a
          * login/logout call or an inter-attempt sleep is in flight —
          * `pendingItemIdRef` is cleared/reassigned synchronously by those
-         * actions, so bail out rather than resurrecting a closed panel. */
+         * actions, so bail out rather than resurrecting a closed panel.
+         */
         if (pendingItemIdRef.current !== item.id) return;
         const details = await fetchDetails(item);
         if (isExpectedState(details)) return;

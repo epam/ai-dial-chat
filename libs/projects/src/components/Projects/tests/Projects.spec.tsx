@@ -45,8 +45,10 @@ vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => ({
   Spinner: ({ ariaLabel }: { ariaLabel?: string }) => (
     <div role="progressbar" aria-label={ariaLabel} />
   ),
-  /* ButtonDropdown is deliberately NOT mocked: choosing an order through the
-     real menu is the behaviour under test. */
+  /*
+   * ButtonDropdown is deliberately NOT mocked: choosing an order through the
+   * real menu is the behaviour under test.
+   */
 }));
 
 const labels: ProjectsLabels = {
@@ -111,8 +113,10 @@ const Harness = (props: Partial<ProjectsProps>) => {
   );
 };
 
-/* Each card is an `<article>` named by its project; the folder path renders
- * a list of its own, so cards are found by role, not by list item. */
+/*
+ * Each card is an `<article>` named by its project; the folder path renders
+ * a list of its own, so cards are found by role, not by list item.
+ */
 const cardNames = () =>
   screen.getAllByRole('article').map((card) => card.getAttribute('aria-label'));
 
@@ -421,8 +425,10 @@ describe('Projects', () => {
       const link = within(getCard('Handbook')).getByRole('link', {
         name: 'Handbook',
       });
-      /* Records whether the card prevented the default, then stops jsdom,
-       * which cannot navigate, from trying to follow the link. */
+      /*
+       * Records whether the card prevented the default, then stops jsdom,
+       * which cannot navigate, from trying to follow the link.
+       */
       let wasPrevented: boolean | undefined;
       const recordAndStop = (event: Event) => {
         wasPrevented = event.defaultPrevented;

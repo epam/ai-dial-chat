@@ -126,4 +126,28 @@ export class ScheduledTaskCompletionService {
       return undefined;
     }
   }
+  /**
+   * Tells whether a loaded schedule is paused, so a write that re-registers
+   * its job can pause it again. Paused is a recurring schedule with no next
+   * run whose activity window is still open, or a one-time schedule with no
+   * next run that the completion check does not report as finished (it was
+   * paused before it fired).
+   * @param task - the schedule as loaded before the write
+   * @param accessToken - the caller's DIAL Core token
+   */
+  async resolveIsPaused(
+    task: ScheduledTaskDto,
+    accessToken: string,
+  ): Promise<boolean> {
+    if (task.nextRunTime != null) {
+      return false;
+    }
+    if (task.triggerType === ScheduleTriggerType.Cron) {
+      return !isExpiredRecurring(task);
+    }
+    if (task.triggerType === ScheduleTriggerType.Date) {
+      return (await this.resolveIsCompleted(task, accessToken)) !== true;
+    }
+    return false;
+  }
 }

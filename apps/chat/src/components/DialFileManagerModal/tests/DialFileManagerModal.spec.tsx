@@ -727,9 +727,11 @@ describe('DialFileManagerModal', () => {
     // eslint-disable-next-line testing-library/no-node-access
     expect(dialog.closest('.mobile\\:p-0')).toBeTruthy();
 
-    /* These assert pure CSS-level styling (which class is present), for which
-       no semantic query applies — this repo's spec conventions carve out
-       this exact case for container/element.querySelector. */
+    /*
+     * These assert pure CSS-level styling (which class is present), for which
+     * no semantic query applies — this repo's spec conventions carve out
+     * this exact case for container/element.querySelector.
+     */
     // eslint-disable-next-line testing-library/no-node-access
     const body = dialog.querySelector('.overflow-auto');
     expect(body?.classList.contains('grow')).toBe(true);
@@ -896,8 +898,10 @@ describe('DialFileManagerModal', () => {
     expect(
       screen.getByRole('button', { name: 'Attach' }).hasAttribute('disabled'),
     ).toBe(false);
-    /* Attach is a picker: the bulk toolbar (selection count, clear, bulk
-       Download/Delete) is not offered. */
+    /*
+     * Attach is a picker: the bulk toolbar (selection count, clear, bulk
+     * Download/Delete) is not offered.
+     */
     expect(screen.queryByText('1 item selected')).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Clear selection' }),

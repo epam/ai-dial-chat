@@ -1,6 +1,7 @@
 import { AttachmentCanvasProvider } from '@epam/ai-dial-attachment-canvas';
-import { type Conversation } from '@epam/ai-dial-chat-shared';
-import { render, screen } from '@testing-library/react';
+import type { DeploymentItemDto } from '@epam/ai-dial-chat-api-client';
+import { MessageRole, type Conversation } from '@epam/ai-dial-chat-shared';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { type ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -14,17 +15,23 @@ const mocks = vi.hoisted(() => ({
     {
       id: 'model',
       displayName: 'Model',
+      type: 'model',
       inputAttachmentTypes: [] as string[],
       features: { skillsSupported: false },
       isHidden: false,
     },
-  ],
+  ] as DeploymentItemDto[],
+  selectedItemId: 'model',
+  overlayOptions: vi.fn(),
+  messageProps: vi.fn(),
+  isMobile: false,
 }));
 
 vi.mock('../../../context/DeploymentsContext', () => ({
   useDeployments: () => ({
     items: mocks.items,
-    selectedItemId: 'model',
+    selectedItemId: mocks.selectedItemId,
+    schemas: [],
     setSelectedItemId: vi.fn(),
     selectedDeploymentConfiguration: null,
     toolsets: [],
@@ -55,7 +62,7 @@ vi.mock('../../../hooks/useUiFeature', () => ({
 }));
 vi.mock('@epam/ai-dial-chat-shared', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@epam/ai-dial-chat-shared')>()),
-  useIsMobile: () => false,
+  useIsMobile: () => mocks.isMobile,
 }));
 vi.mock(
   '../../../hooks/keyboard-shortcut/useKeyboardShortcutPreference',
@@ -81,7 +88,10 @@ vi.mock('@epam/ai-dial-chat-hooks/scroll-anchoring', () => ({
   useConversationScroll: () => ({ setMessageRef: vi.fn(), armAnchor: vi.fn() }),
 }));
 vi.mock('../../DeploymentSelector/useDeploymentSelectorOverlay', () => ({
-  useDeploymentSelectorOverlay: () => ({}),
+  useDeploymentSelectorOverlay: (options: unknown) => {
+    mocks.overlayOptions(options);
+    return {};
+  },
 }));
 vi.mock('../../PromptSelector/usePromptSelectorOverlay', () => ({
   usePromptSelectorOverlay: () => ({}),
@@ -103,7 +113,12 @@ vi.mock('../../UsageLimitsControl/UsageLimitsControl', () => ({
 vi.mock('../../UsageLimitBanner/UsageLimitBanner', () => ({
   default: () => null,
 }));
-vi.mock('../ConversationMessageItem', () => ({ default: () => null }));
+vi.mock('../ConversationMessageItem', () => ({
+  default: (props: unknown) => {
+    mocks.messageProps(props);
+    return null;
+  },
+}));
 
 const conversation = {
   id: 'bucket/a',
@@ -138,6 +153,9 @@ const findStatus = (text: string) =>
 
 describe('ConversationView live regions', () => {
   beforeEach(() => {
+    mocks.isMobile = false;
+    mocks.selectedItemId = 'model';
+    mocks.overlayOptions.mockClear();
     mocks.items = [{ ...mocks.items[0], isHidden: false }];
   });
 
@@ -177,4 +195,158 @@ describe('ConversationView live regions', () => {
       }),
     ).toBeTruthy();
   });
+});
+
+describe('ConversationView project deployment selection', () => {
+  beforeEach(() => {
+    mocks.isMobile = false;
+    mocks.messageProps.mockClear();
+    mocks.overlayOptions.mockClear();
+    mocks.selectedItemId = 'model';
+    mocks.items = [
+      { id: 'model', displayName: 'Model', type: 'model' },
+      {
+        id: 'quick-app',
+        displayName: 'Quick App',
+        type: 'application',
+        applicationTypeSchemaId: 'schemas/quickapps2',
+      },
+      { id: 'custom-app', displayName: 'Custom App', type: 'application' },
+    ];
+  });
+
+  it('filters the picker of a project chat opened from the sidebar and clears the filter for a regular chat', async () => {
+    const { rerenderWith } = renderView({
+      conversation: {
+        ...conversation,
+        id: 'projects/bucket/q4/.conversations/chat',
+      },
+    });
+    await screen.findByRole('textbox');
+    const filter = mocks.overlayOptions.mock.lastCall?.[0]?.deploymentFilter;
+    expect(filter?.(mocks.items[0])).toBe(true);
+    expect(filter?.(mocks.items[1])).toBe(true);
+    expect(filter?.(mocks.items[2])).toBe(false);
+
+    rerenderWith({ conversation });
+
+    expect(
+      mocks.overlayOptions.mock.lastCall?.[0]?.deploymentFilter,
+    ).toBeUndefined();
+  });
+
+  it('uses the project route id when the stored body id lacks the projects prefix', async () => {
+    renderView({
+      conversation: { ...conversation, id: 'bucket/q4/.conversations/chat' },
+      draftConversationId: 'projects/bucket/q4/.conversations/chat',
+    });
+    await screen.findByRole('textbox');
+    const filter = mocks.overlayOptions.mock.lastCall?.[0]?.deploymentFilter;
+    expect(filter?.(mocks.items[2])).toBe(false);
+  });
+
+  it('blocks sending with an incompatible application in a project chat', async () => {
+    mocks.selectedItemId = 'custom-app';
+    renderView({
+      conversation: {
+        ...conversation,
+        id: 'projects/bucket/q4/.conversations/chat',
+      },
+    });
+    fireEvent.change(await screen.findByRole('textbox'), {
+      target: { value: 'Continue the project' },
+    });
+    expect(
+      screen
+        .getByRole('button', { name: ChatI18nKeys.SendMessage })
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
+    expect(
+      findStatus(ConversationI18nKeys.ProjectModelUnavailableNotice),
+    ).toBeTruthy();
+  });
+
+  it('announces an incompatible project selection through the existing status region', () => {
+    const projectConversation = {
+      ...conversation,
+      id: 'projects/bucket/q4/.conversations/chat',
+    };
+    const { rerenderWith } = renderView({ conversation: projectConversation });
+    const statuses = screen.getAllByRole('status');
+    mocks.selectedItemId = 'custom-app';
+    rerenderWith({ conversation: { ...projectConversation } });
+    const notice = findStatus(
+      ConversationI18nKeys.ProjectModelUnavailableNotice,
+    );
+    expect(notice).toBeTruthy();
+    expect(statuses).toContain(notice);
+    rerenderWith({ conversation });
+    expect(
+      findStatus(ConversationI18nKeys.ProjectModelUnavailableNotice),
+    ).toBeUndefined();
+  });
+
+  it.each([false, true])(
+    'disables all message-generation actions for an incompatible selection and restores them for regular chats, mobile=%s',
+    async (isMobile) => {
+      mocks.isMobile = isMobile;
+      mocks.selectedItemId = 'custom-app';
+      const messages = [
+        {
+          role: MessageRole.User,
+          content: 'Question',
+          timestamp: '2026-12-22',
+        },
+        {
+          role: MessageRole.Assistant,
+          content: 'Answer',
+          timestamp: '2026-12-22',
+        },
+      ];
+      const callbacks = {
+        onRegenerateMessage: vi.fn(),
+        onStartEdit: vi.fn(),
+        onEditMessage: vi.fn(),
+        onSelectStarter: vi.fn(),
+        onVisualizerSendMessage: vi.fn(),
+        onDeleteMessage: vi.fn(),
+      };
+      const { rerenderWith } = renderView({
+        conversation: {
+          ...conversation,
+          id: 'projects/bucket/q4/.conversations/chat',
+        },
+        messages,
+        ...callbacks,
+      });
+
+      await waitFor(() => expect(mocks.messageProps).toHaveBeenCalled());
+      expect(mocks.messageProps.mock.lastCall?.[0]).toEqual(
+        expect.objectContaining({
+          onRegenerateMessage: undefined,
+          onStartEdit: undefined,
+          onEditMessage: undefined,
+          onSelectStarter: undefined,
+          onVisualizerSendMessage: undefined,
+          isStarterSelectionDisabled: true,
+          onDeleteMessage: callbacks.onDeleteMessage,
+        }),
+      );
+
+      rerenderWith({ conversation, messages, ...callbacks });
+
+      await waitFor(() =>
+        expect(mocks.messageProps.mock.lastCall?.[0]).toEqual(
+          expect.objectContaining({
+            onRegenerateMessage: expect.any(Function),
+            onStartEdit: expect.any(Function),
+            onEditMessage: expect.any(Function),
+            onSelectStarter: callbacks.onSelectStarter,
+            onVisualizerSendMessage: callbacks.onVisualizerSendMessage,
+            isStarterSelectionDisabled: false,
+          }),
+        ),
+      );
+    },
+  );
 });

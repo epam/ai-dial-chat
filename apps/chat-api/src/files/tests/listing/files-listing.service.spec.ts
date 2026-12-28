@@ -114,8 +114,10 @@ describe('FilesListingService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    /* openapi-fetch returns { error: undefined, data: undefined, response } when
-       DIAL Core responds with Content-Length: 0 — the error branch must still fire. */
+    /*
+     * openapi-fetch returns { error: undefined, data: undefined, response } when
+     * DIAL Core responds with Content-Length: 0 — the error branch must still fire.
+     */
     it('throws NotFoundException when SDK returns 404 with empty body', async () => {
       const { service, sdkClient } = makeService();
       sdkClient.getFileMetadata.mockResolvedValue({

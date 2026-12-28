@@ -1,8 +1,10 @@
 import { OnboardingHintPage } from '@epam/ai-dial-chat-api-client';
 import { ROUTES } from '../../types/routes';
 
-/* Each page with the route prefixes it covers; a prefix matches the route
- * itself and everything below it. */
+/*
+ * Each page with the route prefixes it covers; a prefix matches the route
+ * itself and everything below it.
+ */
 const PAGE_ROUTES: [OnboardingHintPage, string[]][] = [
   [OnboardingHintPage.Home, [ROUTES.Conversations]],
   [OnboardingHintPage.Projects, [ROUTES.Projects]],

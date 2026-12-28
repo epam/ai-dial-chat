@@ -1,7 +1,9 @@
-/* Current unpublished full story through production LottieScene. These checks
+/*
+ * Current unpublished full story through production LottieScene. These checks
  * establish runtime behaviour and retention, never artistic motion acceptance.
  * Run against an existing build with CELEBRATIONS_STORYBOOK_URL, or let the
- * shared harness serve the local production Storybook on an isolated port. */
+ * shared harness serve the local production Storybook on an isolated port.
+ */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -83,9 +85,11 @@ const save = (name, value) =>
     JSON.stringify({ captureId, revision, source, ...value }, null, 2),
   );
 
-/* A provided server can point at an older build. Match the actually loaded
-   loader bundle against the pinned asset identities before claiming evidence
-   for local source hashes; no application instrumentation is required. */
+/*
+ * A provided server can point at an older build. Match the actually loaded
+ * loader bundle against the pinned asset identities before claiming evidence
+ * for local source hashes; no application instrumentation is required.
+ */
 const verifyServedSource = async (page) => {
   const bundleUrl = await page.evaluate(() =>
     performance
@@ -121,9 +125,11 @@ const verifyServedSource = async (page) => {
   return served;
 };
 
-/* Test-only counters, without application hooks. Resource counts include
+/*
+ * Test-only counters, without application hooks. Resource counts include
  * connected observers and scheduled JS callbacks, not browser internals.
- * Real native/WAAPI time runs unchanged. */
+ * Real native/WAAPI time runs unchanged.
+ */
 const instrument = () => {
   const timeouts = new Set();
   const intervals = new Set();
@@ -644,8 +650,10 @@ test(
           await borrowed(page, zero);
           const beforeInterrupt = await page.evaluate(() => performance.now());
           await interrupt(page, event);
-          /* Snapshot/WAAPI cleanup is synchronous or runs at the mutation
-             microtask; do not let a multi-second React wait hide a delay. */
+          /*
+           * Snapshot/WAAPI cleanup is synchronous or runs at the mutation
+           * microtask; do not let a multi-second React wait hide a delay.
+           */
           const immediate = await hostState(page);
           assert.equal(
             immediate.snapshots,

@@ -11,8 +11,10 @@ import {
 
 const dirs = [];
 
-/* Writes a minimal built `dist/`: an entry with one preload, a lazy route
- * chunk and its static imports, each with a source map naming its sources. */
+/*
+ * Writes a minimal built `dist/`: an entry with one preload, a lazy route
+ * chunk and its static imports, each with a source map naming its sources.
+ */
 const makeDist = (chunks) => {
   const distDir = mkdtempSync(join(tmpdir(), 'route-graph-'));
   dirs.push(distDir);

@@ -13,7 +13,7 @@ import {
 import { APPLICATION_DESCRIPTION_PROMPT } from '../prompts/application-description.prompt';
 import { APPLICATION_NAME_PROMPT } from '../prompts/application-name.prompt';
 import { PROJECT_DESCRIPTION_PROMPT } from '../prompts/project-description.prompt';
-import { PROJECT_INSTRUCTIONS_PROMPT } from '../prompts/project-instructions.prompt';
+import { projectInstructionsPrompt } from '../prompts/project-instructions.prompt';
 import { PROMPT_DESCRIPTION_PROMPT } from '../prompts/prompt-description.prompt';
 import { PROMPT_INSTRUCTIONS_PROMPT } from '../prompts/prompt-instructions.prompt';
 import { wrapRefinementDraft } from '../prompts/refinement-draft.prompt';
@@ -140,7 +140,7 @@ describe('TextRefinementService', () => {
     [
       TextRefinementPurpose.ProjectInstructions,
       'TEXT_REFINEMENT_PROJECT_INSTRUCTIONS_PROMPT',
-      PROJECT_INSTRUCTIONS_PROMPT,
+      projectInstructionsPrompt(32000),
     ],
   ] as const)('%s prompt configuration', (purpose, key, defaultPrompt) => {
     it.each([
@@ -496,6 +496,136 @@ describe('TextRefinementService', () => {
     ).rejects.toMatchObject({ status: 400 });
     expect(send).not.toHaveBeenCalled();
   });
+  describe('project instructions', () => {
+    const text = '😀'.repeat(32_000);
+    const refineProject = (signal = new AbortController().signal) =>
+      service.refineText(
+        { purpose: TextRefinementPurpose.ProjectInstructions, text },
+        user,
+        signal,
+      );
+
+    it('uses the configured length for the prompt, retry and output validation', async () => {
+      configValues['PROJECT_INSTRUCTIONS_MAX_LENGTH'] = 100000;
+      const draft = {
+        purpose: TextRefinementPurpose.ProjectInstructions,
+        text: 'a'.repeat(100000),
+      };
+      send
+        .mockResolvedValueOnce(completion(draft.text + '!'))
+        .mockResolvedValueOnce(completion(draft.text));
+      await expect(
+        service.refineText(draft, user, new AbortController().signal),
+      ).resolves.toEqual({ text: draft.text });
+      expect(send.mock.calls[0][1].body.messages[0].content).toContain(
+        '100000',
+      );
+      expect(send.mock.calls[1][1].body.messages[1].content).toContain('90000');
+    });
+
+    it('keeps the default limit for other purposes', async () => {
+      configValues['PROJECT_INSTRUCTIONS_MAX_LENGTH'] = 100000;
+      await expect(
+        service.refineText(
+          {
+            purpose: TextRefinementPurpose.SkillInstructions,
+            text: 'a'.repeat(32001),
+          },
+          user,
+          new AbortController().signal,
+        ),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('accepts a complete rewrite at the Unicode limit without retrying', async () => {
+      send.mockResolvedValue(completion(`<draft>\n${text}\n</draft>`));
+      await expect(refineProject()).resolves.toEqual({ text });
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['stop', 'x'.repeat(32_001), 28800],
+      ['length', '😀'.repeat(12_001), 10800],
+      ['length', 'x'.repeat(32_001), 28800],
+      ['length', '', 28800],
+      ['length', 'x', 1],
+    ])(
+      'requests a shorter complete rewrite after %s exceeds the available space',
+      async (reason, output, target) => {
+        configValues['TEXT_REFINEMENT_PROJECT_INSTRUCTIONS_PROMPT'] = 'Custom';
+        send.mockResolvedValueOnce(completion(output, reason));
+        await expect(refineProject()).resolves.toEqual({
+          text: 'Refined draft',
+        });
+        expect(send).toHaveBeenCalledTimes(2);
+        const [first, retry] = send.mock.calls.map(
+          ([, options]) => options.body.messages,
+        );
+        expect(first[1].content).toContain('32000');
+        expect(retry).toEqual([
+          { role: 'system', content: 'Custom' },
+          {
+            role: 'user',
+            content: expect.stringContaining(`<draft>\n${text}\n</draft>`),
+          },
+        ]);
+        expect(retry[1].content).toContain(
+          `at most ${target} Unicode code points`,
+        );
+      },
+    );
+
+    it('rejects a second incomplete response without cutting it to fit', async () => {
+      send
+        .mockResolvedValueOnce(completion('partial', 'length'))
+        .mockResolvedValueOnce(completion('x'.repeat(32_001)));
+      await expect(refineProject()).rejects.toMatchObject({ status: 502 });
+      expect(send).toHaveBeenCalledTimes(2);
+    });
+
+    it('shares one two-minute deadline across both attempts', async () => {
+      vi.useFakeTimers();
+      send
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) =>
+              setTimeout(
+                () => resolve(completion('partial', 'length')),
+                45_000,
+              ),
+            ),
+        )
+        .mockImplementationOnce(() => new Promise(() => undefined));
+      const pending = expect(refineProject()).rejects.toMatchObject({
+        status: 503,
+      });
+      await vi.advanceTimersByTimeAsync(120_000);
+      await pending;
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(send.mock.calls[1][1].signal.aborted).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('does not start a retry after cancellation', async () => {
+      const controller = new AbortController();
+      send.mockImplementationOnce(async () => {
+        controller.abort();
+        return completion('partial', 'length');
+      });
+      await expect(refineProject(controller.signal)).rejects.toMatchObject({
+        status: 503,
+      });
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not retry a filtered response', async () => {
+      send.mockResolvedValue(completion('x'.repeat(32_001), 'content_filter'));
+      await expect(refineProject()).rejects.toMatchObject({ status: 502 });
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('sanitizes network errors and logs', async () => {
     const log = vi
       .spyOn(Logger.prototype, 'warn')

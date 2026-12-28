@@ -13,4 +13,5 @@ export enum FeatureKey {
   InlineHtmlWidgets = 'features.inlineHtmlWidgets',
   UsageLimitsControl = 'features.usageLimitsControl',
   OrgUnitsEnabled = 'features.orgUnitsEnabled',
+  ScheduledTaskBudgetsEnabled = 'features.scheduledTaskBudgetsEnabled',
 }

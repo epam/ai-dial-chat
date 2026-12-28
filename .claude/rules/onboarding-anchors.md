@@ -108,7 +108,7 @@ When a change adds an anchor for new UI, that UI has to be findable:
 - **Fill every lib label the app renders with `t()`.** A control that keeps
   its lib's English default (`'Item details'`, `'Share'`, `'From'`) resolves
   only in English. Check the lib's `*Labels` / `*Texts` against what the
-  app passes (`i18n-strings` skill).
+  app passes (`npm run validate:i18n`).
 - **Name form controls.** Use `<label for>` or the kit control's `label` /
   `aria-label`; a field named only by its placeholder cannot be found.
 - **Keep a stable name and put the value elsewhere** when you can: a fixed

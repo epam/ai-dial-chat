@@ -31,8 +31,10 @@ export const OrgUnitsProvider: FC<Props> = ({ children }) => {
   const orgUnits = useOrgUnits({ listOrgUnits });
   const { ensureUnits: ensureLoaded, refreshUnits: refreshLoaded } = orgUnits;
 
-  /* A new identity once the flag resolves re-runs the consumers' effects, so a
-     surface mounted before the client config loaded still starts the read. */
+  /*
+   * A new identity once the flag resolves re-runs the consumers' effects, so a
+   * surface mounted before the client config loaded still starts the read.
+   */
   const ensureUnits = useCallback(() => {
     if (isEnabled) ensureLoaded();
   }, [isEnabled, ensureLoaded]);

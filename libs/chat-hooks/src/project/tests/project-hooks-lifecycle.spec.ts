@@ -157,8 +157,10 @@ describe('project hooks lifecycle', () => {
   });
 
   describe('useProjects', () => {
-    /* A direct load of /projects starts disabled until the app config is ready;
-     * the first enabled render must already be loading, never the empty list. */
+    /*
+     * A direct load of /projects starts disabled until the app config is ready;
+     * the first enabled render must already be loading, never the empty list.
+     */
     it('is loading on the very first render after being enabled', () => {
       client.listProjects.mockReturnValue(deferred<typeof listing>().promise);
       const renders: Array<{ isLoading: boolean; enabled: boolean }> = [];

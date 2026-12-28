@@ -6,8 +6,10 @@ import type { NavigationSheetLabels } from '../../../models/navigation-sheet-pro
 import type { NavigationUserProfile } from '../../../models/user-profile';
 import { NavigationSheet } from '../NavigationSheet';
 
-/* The sheet rows are the real kit `MenuItem`, so their role, name and
-   `aria-current` are what a user gets; the rest stays stubbed. */
+/*
+ * The sheet rows are the real kit `MenuItem`, so their role, name and
+ * `aria-current` are what a user gets; the rest stays stubbed.
+ */
 vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => {
   const { Avatar, BottomSheet, MenuItem, MenuItemMark, NotificationVariant } =
     await importOriginal<typeof import('@epam/ai-dial-ui-kit')>();

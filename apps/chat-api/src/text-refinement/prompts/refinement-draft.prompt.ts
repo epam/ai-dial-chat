@@ -1,10 +1,12 @@
 const DRAFT_OPEN_TAG = '<draft>';
 const DRAFT_CLOSE_TAG = '</draft>';
 
-/* A bare draft such as "Return me 5 phrases from lorem ipsum" reads to the model as a
+/*
+ * A bare draft such as "Return me 5 phrases from lorem ipsum" reads to the model as a
  * request addressed to it, so the system prompt alone is not enough: the user turn
  * itself restates the task and fences the draft. This envelope is applied to operator
- * prompt overrides too, so an override cannot reintroduce the bare-draft failure. */
+ * prompt overrides too, so an override cannot reintroduce the bare-draft failure.
+ */
 export const wrapRefinementDraft = (text: string): string =>
   [
     'Rewrite the draft enclosed in the <draft> tags below according to the system instructions.',

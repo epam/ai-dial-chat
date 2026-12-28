@@ -29,15 +29,19 @@ const FooterMessage: FC = () => {
     [isFooterEnabled, footerHtmlMessage],
   );
 
-  /* Defensive `?.`: this renders on every conversation route, so a config
+  /*
+   * Defensive `?.`: this renders on every conversation route, so a config
    * payload missing the field must degrade to "no label", never crash the route
-   * over cosmetic chrome. */
+   * over cosmetic chrome.
+   */
   const version = appVersion?.trim() ?? '';
   const isReady = status === UserConfigStatus.Ready;
   const isMessageVisible = isReady && isFooterEnabled && !!sanitizedHtml;
-  /* Deliberately not gated by the `footer` flag: the version is diagnostic
+  /*
+   * Deliberately not gated by the `footer` flag: the version is diagnostic
    * chrome, not operator marketing copy. An embedding host hides it with the
-   * `hide-footer-version` UI feature instead. */
+   * `hide-footer-version` UI feature instead.
+   */
   const isVersionVisible = isReady && !!version && !isVersionHidden;
 
   if (!isMessageVisible && !isVersionVisible) {
@@ -60,9 +64,11 @@ const FooterMessage: FC = () => {
         <p
           className={mergeClasses(
             'pointer-events-none text-end',
-            /* On a phone the message wraps under the version's corner, so the
-               version gets its own line instead of floating over the text
-               ([#9618](https://github.com/epam/ai-dial-chat/issues/9618)). */
+            /*
+             * On a phone the message wraps under the version's corner, so the
+             * version gets its own line instead of floating over the text
+             * ([#9618](https://github.com/epam/ai-dial-chat/issues/9618)).
+             */
             isMessageVisible &&
               'mt-1 desktop:absolute desktop:inset-e-8 desktop:bottom-4 desktop:mt-0',
           )}

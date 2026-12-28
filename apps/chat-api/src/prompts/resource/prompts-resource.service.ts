@@ -31,8 +31,10 @@ export class PromptsResourceService {
           encodeDialResourcePath(path),
           {
             headers: getBearerAuthHeaders(token),
-            /* Ask for the requestor's own permissions so single-prompt
-               responses can derive `canEdit` without another round trip. */
+            /*
+             * Ask for the requestor's own permissions so single-prompt
+             * responses can derive `canEdit` without another round trip.
+             */
             params: { query: { permissions: true } },
           },
         )) as PromptWriteResult;
@@ -134,8 +136,10 @@ export class PromptsResourceService {
     }
   }
 
-  /* Returns ITEM-only metadata for all prompts under folderSubPath.
-     404 is treated as an empty namespace (no prompts created yet). */
+  /*
+   * Returns ITEM-only metadata for all prompts under folderSubPath.
+   * 404 is treated as an empty namespace (no prompts created yet).
+   */
   async listPromptMetadataItems(
     token: string,
     bucket: string,
@@ -149,8 +153,10 @@ export class PromptsResourceService {
       const { data, error, response } =
         (await this.dialClient.client.getPromptMetadata(
           bucket,
-          /* DIAL Core resolves a path without a trailing `/` as an item, so a
-             folder listing must end with `/` or Core answers 404. */
+          /*
+           * DIAL Core resolves a path without a trailing `/` as an item, so a
+           * folder listing must end with `/` or Core answers 404.
+           */
           folderSubPath ? `${encodeDialResourcePath(folderSubPath)}/` : '',
           {
             headers: getBearerAuthHeaders(token),

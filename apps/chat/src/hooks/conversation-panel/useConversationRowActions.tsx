@@ -127,8 +127,10 @@ export const useConversationRowActions = ({
   const { notifyOperationSuccess } = useOperationNotification();
   const { pinConversation, duplicateConversation } = useConversations();
 
-  /* Read by row actions at click time, so `getActions` keeps its identity
-   across navigation and the panel does not rebuild every row's menu. */
+  /*
+   * Read by row actions at click time, so `getActions` keeps its identity
+   * across navigation and the panel does not rebuild every row's menu.
+   */
   const panelActiveConversationIdRef = useRef(panelActiveConversationId);
   useEffect(() => {
     panelActiveConversationIdRef.current = panelActiveConversationId;
@@ -172,8 +174,10 @@ export const useConversationRowActions = ({
       const contextId = toContextId(item.id);
       if (!contextId) return;
 
-      /* Only an owned, writable row can offer revoking or unpublishing, so
-       * only those need either lookup. */
+      /*
+       * Only an owned, writable row can offer revoking or unpublishing, so
+       * only those need either lookup.
+       */
       const rawItem = getRawItem(item.id);
       if (
         rawItem?.isReadonly ||
@@ -308,9 +312,11 @@ export const useConversationRowActions = ({
             navigate(getConversationRoute(newPath));
           } catch (error) {
             const { traceId, code } = await getApiErrorDetails(error);
-            /* The row only knows the model from the path, which keeps the
-             model the chat was created with; the server checks the model
-             it uses now and refuses a hidden one (#9183). */
+            /*
+             * The row only knows the model from the path, which keeps the
+             * model the chat was created with; the server checks the model
+             * it uses now and refuses a hidden one (#9183).
+             */
             showErrorNotification({
               message: t(
                 code === ConversationErrorCode.ConversationDuplicateModelHidden

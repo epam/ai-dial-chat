@@ -1,4 +1,8 @@
-import type { CatalogProps } from '@epam/ai-dial-catalog';
+import type {
+  CatalogProps,
+  CatalogTitles,
+  ItemDetailsTexts,
+} from '@epam/ai-dial-catalog';
 import {
   CredentialsLevel,
   ToolsetAuthenticationType,
@@ -19,15 +23,25 @@ import {
   NavigationI18nKeys,
   PublishI18nKeys,
   ResourceSavePanelI18nKeys,
+  UsageI18nKeys,
 } from '../../constants/translation-keys';
+import type { AppFilledLabels } from '../../types/lib-labels';
 import { ROUTES } from '../../types/routes';
 import {
+  buildCatalogEntityTypeLabels,
   getCatalogEmptyDescription,
   getCatalogEmptyTitle,
   getCatalogMyAppsEmptyTitle,
   getCatalogNoResultsTitle,
   getCatalogSearchPlaceholder,
 } from '../../utils/catalog';
+
+/*
+ * Details texts of controls the Catalog page never shows: Copy link appears
+ * only when `getDirectLink` returns a link, and the page passes none.
+ */
+type DetailsTextsNotRendered =
+  'copyLinkLabel' | 'linkCopiedLabel' | 'copyLinkFailedLabel';
 
 /** Parameters for {@link useCatalogViewLabels}. */
 export interface UseCatalogViewLabelsParams {
@@ -65,8 +79,8 @@ export const useCatalogViewLabels = ({
     [availableTabIds, t],
   );
 
-  const titles = useMemo<CatalogProps['titles']>(
-    () => ({
+  const titles = useMemo(
+    (): AppFilledLabels<CatalogTitles> => ({
       pageTitle: t(NavigationI18nKeys.Catalog),
       createLabel: t(ButtonsI18nKeys.Create),
       createSearchPlaceholder: t(BasicI18nKeys.SearchPlaceholder),
@@ -153,8 +167,8 @@ export const useCatalogViewLabels = ({
     [isUsagePageHidden, t],
   );
 
-  const detailsTexts = useMemo<CatalogProps['detailsTexts']>(
-    () => ({
+  const detailsTexts = useMemo(
+    (): AppFilledLabels<ItemDetailsTexts, DetailsTextsNotRendered> => ({
       ariaLabel: t(CatalogI18nKeys.DetailsAriaLabel),
       closeAriaLabel: t(ButtonsI18nKeys.Close),
       shareLabel: t(ButtonsI18nKeys.Share),
@@ -162,9 +176,19 @@ export const useCatalogViewLabels = ({
       publishTitle: t(ButtonsI18nKeys.Publish),
       addToFavoritesAriaLabel: t(FavoritesI18nKeys.AddToFavorites),
       removeFromFavoritesAriaLabel: t(FavoritesI18nKeys.RemoveFromFavorites),
+      tabAboutLabel: t(CatalogI18nKeys.DetailsTabAbout),
+      tabOverviewLabel: t(CatalogI18nKeys.DetailsTabOverview),
+      tabPricingLabel: t(CatalogI18nKeys.DetailsTabPricing),
       tabToolsLabel: t(CatalogI18nKeys.DetailsTabTools),
       tabContentLabel: t(CatalogI18nKeys.DetailsTabContent),
       tabLimitsLabel: t(CatalogI18nKeys.DetailsTabLimits),
+      overviewYesLabel: t(CatalogI18nKeys.DetailsOverviewYes),
+      overviewNoLabel: t(CatalogI18nKeys.DetailsOverviewNo),
+      entityTypeLabels: buildCatalogEntityTypeLabels(t),
+      featuredLabel: t(CatalogI18nKeys.FeaturedLabel),
+      limitRunningLowLabel: t(UsageI18nKeys.RunningLowBadgeLabel),
+      limitReachedLabel: t(UsageI18nKeys.LimitReachedBadgeLabel),
+      backToDetailsAriaLabel: t(ButtonsI18nKeys.Back),
       emptyTabLabel: t(BasicI18nKeys.Empty),
       detailsLoadingAriaLabel: t(CatalogI18nKeys.DetailsLoading),
       contentFileSelectorAriaLabel: t(

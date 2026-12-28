@@ -1,8 +1,10 @@
 import type { RefObject } from 'react';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
-/* Sub-pixel layout rounding makes scrollWidth exceed clientWidth by a fraction
-   on text that is not actually clipped, so a whole pixel is the threshold. */
+/*
+ * Sub-pixel layout rounding makes scrollWidth exceed clientWidth by a fraction
+ * on text that is not actually clipped, so a whole pixel is the threshold.
+ */
 const CLIPPING_TOLERANCE = 1;
 
 /** Return value of `useIsTextClipped`. */

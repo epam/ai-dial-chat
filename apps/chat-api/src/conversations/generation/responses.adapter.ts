@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { Response } from 'express';
 import { extractDialErrorMessage } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import {
@@ -7,6 +6,7 @@ import {
   buildConversationIdHeaders,
   buildJobTitleHeaders,
 } from '../../common/utils/header-value';
+import type { SseSink } from '../../common/utils/sse';
 import { StringUtils } from '../../common/utils/string-utils';
 import { DialClientService } from '../../dial/dial-client.service';
 import { ConversationResponseDto } from '../../openapi/openapi-response.dto';
@@ -159,9 +159,7 @@ export class ResponsesAdapter {
   }
 
   /**
-   * Attachment mapping (see
-   * `openspec/changes/archive/2026-09-26-extend-responses-api-capabilities/proposal.md` for the
-   * full live-test findings behind this). DIAL's own `custom_content
+   * Attachment mapping, based on live tests against Core. DIAL's own `custom_content
    * .attachments` passthrough (mirroring Chat Completions) does not work on
    * this endpoint — confirmed live, Core reports no image seen. Mapping to
    * OpenAI-native content parts instead does work, but only for images:
@@ -564,7 +562,7 @@ export class ResponsesAdapter {
     requestBody: ResponsesApiRequestBody,
     token: string,
     signal: AbortSignal,
-    res: Response,
+    sink: SseSink,
     initialAssembledMessage: ConversationMessageDto,
     context: ResponsesRequestContext = {},
     timing?: GenerationRelayTiming,
@@ -581,7 +579,7 @@ export class ResponsesAdapter {
     );
     let next = await iterator.next();
     while (!next.done) {
-      res.write(next.value);
+      sink.write(next.value);
       next = await iterator.next();
     }
     return next.value;

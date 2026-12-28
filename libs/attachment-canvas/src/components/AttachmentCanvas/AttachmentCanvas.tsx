@@ -241,8 +241,10 @@ const AttachmentCanvasBase: FC<AttachmentCanvasProps> = ({
     !isLoading &&
     content.type === AttachmentContentType.McpApp &&
     content.onReload != null;
-  /* Phones already fill the viewport and the tablet overlay spans all but a
-     32 px gutter, so the toggle is a desktop-only control. */
+  /*
+   * Phones already fill the viewport and the tablet overlay spans all but a
+   * 32 px gutter, so the toggle is a desktop-only control.
+   */
   const canToggleFullWidth = !isMobile && !isBoundedOverlay;
   const showFullWidthToggle = canToggleFullWidth && onToggleFullWidth != null;
   const isEffectivelyFullWidth = canToggleFullWidth && isFullWidth;
@@ -280,8 +282,10 @@ const AttachmentCanvasBase: FC<AttachmentCanvasProps> = ({
             (isOpen ? 'mobile:w-full mobile:max-w-full' : 'w-0'),
           className,
           panelStyles?.className,
-          /* Last, so `shrink` wins over the panel's own `shrink-0` and the
-             panel takes the row's remaining width instead of overflowing it. */
+          /*
+           * Last, so `shrink` wins over the panel's own `shrink-0` and the
+           * panel takes the row's remaining width instead of overflowing it.
+           */
           isEffectivelyFullWidth && 'w-full min-w-0 flex-1 shrink',
           ATTACHMENT_CANVAS_CLASS.panel,
         ),

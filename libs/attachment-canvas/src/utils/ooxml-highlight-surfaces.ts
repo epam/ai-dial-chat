@@ -78,9 +78,11 @@ const findScrollHost = (container: HTMLElement): HTMLElement | null => {
   return null;
 };
 
-/* `getCellViewportRect` returns coordinates inside the grid canvas, which the
+/*
+ * `getCellViewportRect` returns coordinates inside the grid canvas, which the
  * XLSX viewer places below its own chrome, so rectangles need the canvas's
- * offset within the container added back. */
+ * offset within the container added back.
+ */
 const getCanvasOffset = (
   container: HTMLElement,
 ): { left: number; top: number } => {
@@ -163,9 +165,11 @@ export const createDocxHighlightSurface = (
    */
   let navigationGeneration = 0;
 
-  /* Live page size at the viewer's current scale — used only to convert
+  /*
+   * Live page size at the viewer's current scale — used only to convert
    * already-resolved fractions into overlay pixels (placement), never to
-   * collect runs. */
+   * collect runs.
+   */
   const sizeAt = (index: number) =>
     docxPageSizePx(docxDocument.pageSize(index), viewer.getScale());
 
@@ -202,9 +206,11 @@ export const createDocxHighlightSurface = (
    */
   const findPages = async (
     location: OoxmlDocxHighlightLocation,
-    /* `measure`'s call keeps the plain disposal check; `navigate` also passes
+    /*
+     * `measure`'s call keeps the plain disposal check; `navigate` also passes
      * its own generation mismatch so a superseded scan can stop early rather
-     * than finishing a scan whose result would be thrown away. */
+     * than finishing a scan whose result would be thrown away.
+     */
     shouldAbort: () => boolean = isDisposed,
   ): Promise<OoxmlDocxPageRuns[]> => {
     const pages: OoxmlDocxPageRuns[] = [];
@@ -345,8 +351,10 @@ export const createDocxHighlightSurface = (
       try {
         await docxDocument.waitUntilLayoutComplete();
       } catch {
-        /* A layout failure degrades like any other unresolved location: no
-         * scroll, no error state. */
+        /*
+         * A layout failure degrades like any other unresolved location: no
+         * scroll, no error state.
+         */
         return OoxmlNavigationOutcome.Unresolved;
       }
       if (isSuperseded()) return OoxmlNavigationOutcome.Superseded;
@@ -357,13 +365,17 @@ export const createDocxHighlightSurface = (
       );
       if (isSuperseded()) return OoxmlNavigationOutcome.Superseded;
 
-      /* No page carries this location at all: leave the viewer where it is
-       * rather than a confident jump to the wrong page. */
+      /*
+       * No page carries this location at all: leave the viewer where it is
+       * rather than a confident jump to the wrong page.
+       */
       if (firstPageIndex == null) return OoxmlNavigationOutcome.Unresolved;
 
       const host = findScrollHost(container);
-      /* Mirrors `measure`'s own failure mode: a missing host means no
-       * navigation, not a scroll to a guessed position. */
+      /*
+       * Mirrors `measure`'s own failure mode: a missing host means no
+       * navigation, not a scroll to a guessed position.
+       */
       if (host == null) return OoxmlNavigationOutcome.Unresolved;
 
       const rect = pageRects
@@ -371,8 +383,10 @@ export const createDocxHighlightSurface = (
         ?.rects.at(0);
 
       if (rect == null) {
-        /* The page is known but no rectangle resolved on it — the user still
-         * lands on the cited page, unchanged from the page-level behaviour. */
+        /*
+         * The page is known but no rectangle resolved on it — the user still
+         * lands on the cited page, unchanged from the page-level behaviour.
+         */
         viewer.scrollToPage(firstPageIndex);
         return OoxmlNavigationOutcome.Navigated;
       }
@@ -389,9 +403,11 @@ export const createDocxHighlightSurface = (
           scrollLeft: host.scrollLeft,
         },
       });
-      /* Writes the scroll host's own position directly — never
+      /*
+       * Writes the scroll host's own position directly — never
        * `Element.scrollIntoView`, which would walk every scrollable ancestor
-       * and drag the surrounding chat page along with it. */
+       * and drag the surrounding chat page along with it.
+       */
       if (typeof host.scrollTo === 'function') {
         host.scrollTo({ top: target.top, left: target.left, behavior: 'auto' });
       } else {
@@ -419,8 +435,10 @@ export const createPptxHighlightSurface = (
       viewer.getScale(),
     );
 
-  /* The wire's `slide` is 1-based and the vendor's index is 0-based; this is the
-   * only place the two are bridged. */
+  /*
+   * The wire's `slide` is 1-based and the vendor's index is 0-based; this is the
+   * only place the two are bridged.
+   */
   const toSlideIndex = (slide: number): number | null =>
     slide < 1 || slide > presentation.slideCount ? null : slide - 1;
 
@@ -501,8 +519,10 @@ export const createXlsxHighlightSurface = (
           location.sheet,
           viewer.sheetNames,
         );
-        /* Only the active sheet has viewport geometry; a highlight on another
-         * sheet simply has no rectangle until the user switches to it. */
+        /*
+         * Only the active sheet has viewport geometry; a highlight on another
+         * sheet simply has no rectangle until the user switches to it.
+         */
         if (sheetIndex == null || sheetIndex !== viewer.sheetIndex) continue;
 
         for (const rect of resolveXlsxRects({

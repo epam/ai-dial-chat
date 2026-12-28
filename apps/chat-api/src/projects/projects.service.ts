@@ -74,7 +74,7 @@ const DELETE_TIMEOUT_MS = 30_000;
 /** Deadline shared by the metadata and archive reads of one project. */
 const PROJECT_READ_TIMEOUT_MS = 30_000;
 const CREATE_CONTEXT = 'projects.createProject';
-/* Longer than the listing deadline: a create can carry 10 MiB of context. */
+/* Longer than the listing deadline: a create can carry 63 MiB of context by default. */
 const PROJECT_CREATE_TIMEOUT_MS = 60_000;
 const PROJECTS_URL_PREFIX = 'projects';
 /** Deadline shared by every Core call of one listing request. */
@@ -266,9 +266,11 @@ export class ProjectsService {
       try {
         return await read;
       } catch (err) {
-        /* The failure itself is the abort reason: the sibling then rejects
+        /*
+         * The failure itself is the abort reason: the sibling then rejects
          * with this already-mapped exception, which the error mapper
-         * rethrows as-is instead of logging a spurious upstream failure. */
+         * rethrows as-is instead of logging a spurious upstream failure.
+         */
         siblingFailure.abort(err);
         throw err;
       }
@@ -282,9 +284,11 @@ export class ProjectsService {
           readSignal,
         );
       } catch (err) {
-        /* A lookup cut short by a failed sibling read or a departed client
+        /*
+         * A lookup cut short by a failed sibling read or a departed client
          * opens nothing: the request ends with that read's error instead, so
-         * only a lookup that failed on its own is logged. */
+         * only a lookup that failed on its own is logged.
+         */
         if (!siblingFailure.signal.aborted && !signal?.aborted) {
           this.logger.warn(
             `Project access lookup failed; the project opens read-only (${err instanceof Error ? err.name : 'unknown error'})`,
@@ -421,8 +425,10 @@ export class ProjectsService {
           {
             headers: {
               ...getBearerAuthHeaders(accessToken),
-              // Undeclared in the pinned SDK's operation type — the same
-              // verified schema gap `SkillsUploadService.createSkill` casts.
+              /*
+               * Undeclared in the pinned SDK's operation type — the same
+               * verified schema gap `SkillsUploadService.createSkill` casts.
+               */
               'If-None-Match': '*',
             } as Record<string, string>,
             body: formData as unknown as { file: string },

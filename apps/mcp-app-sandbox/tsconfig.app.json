@@ -9,7 +9,9 @@
     "emitDecoratorMetadata": true,
     "target": "es2021",
     "ignoreDeprecations": "6.0",
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "module": "esnext",
+    "moduleResolution": "bundler"
   },
   "include": ["src/**/*.ts"],
   "exclude": [

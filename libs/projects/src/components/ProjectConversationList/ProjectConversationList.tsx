@@ -14,7 +14,8 @@ import {
   GhostIconButton,
   LinkButton,
   LiveRegion,
-  Spinner,
+  SkeletonListRows,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import {
   IconDotsVertical,
@@ -28,6 +29,8 @@ import type {
   ProjectConversationListProps,
 } from '../../models/project-conversation-list-props';
 import styles from './ProjectConversationList.module.scss';
+
+const SKELETON_ROW_COUNT = 3;
 
 interface RowProps {
   item: ProjectConversationListItem;
@@ -220,6 +223,7 @@ const ProjectConversationListComponent: FC<ProjectConversationListProps> = ({
   isLoadingMore = false,
   onLoadMore,
   isEmptyStateShown = true,
+  isEmptyHeadingShown = false,
   onOpen,
   onRename,
   onDelete,
@@ -251,20 +255,17 @@ const ProjectConversationListComponent: FC<ProjectConversationListProps> = ({
     ],
   );
   const messageClassName = typography?.messageClassName ?? 'dial-small-text';
-  /* The design shows only the empty state, with no Chats heading, while the project has no chats. */
-  const isEmpty = !isLoading && !hasError && items.length === 0;
+  const {
+    showPlaceholder,
+    showSkeleton,
+    showContent,
+    placeholderClassName,
+    contentClassName,
+  } = useSkeletonTiming(isLoading, { crossfade: true });
+  const isEmpty = showContent && !hasError && items.length === 0;
+  const showHeading = !isEmpty || isEmptyHeadingShown;
 
   const renderBody = () => {
-    if (isLoading) {
-      return (
-        <div className="flex justify-center py-6">
-          {/* The kit spinner is a status of its own; the section's live region carries the localized text instead. */}
-          <span aria-hidden>
-            <Spinner />
-          </span>
-        </div>
-      );
-    }
     if (hasError) {
       return (
         <div className="flex flex-col items-center gap-3 py-6 text-center">
@@ -315,7 +316,7 @@ const ProjectConversationListComponent: FC<ProjectConversationListProps> = ({
   };
 
   const renderStatus = () => {
-    if (isLoading) return labels.loadingLabel;
+    if (!showContent) return null;
     if (hasError) return labels.errorLabel;
     if (isEmpty) {
       return (
@@ -332,19 +333,37 @@ const ProjectConversationListComponent: FC<ProjectConversationListProps> = ({
 
   return (
     <section
-      aria-labelledby={isEmpty ? undefined : headingId}
-      aria-label={isEmpty ? labels.title : undefined}
+      aria-labelledby={showHeading ? headingId : undefined}
+      aria-label={showHeading ? undefined : labels.title}
       className="flex min-w-0 flex-col gap-2 pt-3"
       style={cssVars}
     >
-      {!isEmpty && (
+      {showHeading && (
         <h2 id={headingId} className={mergeClasses('m-0', titleClassName)}>
           {labels.title}
         </h2>
       )}
       {/* Mounted across loading, error and empty so each state is announced when it replaces the previous one. */}
       <LiveRegion visuallyHidden>{renderStatus()}</LiveRegion>
-      {renderBody()}
+      <div className="relative min-w-0">
+        {showPlaceholder && (
+          <SkeletonListRows
+            rowCount={SKELETON_ROW_COUNT}
+            className={mergeClasses('p-3', placeholderClassName)}
+            label={showSkeleton ? labels.loadingLabel : undefined}
+          />
+        )}
+        {showContent && (
+          <div
+            className={mergeClasses(
+              'flex min-w-0 flex-col gap-2',
+              contentClassName,
+            )}
+          >
+            {renderBody()}
+          </div>
+        )}
+      </div>
     </section>
   );
 };

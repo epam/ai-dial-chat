@@ -81,7 +81,7 @@ export const getRowHeight = (
   if (
     row.kind === VirtualRowKind.Project ||
     row.kind === VirtualRowKind.ProjectConversation ||
-    row.kind === VirtualRowKind.ProjectSeeAll
+    row.kind === VirtualRowKind.ProjectFooter
   ) {
     return INDICATOR_ITEM_ROW_HEIGHT;
   }
@@ -136,17 +136,29 @@ export const isProjectExpanded = (
   (searchQuery !== '' &&
     project.conversations.some((item) => matchesSearch(item, searchQuery)));
 
-/** Returns a pinned project's rows: the project row, and when `isExpanded` one row per conversation and the See all row when `hasMore` is set. */
+/** Returns the pinned project, its shown chats and its shared preview footer. */
 export const buildProjectRows = (
   project: PinnedProjectGroup,
   isExpanded = true,
+  searchQuery = '',
+  activeConversationId?: string,
 ): VirtualRow[] => {
   const rows: VirtualRow[] = [
     { kind: VirtualRowKind.Project, project, isExpanded },
   ];
   if (!isExpanded) return rows;
-  const setSize = project.conversations.length + (project.hasMore ? 1 : 0);
-  project.conversations.forEach((item, index) => {
+  const limited = applyGroupLimit(
+    project.conversations,
+    project.groupLimit,
+    searchQuery,
+    activeConversationId ? [activeConversationId] : [],
+  );
+  const footer =
+    limited.footer && project.groupLimit?.onToggle
+      ? { ...limited.footer, onToggle: project.groupLimit.onToggle }
+      : undefined;
+  const setSize = limited.items.length + (footer ? 1 : 0);
+  limited.items.forEach((item, index) => {
     rows.push({
       kind: VirtualRowKind.ProjectConversation,
       item,
@@ -157,15 +169,15 @@ export const buildProjectRows = (
       isLastNested: index + 1 === setSize,
     });
   });
-  if (project.hasMore) {
+  if (footer) {
     rows.push({
-      kind: VirtualRowKind.ProjectSeeAll,
-      project,
+      kind: VirtualRowKind.ProjectFooter,
       projectId: project.id,
       posInSet: setSize,
       setSize,
       isFirstNested: setSize === 1,
       isLastNested: true,
+      ...footer,
     });
   }
   return rows;

@@ -150,9 +150,11 @@ export class ClientUiEnv {
   @IsString()
   WELCOME_SCREEN_DESCRIPTION?: string;
 
-  /* Deliberately unconstrained: this is an opaque display string, and CI
+  /*
+   * Deliberately unconstrained: this is an opaque display string, and CI
    * stamps take many shapes (0.45.0, 0.45.0-rc.3, 2026.08.10+a1b2c3d).
-   * Outbound HTTP metadata uses a separately normalized representation. */
+   * Outbound HTTP metadata uses a separately normalized representation.
+   */
   @IsOptional()
   @IsString()
   CHAT_VERSION?: string;
@@ -187,8 +189,10 @@ export class ClientUiEnv {
   @IsOptional()
   @Transform(({ value }) => {
     if (value == null) return [...DEFAULT_CLIENT_CONFIG_APP_IDS];
-    /* The legacy identifier is replaced before de-duplication, so listing
-     * both spellings serves one identifier. */
+    /*
+     * The legacy identifier is replaced before de-duplication, so listing
+     * both spellings serves one identifier.
+     */
     const ids = [...new Set(parseUniqueCommaList(value).map(canonicalAppId))];
     return ids.length > 0 ? ids : [...DEFAULT_CLIENT_CONFIG_APP_IDS];
   })
@@ -228,10 +232,12 @@ export class ClientUiEnv {
 
   @IsOptional()
   @Transform(({ obj, key }) => {
-    /* Reads the raw source value (not `value`, which class-transformer's
+    /*
+     * Reads the raw source value (not `value`, which class-transformer's
      * `enableImplicitConversion` may have already coerced to `true` for any
      * non-empty string, including the literal string "false") so an env var
-     * explicitly set to "false"/"0"/"no" parses to `false` as intended. */
+     * explicitly set to "false"/"0"/"no" parses to `false` as intended.
+     */
     const raw = (obj as Record<string, unknown>)[key];
     if (raw == null) return undefined;
     if (typeof raw === 'boolean') return raw;
@@ -288,8 +294,10 @@ export class ClientUiEnv {
     const raw = (obj as Record<string, unknown>)[key];
     if (raw == null) return undefined;
     if (typeof raw === 'boolean') return raw;
-    /* Fail closed: this flag lets an iframe send messages as the user, so
-     * only an explicit truthy value turns it on. */
+    /*
+     * Fail closed: this flag lets an iframe send messages as the user, so
+     * only an explicit truthy value turns it on.
+     */
     return ['true', '1', 'yes'].includes(String(raw).trim().toLowerCase());
   })
   @IsBoolean()
@@ -300,9 +308,11 @@ export class ClientUiEnv {
     const raw = (obj as Record<string, unknown>)[key];
     if (raw == null) return undefined;
     if (typeof raw === 'boolean') return raw;
-    /* Fail closed: this flag makes the chat run agent-supplied HTML and
+    /*
+     * Fail closed: this flag makes the chat run agent-supplied HTML and
      * scripts inline in a message, so only an explicit truthy value turns it
-     * on. */
+     * on.
+     */
     return ['true', '1', 'yes'].includes(String(raw).trim().toLowerCase());
   })
   @IsBoolean()

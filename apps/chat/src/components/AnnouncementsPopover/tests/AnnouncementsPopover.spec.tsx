@@ -74,9 +74,11 @@ describe('AnnouncementsPopover', () => {
   it('closes the popover on Escape and returns focus to the pill', async () => {
     await openPopover([makeAnnouncement()]);
 
-    /* Move focus into the popover first. Without this the pill still holds
-       focus from the opening click, and the assertion below would pass even if
-       nothing ever restored it. */
+    /*
+     * Move focus into the popover first. Without this the pill still holds
+     * focus from the opening click, and the assertion below would pass even if
+     * nothing ever restored it.
+     */
     const link = screen.getByRole('link', { name: /Changelog/ });
     link.focus();
     expect(link.matches(':focus')).toBe(true);
@@ -170,8 +172,10 @@ describe('AnnouncementsPopover — accessibility', () => {
     const region = screen.getByRole('region', {
       name: 'announcementsPopover.listAriaLabel',
     });
-    /* The Dropdown points aria-controls at its own floating wrapper, which
-       has no role of its own to query by. */
+    /*
+     * The Dropdown points aria-controls at its own floating wrapper, which
+     * has no role of its own to query by.
+     */
     // eslint-disable-next-line testing-library/no-node-access
     const overlay = controlledId ? document.getElementById(controlledId) : null;
     expect(overlay?.contains(region)).toBe(true);
@@ -252,8 +256,10 @@ describe('AnnouncementsPopover — height and scrolling', () => {
     const region = screen.getByRole('region', {
       name: 'announcementsPopover.listAriaLabel',
     });
-    /* The Dropdown moves focus to the first tabbable element of the overlay
-       asynchronously, after the portal mounts. */
+    /*
+     * The Dropdown moves focus to the first tabbable element of the overlay
+     * asynchronously, after the portal mounts.
+     */
     await waitFor(() => expect(region.matches(':focus')).toBe(true));
   });
 });

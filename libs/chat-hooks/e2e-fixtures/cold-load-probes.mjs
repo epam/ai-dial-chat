@@ -151,8 +151,10 @@ export const buildProbePackedFixture = ({
   return { pass: true, dir, ...measured };
 };
 
-// Fixed ceilings include < 1 KiB scaffolding for enums/utilities and < 1 KiB
-// above the source classifier. They do not grow when the source gets heavier.
+/*
+ * Fixed ceilings include < 1 KiB scaffolding for enums/utilities and < 1 KiB
+ * above the source classifier. They do not grow when the source gets heavier.
+ */
 export const probeBudget = (probe) =>
   probe.exportName === 'resolveExternalSourceContentType'
     ? { raw: 2048, gzip: 1024 }

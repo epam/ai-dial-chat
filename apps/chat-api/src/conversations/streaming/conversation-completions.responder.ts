@@ -4,7 +4,6 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import type { Request, Response } from 'express';
 import { GenerationCredentialsService } from '../../auth/credentials/generation-credentials.service';
 import { resolvePrincipalKey } from '../../auth/session/principal-key';
 import {
@@ -15,14 +14,19 @@ import { assertValidOptionalBudget } from '../../common/utils/budget-header';
 import { describeErrorForLog } from '../../common/utils/log-safe';
 import {
   endsWithNewline,
-  releaseSseResponse,
   SSE_KEEPALIVE_PAYLOAD,
   SSE_RELEASE_TIMEOUT_MS,
   SseReleaseOutcome,
   SseResponseState,
-  startSseResponse,
-  writeSseChunk,
+  type SseSink,
 } from '../../common/utils/sse';
+import {
+  createSseSink,
+  endResponse,
+  setResponseStatus,
+  type HttpRequest,
+  type HttpResponse,
+} from '../../http';
 import {
   SseSubscriptionKind,
   trackSseSubscription,
@@ -31,7 +35,10 @@ import { ConversationService } from '../conversation.service';
 import type { AttachGenerationDto } from '../dto/attach-generation.dto';
 import type { SendCompletionDto } from '../dto/send-completion.dto';
 import type { StopCompletionDto } from '../dto/stop-completion.dto';
-import { BackgroundStopResult } from '../generation/background-generation.service';
+import {
+  type BackgroundAttachPlan,
+  BackgroundStopResult,
+} from '../generation/background-generation.service';
 import {
   ConversationGenerationService,
   type GenerationTerminalEvent,
@@ -90,8 +97,8 @@ export class ConversationCompletionsResponder {
    * @param options.isUnreadTracked - marks the conversation unviewed once the generation is accepted; only a top-level conversation has an unread indicator
    */
   async streamCompletion(
-    req: Request,
-    res: Response,
+    req: HttpRequest,
+    res: HttpResponse,
     dto: SendCompletionDto,
     timezoneHeader: string | string[] | undefined,
     langHeader: string | string[] | undefined,
@@ -117,6 +124,7 @@ export class ConversationCompletionsResponder {
     let pendingUnview = undefined as Promise<void> | undefined;
     /* Released in the `finally` below, after the generation has settled. */
     const credentials = this.credentialsService.acquire(req);
+    const sink = createSseSink(res);
     let stream: ReturnType<ConversationService['streamCompletion']>;
     try {
       stream = this.conversationService.streamCompletion({
@@ -131,7 +139,7 @@ export class ConversationCompletionsResponder {
         customContent: dto.custom_content,
         ownerKey,
         onReadyToStream: () => {
-          startSseResponse(res);
+          sink.start();
           startKeepalive();
           if (isUnreadTracked) {
             pendingUnview = this.conversationService.markConversationUnviewed(
@@ -183,7 +191,7 @@ export class ConversationCompletionsResponder {
        */
       responseState = SseResponseState.ClientClosed;
     };
-    res.on('close', handleClose);
+    const unsubscribeClose = sink.onClose(handleClose);
 
     /*
      * `streamCompletion` is an async generator, so everything it does before
@@ -220,9 +228,9 @@ export class ConversationCompletionsResponder {
     let keepaliveTimer: ReturnType<typeof setInterval> | undefined;
     const writeToClient = (chunk: Uint8Array | string): void => {
       try {
-        writeSseChunk(res, chunk);
+        sink.write(chunk);
         isAtLineBoundary = endsWithNewline(chunk);
-        if (res.writableLength > SSE_COMPLETION_MAX_BUFFERED_BYTES) {
+        if (sink.bufferedBytes > SSE_COMPLETION_MAX_BUFFERED_BYTES) {
           detachForBackpressure();
         }
       } catch {
@@ -253,12 +261,12 @@ export class ConversationCompletionsResponder {
         writeToClient(chunk);
       }
     } catch (err) {
-      hasFailedBeforeStreamOpened = !res.headersSent;
+      hasFailedBeforeStreamOpened = !sink.headersSent;
       throw err;
     } finally {
       credentials.release();
       if (keepaliveTimer) clearInterval(keepaliveTimer);
-      res.off('close', handleClose);
+      unsubscribeClose();
       /*
        * On every exit path, not only after a first chunk: a generation that fails
        * before it yields anything must still finish this write before the
@@ -273,7 +281,7 @@ export class ConversationCompletionsResponder {
        * finished — it decides the fate of the HTTP response alone.
        */
       if (responseState === SseResponseState.BackpressureDetached) {
-        const outcome = await releaseSseResponse(res, SSE_RELEASE_TIMEOUT_MS);
+        const outcome = await sink.release(SSE_RELEASE_TIMEOUT_MS);
         completionResponseTerminations.add(1, {
           reason:
             outcome === SseReleaseOutcome.Destroyed
@@ -284,8 +292,8 @@ export class ConversationCompletionsResponder {
         completionResponseTerminations.add(1, {
           reason: CompletionResponseTermination.ClientClosed,
         });
-      } else if (!hasFailedBeforeStreamOpened && !res.writableEnded) {
-        res.end();
+      } else if (!hasFailedBeforeStreamOpened && !sink.isEnded) {
+        sink.finish(false);
         responseState = SseResponseState.Completed;
         completionResponseTerminations.add(1, {
           reason: CompletionResponseTermination.Completed,
@@ -299,8 +307,8 @@ export class ConversationCompletionsResponder {
    * @param path - conversation path, also the generation-registry key
    */
   async stopCompletion(
-    req: Request,
-    res: Response,
+    req: HttpRequest,
+    res: HttpResponse,
     dto: StopCompletionDto,
     path: string,
   ): Promise<void> {
@@ -309,8 +317,10 @@ export class ConversationCompletionsResponder {
       req.user as SessionUser,
       req.authSource,
     );
-    /* A non-background generation running here is stopped from the registry alone, as
-       before; any other Stop must consult the stored message. */
+    /*
+     * A non-background generation running here is stopped from the registry alone, as
+     * before; any other Stop must consult the stored message.
+     */
     if (
       !this.generationService.hasLocalForegroundGeneration(
         ownerKey,
@@ -330,14 +340,18 @@ export class ConversationCompletionsResponder {
         backgroundStop === BackgroundStopResult.StoppedBeforeJob ||
         backgroundStop === BackgroundStopResult.AlreadyFinished
       ) {
-        res.status(204).end();
+        setResponseStatus(res, 204);
+        endResponse(res);
         return;
       }
       if (backgroundStop === BackgroundStopResult.Handled) {
-        /* When this instance also runs the relay, end it now: Core cancel is not
-           always honoured, and the stopping tab must not keep receiving tokens. */
+        /*
+         * When this instance also runs the relay, end it now: Core cancel is not
+         * always honoured, and the stopping tab must not keep receiving tokens.
+         */
         this.generationService.abort(ownerKey, path, dto.generationId);
-        res.status(204).end();
+        setResponseStatus(res, 204);
+        endResponse(res);
         return;
       }
       /*
@@ -367,7 +381,8 @@ export class ConversationCompletionsResponder {
           qualifySessionConversationPath(path, bucket),
           dto.generationId,
         );
-        res.status(204).end();
+        setResponseStatus(res, 204);
+        endResponse(res);
         return;
       }
     }
@@ -382,7 +397,8 @@ export class ConversationCompletionsResponder {
         'No active generation found for the given path and generationId',
       );
     }
-    res.status(204).end();
+    setResponseStatus(res, 204);
+    endResponse(res);
   }
 
   /**
@@ -390,8 +406,8 @@ export class ConversationCompletionsResponder {
    * @param path - conversation path, also the generation-registry key
    */
   async attachToGeneration(
-    req: Request,
-    res: Response,
+    req: HttpRequest,
+    res: HttpResponse,
     dto: AttachGenerationDto,
     path: string,
   ): Promise<void> {
@@ -400,17 +416,33 @@ export class ConversationCompletionsResponder {
       req.user as SessionUser,
       req.authSource,
     );
-    /* A non-background generation running here is replayed from the registry alone,
-       as before; any other attach must consult the stored message. */
+    const sink = createSseSink(res);
+    if (sink.isDestroyed || sink.isEnded) return;
+
+    /*
+     * A non-background generation running here is replayed from the registry alone,
+     * as before; any other attach must consult the stored message.
+     */
     if (!this.generationService.hasLocalForegroundGeneration(ownerKey, path)) {
       const backgroundAbort = new AbortController();
-      const backgroundPlan =
-        await this.conversationService.resolveBackgroundAttach(
+      /*
+       * The client can leave during lookup, before either stream owns the
+       * close listener. Only the replay belongs to this subscriber.
+       */
+      const unsubscribe = sink.onClose(() => backgroundAbort.abort());
+      let backgroundPlan: BackgroundAttachPlan | null;
+      try {
+        backgroundPlan = await this.conversationService.resolveBackgroundAttach(
           path,
           at,
           bucket,
           backgroundAbort.signal,
         );
+      } finally {
+        unsubscribe();
+      }
+      if (backgroundAbort.signal.aborted || sink.isDestroyed || sink.isEnded)
+        return;
       if (backgroundPlan?.kind === 'not_found') {
         throw new NotFoundException(
           'No active generation found for the given path',
@@ -418,7 +450,7 @@ export class ConversationCompletionsResponder {
       }
       if (backgroundPlan?.kind === 'stream') {
         await this.writeBackgroundAttach(
-          res,
+          sink,
           backgroundPlan.events,
           backgroundAbort,
         );
@@ -434,13 +466,14 @@ export class ConversationCompletionsResponder {
       );
     }
 
-    startSseResponse(res);
+    sink.start();
 
     const finishSubscription = trackSseSubscription(
       SseSubscriptionKind.GenerationAttach,
     );
 
     let isCleanedUp = false;
+    let unsubscribeClose = (): void => undefined;
     const timers: { keepalive?: ReturnType<typeof setInterval> } = {};
 
     const cleanup = (): void => {
@@ -450,10 +483,10 @@ export class ConversationCompletionsResponder {
       if (timers.keepalive) clearInterval(timers.keepalive);
       attachment.emitter.off('chunk', onChunk);
       attachment.emitter.off('terminal', onTerminal);
-      res.off('close', handleClose);
+      unsubscribeClose();
       /*
        * Fire-and-forget: `cleanup` runs from synchronous emitter callbacks,
-       * so it cannot await. `releaseSseResponse` never rejects, and the
+       * so it cannot await. `sink.release()` never rejects, and the
        * `isCleanedUp` guard above is what keeps a second cleanup — a late
        * disconnect, the terminal event, shutdown — from re-ending or
        * re-destroying this response.
@@ -463,13 +496,13 @@ export class ConversationCompletionsResponder {
        * `SSE_ATTACH_MAX_BUFFERED_BYTES`), because `'finish'` never arrives;
        * the bounded `destroy()` inside is what reclaims it.
        */
-      void releaseSseResponse(res, SSE_RELEASE_TIMEOUT_MS);
+      void sink.release(SSE_RELEASE_TIMEOUT_MS);
     };
 
     const writeEvent = (payload: unknown): void => {
-      if (isCleanedUp || res.writableEnded) return;
-      writeSseChunk(res, `data: ${JSON.stringify(payload)}\n\n`);
-      if (res.writableLength > SSE_ATTACH_MAX_BUFFERED_BYTES) {
+      if (isCleanedUp || sink.isEnded) return;
+      sink.write(`data: ${JSON.stringify(payload)}\n\n`);
+      if (sink.bufferedBytes > SSE_ATTACH_MAX_BUFFERED_BYTES) {
         cleanup();
       }
     };
@@ -493,7 +526,7 @@ export class ConversationCompletionsResponder {
     if (isCleanedUp) return;
 
     timers.keepalive = setInterval(() => {
-      writeSseChunk(res, SSE_KEEPALIVE_PAYLOAD);
+      sink.write(SSE_KEEPALIVE_PAYLOAD);
     }, SSE_KEEPALIVE_INTERVAL_MS);
 
     /*
@@ -504,29 +537,29 @@ export class ConversationCompletionsResponder {
      */
     attachment.emitter.on('chunk', onChunk);
     attachment.emitter.on('terminal', onTerminal);
-    res.on('close', handleClose);
+    unsubscribeClose = sink.onClose(handleClose);
   }
 
   /**
    * Streams a background generation's attach events (snapshot, replayed chunks, one
    * terminal event) with the same keepalive, backpressure detach and bounded release
    * as the registry-based attach. Disconnect or backpressure aborts the DIAL Core replay.
-   * @param res - SSE response
+   * @param sink - SSE response for this subscriber
    * @param events - attach events planned by the background service
    * @param abort - aborts the Core replay
    */
   private async writeBackgroundAttach(
-    res: Response,
+    sink: SseSink,
     events: AsyncGenerator<object, void, void>,
     abort: AbortController,
   ): Promise<void> {
-    startSseResponse(res);
+    sink.start();
     const finishSubscription = trackSseSubscription(
       SseSubscriptionKind.GenerationAttach,
     );
     let isCleanedUp = false;
     const keepalive = setInterval(() => {
-      writeSseChunk(res, SSE_KEEPALIVE_PAYLOAD);
+      sink.write(SSE_KEEPALIVE_PAYLOAD);
     }, SSE_KEEPALIVE_INTERVAL_MS);
     const cleanup = (): void => {
       if (isCleanedUp) return;
@@ -534,15 +567,15 @@ export class ConversationCompletionsResponder {
       finishSubscription();
       clearInterval(keepalive);
       abort.abort();
-      res.off('close', cleanup);
-      void releaseSseResponse(res, SSE_RELEASE_TIMEOUT_MS);
+      unsubscribeClose();
+      void sink.release(SSE_RELEASE_TIMEOUT_MS);
     };
-    res.on('close', cleanup);
+    const unsubscribeClose = sink.onClose(cleanup);
     try {
       for await (const event of events) {
-        if (isCleanedUp || res.writableEnded) break;
-        writeSseChunk(res, `data: ${JSON.stringify(event)}\n\n`);
-        if (res.writableLength > SSE_ATTACH_MAX_BUFFERED_BYTES) break;
+        if (isCleanedUp || sink.isEnded) break;
+        sink.write(`data: ${JSON.stringify(event)}\n\n`);
+        if (sink.bufferedBytes > SSE_ATTACH_MAX_BUFFERED_BYTES) break;
       }
     } catch (err) {
       this.logger.warn(

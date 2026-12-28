@@ -128,7 +128,7 @@ export interface UseDialFileListingResult {
   /**
    * Deletes the given API-path cache keys so the next listing fetch/expand for
    * that folder re-fetches from the server. The only way sibling sub-hooks may
-   * invalidate the shared cache (`openspec/changes/archive/2026-07-21-split-use-dial-file-manager/design.md` D1).
+   * invalidate the shared cache.
    */
   invalidateFolders: (apiPaths: string[]) => void;
   /** Merges a just-created folder into its parent's cache entry (optimistic display for create-folder). */
@@ -151,7 +151,7 @@ export interface UseDialFileListingResult {
  * tree's expand/collapse state, search, and the shared per-folder cache that
  * `useDialFileUploadBatch`/`useDialFileMutations`/`useDialFileSharing` invalidate
  * through `invalidateFolders`/`bumpRetry` after their own mutations settle
- * (`openspec/changes/archive/2026-07-21-split-use-dial-file-manager/design.md` D1) — this hook is the sole owner/writer of that cache.
+ * — this hook is the sole owner/writer of that cache.
  *
  * Supports three listing sources via `activeTab`:
  * - my_files: user's own bucket via `DialFilesApi.listFiles`
@@ -262,10 +262,12 @@ export const useDialFileListing = ({
     setRetryCounter((c) => c + 1);
   }, [sessionId]);
 
-  /* Fires on mount for every variant (including Standalone) because
+  /*
+   * Fires on mount for every variant (including Standalone) because
    * `folderPath` initializes to `''` above — no separate mount-effect is
    * needed to satisfy the standalone page's "load root listing on open"
-   * requirement; it falls out of this effect's existing dependency array. */
+   * requirement; it falls out of this effect's existing dependency array.
+   */
   useEffect(() => {
     if (!isActive) {
       setIsLoading(false);
@@ -316,10 +318,12 @@ export const useDialFileListing = ({
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        /* The folder just browsed into can vanish (e.g. its last file was
+        /*
+         * The folder just browsed into can vanish (e.g. its last file was
          * deleted, dropping the now-empty folder from DIAL Core) — DIAL Core
          * then 404s the listing. Fall back to the parent folder instead of
-         * surfacing a dead-end error. */
+         * surfacing a dead-end error.
+         */
         if (folderPath !== '' && getApiErrorStatus(err) === 404) {
           setFolderPath(getParentFolderPath(folderPath));
           return;
@@ -343,8 +347,10 @@ export const useDialFileListing = ({
     rootLabel,
   ]);
 
-  /* sharedByMePaths is bucket-scoped (not folder-scoped) — fetched once per
-   * my_files tab activation/retry, independent of the folder-listing effect above. */
+  /*
+   * sharedByMePaths is bucket-scoped (not folder-scoped) — fetched once per
+   * my_files tab activation/retry, independent of the folder-listing effect above.
+   */
   useEffect(() => {
     if (!isActive || activeTab !== DialFileManagerTabs.MyFiles) {
       setSharedByMePaths(new Set());

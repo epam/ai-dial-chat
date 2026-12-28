@@ -112,8 +112,10 @@ export const RenameConversationPopup: FC<RenameConversationPopupProps> = memo(
       }
     }, [isGenerating, onGenerateWithAi, labels.renameWithAiError]);
 
-    /* A failed save or AI generation interrupts the user; the length check is
-       a field error the input describes on its own. */
+    /*
+     * A failed save or AI generation interrupts the user; the length check is
+     * a field error the input describes on its own.
+     */
     const failureMessage = generateError ?? error ?? undefined;
     let inputError: string | undefined;
     if (isTooLong) {

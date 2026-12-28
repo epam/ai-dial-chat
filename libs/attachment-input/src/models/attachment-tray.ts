@@ -1,8 +1,14 @@
-import type { DisplayAttachment } from '@epam/ai-dial-chat-shared';
-import type { AttachmentCardStyles } from './attachment-card';
+import type {
+  AttachmentErrorReason,
+  DisplayAttachment,
+} from '@epam/ai-dial-chat-shared';
+import type {
+  AttachmentCardStyles,
+  AttachmentTypeLabels,
+} from './attachment-card';
 
 /** Localised accessible labels for the `AttachmentTray` component. */
-export interface AttachmentTrayLabels {
+export interface AttachmentTrayLabels extends AttachmentTypeLabels {
   /** Accessible label for the tray region. Defaults to `'Attached files'`. */
   ariaLabel?: string;
   /** Accessible label for each card's remove button. */
@@ -17,6 +23,12 @@ export interface AttachmentTrayLabels {
   uploadingLabel?: string;
   /** Announced once an image tile's preview skeleton is drawn (a preview that loads within the kit's show delay announces nothing). Defaults to `'Loading image'`. */
   loadingLabel?: string;
+  /** Accessible label for each link card's open-in-new-tab button. Defaults to `'Open in new tab'`. */
+  openInNewTabLabel?: string;
+  /** Error title of a failed file card with no `errorReason`; announced and describes its remove and retry buttons. Defaults to `'Upload failed'`. */
+  genericErrorLabel?: string;
+  /** Per-`AttachmentErrorReason` error title of a failed file card. Defaults to built-in English reason text. */
+  errorReasonLabels?: Partial<Record<AttachmentErrorReason, string>>;
 }
 
 /** Style overrides for the `AttachmentTray` component. */

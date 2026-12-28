@@ -24,8 +24,10 @@ interface StoreEntry {
  * factory, because the limits are constructor arguments.
  */
 export class ImmutableResourceStore {
-  /* A Map iterates in insertion order, so re-inserting on access keeps the
-   * least recently used entry first. */
+  /*
+   * A Map iterates in insertion order, so re-inserting on access keeps the
+   * least recently used entry first.
+   */
   private readonly entries = new Map<string, StoreEntry>();
   private readonly pending = new Map<string, Promise<unknown>>();
   private totalBytes = 0;

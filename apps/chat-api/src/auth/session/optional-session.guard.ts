@@ -4,7 +4,7 @@ import {
   Inject,
   Injectable,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { HttpRequest } from '../../http';
 import { AUTH_STRATEGIES } from '../strategies/auth-strategies.token';
 import type { AuthStrategy } from '../strategies/auth-strategy.interface';
 
@@ -26,7 +26,7 @@ export class OptionalSessionGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const req = context.switchToHttp().getRequest<Request>();
+    const req = context.switchToHttp().getRequest<HttpRequest>();
 
     for (const strategy of this.strategies) {
       if (!strategy.supports(req)) {
@@ -44,7 +44,7 @@ export class OptionalSessionGuard implements CanActivate {
     return true;
   }
 
-  private async tryAuthenticate(strategy: AuthStrategy, req: Request) {
+  private async tryAuthenticate(strategy: AuthStrategy, req: HttpRequest) {
     try {
       if (strategy.authenticateOptional) {
         return await strategy.authenticateOptional(req);

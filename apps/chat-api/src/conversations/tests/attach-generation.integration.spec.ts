@@ -5,16 +5,13 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
-import type {
-  NextFunction,
-  Request as ExpressRequest,
-  Response as ExpressResponse,
-} from 'express';
+import type { NextFunction, Response as ExpressResponse } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthSource } from '../../auth/auth-source.enum';
 import { generationCredentialsTestProvider } from '../../auth/credentials/tests/generation-credentials.fixtures';
 import type { SessionUser } from '../../auth/session/session.types';
+import type { HttpRequest } from '../../http';
 import { ConversationGenerationController } from '../conversation-generation.controller';
 import { ConversationService } from '../conversation.service';
 import {
@@ -108,13 +105,11 @@ describe('POST /conversations/completions/attach (integration)', () => {
     }).compile();
 
     app = module.createNestApplication();
-    app.use(
-      (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
-        req.user = TEST_USER;
-        req.authSource = AuthSource.Cookie;
-        next();
-      },
-    );
+    app.use((req: HttpRequest, _res: ExpressResponse, next: NextFunction) => {
+      req.user = TEST_USER;
+      req.authSource = AuthSource.Cookie;
+      next();
+    });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -366,13 +361,11 @@ describe('POST /conversations/completions/attach — header-authenticated caller
     }).compile();
 
     app = module.createNestApplication();
-    app.use(
-      (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
-        req.user = principal;
-        req.authSource = AuthSource.Header;
-        next();
-      },
-    );
+    app.use((req: HttpRequest, _res: ExpressResponse, next: NextFunction) => {
+      req.user = principal;
+      req.authSource = AuthSource.Header;
+      next();
+    });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -482,13 +475,11 @@ describe('POST /conversations/completions/attach — retained entry after the fi
     }).compile();
 
     app = module.createNestApplication();
-    app.use(
-      (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
-        req.user = principal;
-        req.authSource = authSource;
-        next();
-      },
-    );
+    app.use((req: HttpRequest, _res: ExpressResponse, next: NextFunction) => {
+      req.user = principal;
+      req.authSource = authSource;
+      next();
+    });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,

@@ -10,10 +10,12 @@ import {
   deleteScheduledTask,
   getScheduledTask,
   getScheduledTaskRun,
+  listScheduledTaskBudgets,
   listScheduledTaskRuns,
   listScheduledTasks,
   pauseScheduledTask,
   resumeScheduledTask,
+  saveScheduledTaskBudgets,
   startScheduledTask,
   updateScheduledTask,
 } from '../scheduled-tasks.api';
@@ -227,5 +229,42 @@ describe('scheduled-tasks.api', () => {
       { signal },
     );
     expect(result).toEqual(run);
+  });
+
+  it('listScheduledTaskBudgets delegates to the normal generated method and forwards an AbortSignal', async () => {
+    const list = {
+      tasks: [
+        { id: 'sched_1', displayName: 'Daily summary', budget: 'PRJ/team-a' },
+        { id: 'sched_2', displayName: 'Weekly digest', budget: null },
+      ],
+    };
+    const spy = vi
+      .spyOn(scheduledTasksApi, 'listScheduledTaskBudgets')
+      .mockResolvedValue(list);
+    const signal = new AbortController().signal;
+
+    expect(await listScheduledTaskBudgets()).toEqual(list);
+    expect(spy).toHaveBeenLastCalledWith(undefined);
+    await listScheduledTaskBudgets(signal);
+    expect(spy).toHaveBeenLastCalledWith({ signal });
+  });
+
+  it('saveScheduledTaskBudgets delegates with the request body wrapped', async () => {
+    const response = {
+      updated: ['sched_2'],
+      repauseFailed: [],
+      failed: [],
+    };
+    const spy = vi
+      .spyOn(scheduledTasksApi, 'saveScheduledTaskBudgets')
+      .mockResolvedValue(response);
+    const body = { tasks: [{ id: 'sched_2', budget: null }] };
+
+    const result = await saveScheduledTaskBudgets(body);
+
+    expect(spy).toHaveBeenCalledWith({
+      saveScheduledTaskBudgetsRequestDto: body,
+    });
+    expect(result).toEqual(response);
   });
 });

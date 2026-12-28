@@ -49,11 +49,13 @@ import {
 /* The app shell's main landmark, which most anchors are looked up inside. */
 const MAIN_CONTENT_ID = 'main-content';
 
-/* `?onboarding-anchors` in the URL outlines every anchor on the page instead
+/*
+ * `?onboarding-anchors` in the URL outlines every anchor on the page instead
  * of showing hints, so an operator can see what a hint's target points at.
  * The view then stays on while the app is open, so following links that drop
  * the parameter keeps it, until its panel is closed; a reload without the
- * parameter leaves it. */
+ * parameter leaves it.
+ */
 export const ONBOARDING_ANCHORS_PARAM = 'onboarding-anchors';
 
 /**
@@ -68,8 +70,10 @@ export const ONBOARDING_ANCHORS_PARAM = 'onboarding-anchors';
 const OnboardingHints: FC = () => {
   const { t, i18n } = useTranslation();
   const { status, config } = useAppConfig();
-  /* A hint card docks as a full-width sheet only on a phone; on a tablet or a
-   * scaled laptop window it stays anchored to its element. */
+  /*
+   * A hint card docks as a full-width sheet only on a phone; on a tablet or a
+   * scaled laptop window it stays anchored to its element.
+   */
   const isPhone = useIsPhone();
   const { pathname } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -86,9 +90,11 @@ const OnboardingHints: FC = () => {
     [],
   );
 
-  /* Bumped on every reset. The tour's own "closed" state lasts until it
+  /*
+   * Bumped on every reset. The tour's own "closed" state lasts until it
    * remounts, so clearing the seen ids alone would not restart a tour the
-   * user closed in this session; a new key does. */
+   * user closed in this session; a new key does.
+   */
   const [tourKey, setTourKey] = useState(0);
   useEffect(
     () =>
@@ -99,8 +105,10 @@ const OnboardingHints: FC = () => {
     [setSeenIds],
   );
 
-  /* Keyed on the strings, not on `t`, so the effect below reruns only when
-   * the language actually changes. */
+  /*
+   * Keyed on the strings, not on `t`, so the effect below reruns only when
+   * the language actually changes.
+   */
   const targetLabelsKey = JSON.stringify({
     newChat: t(ButtonsI18nKeys.NewChat),
     navigation: t(NavigationI18nKeys.AriaLabel),
@@ -134,7 +142,7 @@ const OnboardingHints: FC = () => {
     unpin: t(ButtonsI18nKeys.Unpin),
     sort: t(ButtonsI18nKeys.Sort),
     projectContext: t(ProjectsI18nKeys.CreateContextLabel),
-    projectContextSearch: t(ProjectsI18nKeys.ViewContextSearchAriaLabel),
+    projectContextSearch: t(ProjectsI18nKeys.ViewProjectFilesSearch),
     /* The button reads "Back to <project>"; keep the part before the name. */
     projectChatBack: t(ProjectsI18nKeys.ChatBackToProject, {
       name: '\u0000',
@@ -235,8 +243,10 @@ const OnboardingHints: FC = () => {
   );
   const anchorTargets = useMemo(() => getOnboardingAnchorTargets(), []);
 
-  /* A hint belongs to the pages it names, or to the home page when it names
-   * none; a client-config from an older chat-api has no `pages` at all. */
+  /*
+   * A hint belongs to the pages it names, or to the home page when it names
+   * none; a client-config from an older chat-api has no `pages` at all.
+   */
   const page = getOnboardingPage(pathname);
   const pagesById = useMemo(
     () =>

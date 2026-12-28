@@ -174,8 +174,10 @@ export const ContentFileTree: FC<ContentFileTreeProps> = ({
     if (node.type === CatalogContentNodeType.File) {
       const isSelected = node.id === selectedFileId;
       return (
-        // Keyboard activation (Enter/Space) is handled by the root's onKeyDown,
-        // which every row's keydown bubbles into.
+        /*
+         * Keyboard activation (Enter/Space) is handled by the root's onKeyDown,
+         * which every row's keydown bubbles into.
+         */
         // eslint-disable-next-line jsx-a11y/click-events-have-key-events
         <div
           key={node.id}

@@ -4,4 +4,4 @@
  * field instead of a chip. Sinking the chip one layer restores the pill until
  * the kit ships its own fix; pass it as `TagInput`'s `tagClassName`.
  */
-export const TAG_INPUT_TAG_CLASS_NAME = 'bg-layer-sunken';
+export const TAG_INPUT_TAG_CLASS_NAME = 'bg-layer-sunken'; // lib-theming-ignore: kit Tag fill workaround, see above

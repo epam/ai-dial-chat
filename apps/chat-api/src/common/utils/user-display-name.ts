@@ -10,10 +10,7 @@ const extractNameFromEmail = (value: string): string => {
  * Best-effort human-readable name from a session's allowlisted OIDC claims,
  * for display purposes only (e.g. publication request titles) — never for
  * authorization decisions. Prefers `name`, then `preferred_username`, then
- * the local part of `email`, falling back to `'Unknown Author'` to match the
- * legacy frontend's convention (`LEGACY_NEW_REQUEST_BY_UNKNOWN` in
- * `apps/chat/src/components/Chat/Publish/translatePublicationName.ts` on
- * `origin/development`).
+ * the local part of `email`, then `'Unknown Author'`.
  */
 export const getUserDisplayName = (claims: Record<string, unknown>): string => {
   const name = claims['name'];

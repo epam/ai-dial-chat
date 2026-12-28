@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userApi } from '../api-client';
-import { getUserBudgets, putUserDefaultBudget } from '../user-budgets.api';
+import { getUserBudgets } from '../user-budgets.api';
 
 describe('user-budgets server-api', () => {
   afterEach(() => {
@@ -15,30 +15,5 @@ describe('user-budgets server-api', () => {
 
     await expect(getUserBudgets()).resolves.toBe(response);
     expect(spy).toHaveBeenCalledOnce();
-  });
-
-  it('putUserDefaultBudget sends the budget in the request body', async () => {
-    const spy = vi
-      .spyOn(userApi, 'putUserDefaultBudget')
-      .mockResolvedValue({ budget: 'PRJ/team-a' });
-
-    await expect(putUserDefaultBudget('PRJ/team-a')).resolves.toEqual({
-      budget: 'PRJ/team-a',
-    });
-    expect(spy).toHaveBeenCalledWith({
-      updateDefaultBudgetRequestDto: { budget: 'PRJ/team-a' },
-    });
-  });
-
-  it('putUserDefaultBudget sends null to clear the default', async () => {
-    const spy = vi
-      .spyOn(userApi, 'putUserDefaultBudget')
-      .mockResolvedValue({ budget: null });
-
-    await putUserDefaultBudget(null);
-
-    expect(spy).toHaveBeenCalledWith({
-      updateDefaultBudgetRequestDto: { budget: null },
-    });
   });
 });

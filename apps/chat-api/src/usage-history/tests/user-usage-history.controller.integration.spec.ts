@@ -519,15 +519,11 @@ describe('UserUsageHistoryController (integration)', () => {
             ].map((name) => ({ name })),
           });
         }
-        const groupBy = (recorded.body as { group_by: string[] }).group_by;
-        if (groupBy.join() === 'root_deployment') {
-          return ok({ rows: [{ root_deployment: 'my-app', ...usage }] });
-        }
         return ok({
           rows: [
             {
               usage_day: `${today} 00:00:00`,
-              ...(groupBy.length === 2 ? { root_deployment: 'my-app' } : {}),
+              root_deployment: 'my-app',
               ...usage,
             },
           ],
@@ -555,7 +551,7 @@ describe('UserUsageHistoryController (integration)', () => {
         byModel: [{ deployment: 'my-app', spend: 0.25, requests: 2 }],
       });
       const queries = analytics.requests.slice(1);
-      expect(queries).toHaveLength(3);
+      expect(queries).toHaveLength(1);
       for (const recorded of queries) {
         expect((recorded.body as { entity: string }).entity).toBe(
           'user_usage_hourly',

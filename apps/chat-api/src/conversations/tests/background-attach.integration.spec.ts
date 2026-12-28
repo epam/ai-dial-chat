@@ -1,17 +1,14 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
-import type {
-  NextFunction,
-  Request as ExpressRequest,
-  Response as ExpressResponse,
-} from 'express';
+import type { NextFunction, Response as ExpressResponse } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthSource } from '../../auth/auth-source.enum';
 import { generationCredentialsTestProvider } from '../../auth/credentials/tests/generation-credentials.fixtures';
 import { resolvePrincipalKey } from '../../auth/session/principal-key';
 import type { DialClientService } from '../../dial/dial-client.service';
+import type { HttpRequest } from '../../http';
 import { ConversationGenerationController } from '../conversation-generation.controller';
 import { ConversationController } from '../conversation.controller';
 import { ConversationService } from '../conversation.service';
@@ -207,13 +204,11 @@ describe('POST /conversations/completions/attach — background generations', ()
       ],
     }).compile();
     app = module.createNestApplication();
-    app.use(
-      (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
-        req.user = { ...TEST_USER, ...currentUser };
-        req.authSource = AuthSource.Cookie;
-        next();
-      },
-    );
+    app.use((req: HttpRequest, _res: ExpressResponse, next: NextFunction) => {
+      req.user = { ...TEST_USER, ...currentUser };
+      req.authSource = AuthSource.Cookie;
+      next();
+    });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,

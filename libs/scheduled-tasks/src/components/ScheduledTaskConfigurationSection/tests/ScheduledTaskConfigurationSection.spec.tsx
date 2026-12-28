@@ -36,14 +36,16 @@ describe('ScheduledTaskConfigurationSection', () => {
       />,
     );
 
-    /* The viewer is called with the section's scoped classNames record:
+    /*
+     * The viewer is called with the section's scoped classNames record:
      * paragraphs (from the COMPACT spread) and list items (the ul/ol
      * override) both render at `dial-small-paragraph-text` (14px/24px) —
      * the same prose step as the card description — instead of the
      * viewer's `dial-body-paragraph-text` default or the ambient list
      * font. Asserting the record's fields (not object identity) — the
      * mocked module and the component can resolve different module
-     * instances of the shared constants. */
+     * instances of the shared constants.
+     */
     const calls = vi.mocked(MDMessageViewer).mock.calls;
     const classNames = calls[calls.length - 1]?.[0]?.classNames as
       { p?: string; ul?: string } | undefined;

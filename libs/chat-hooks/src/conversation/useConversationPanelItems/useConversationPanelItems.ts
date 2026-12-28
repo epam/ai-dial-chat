@@ -10,9 +10,7 @@ import {
   getModelIdFromConversationId,
 } from '../get-model-id-from-conversation-id';
 
-/**
- * Classifies a conversation's ownership using the shared filter-tab contract.
- */
+/** Classifies a conversation's ownership using the shared filter-tab contract. */
 export const getConversationSource = (
   item: Pick<ConversationListItemDto, 'sharedWithMe' | 'publishedWithMe'>,
 ): FilterTab => {

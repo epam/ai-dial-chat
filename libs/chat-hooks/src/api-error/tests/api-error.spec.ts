@@ -105,6 +105,41 @@ describe('getApiErrorDetails', () => {
     });
   });
 
+  it('reports the field a rejection is about', async () => {
+    const response = new Response(
+      JSON.stringify({
+        message: 'Unsupported context file type: bad.pdf',
+        code: 'unsupported-file-type',
+        field: 'bad.pdf',
+      }),
+      { status: 400 },
+    );
+
+    await expect(getApiErrorDetails({ response })).resolves.toMatchObject({
+      code: 'unsupported-file-type',
+      field: 'bad.pdf',
+    });
+  });
+
+  it.each([
+    ['absent', {}],
+    ['not a string', { field: 42 }],
+    ['empty', { field: '' }],
+  ])('omits the field when it is %s', async (_, extra) => {
+    const response = new Response(
+      JSON.stringify({
+        message: 'Rejected',
+        code: 'capacity-exceeded',
+        ...extra,
+      }),
+      { status: 413 },
+    );
+
+    const details = await getApiErrorDetails({ response });
+
+    expect(details).not.toHaveProperty('field');
+  });
+
   it('omits non-string or empty upstream fields', async () => {
     const response = new Response(
       JSON.stringify({

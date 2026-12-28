@@ -7,10 +7,10 @@ import {
   VersioningType,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import type { Request, Response } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeatureGuard } from '../../app-config/feature-flags/feature.guard';
+import type { HttpRequest, HttpResponse } from '../../http';
 import { ClientChannelController } from '../client-channel.controller';
 import { ClientChannelService } from '../client-channel.service';
 
@@ -114,9 +114,11 @@ describe('ClientChannelController (integration)', () => {
       expect(res.text).toContain('data: {"id":"1"}');
     });
 
-    /* Firefox keeps the fetch() promise pending until the first body byte
+    /*
+     * Firefox keeps the fetch() promise pending until the first body byte
      * arrives, which stalls `waitForChannel` (and with it the completion
-     * request) until an upstream event happens to show up — see [#8587](https://github.com/epam/ai-dial-chat/issues/8587). */
+     * request) until an upstream event happens to show up — see [#8587](https://github.com/epam/ai-dial-chat/issues/8587).
+     */
     it('writes the init comment before any upstream event arrives', async () => {
       service.subscribe.mockResolvedValue({
         stream: streamOf([]),
@@ -170,7 +172,7 @@ describe('ClientChannelController (integration)', () => {
   describe('subscribe — early close and backpressure (direct controller)', () => {
     const request_ = {
       user: { at: 'test-access-token' },
-    } as unknown as Request;
+    } as unknown as HttpRequest;
     let controller: ClientChannelController;
     let response: TestResponse;
     let subscribe: ReturnType<typeof vi.fn>;
@@ -211,7 +213,7 @@ describe('ClientChannelController (integration)', () => {
 
       const pending = controller.subscribe(
         request_,
-        response as unknown as Response,
+        response as unknown as HttpResponse,
         undefined,
       );
 
@@ -240,7 +242,7 @@ describe('ClientChannelController (integration)', () => {
 
       const pending = controller.subscribe(
         request_,
-        response as unknown as Response,
+        response as unknown as HttpResponse,
         undefined,
       );
 

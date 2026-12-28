@@ -17,14 +17,19 @@ import {
   useState,
 } from 'react';
 import { useFavicon } from '../hooks/favicon/useFavicon';
-import type { SystemThemePair, ThemeBranding } from '../models/theme';
+import type {
+  PreloadedTheme,
+  SystemThemePair,
+  ThemeBranding,
+} from '../models/theme';
 import { getThemeCatalog } from '../server-api/themes.api';
 import { StorageKey } from '../types/storage-key';
 import { ThemeId } from '../types/theme-id';
 import { getFromLocalStorage, setToLocalStorage } from '../utils/local-storage';
 import {
-  cacheThemeColors,
+  cacheThemePreload,
   clearPreloadedThemeColors,
+  readPreloadedTheme,
   resolveInitialThemeId,
 } from '../utils/theme-preload';
 import {
@@ -81,32 +86,42 @@ const resolveStoredSelection = (catalog: ThemeCatalogDto): string =>
 
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   const [config, setConfig] = useState<ThemeCatalogDto | null>(null);
+  /* The stored value at load, which `public/theme-init.js` resolved. */
+  const [storedThemeIdAtLoad] = useState(() =>
+    getFromLocalStorage(StorageKey.Theme),
+  );
   const [selectedThemeId, setSelectedThemeId] = useState<string>(
-    () => getFromLocalStorage(StorageKey.Theme) ?? ThemeId.Light,
+    () => storedThemeIdAtLoad ?? ThemeId.Light,
   );
   const [osScheme, setOsScheme] = useState<ColorScheme>(getOsPreferredTheme);
   const [isLoading, setIsLoading] = useState(true);
+  /* Read once: the markers are removed when the catalog is applied. */
+  const [preloaded, setPreloaded] = useState<PreloadedTheme | null>(() =>
+    typeof document === 'undefined'
+      ? null
+      : readPreloadedTheme(document.documentElement),
+  );
 
   const systemPair = useMemo(() => getSystemThemePair(config), [config]);
 
   /*
-   * Before the configuration loads, the stored preference stands in for the
-   * resolved theme, because `public/theme-init.js` has already painted it;
-   * consumers keyed on the theme (celebrations, logo choice) then do not
-   * render one light frame first. Afterwards `system` resolves through the
-   * system pair the catalog allows.
+   * Before the configuration loads, the theme and scheme
+   * `public/theme-init.js` painted (custom default and system pair included)
+   * stand in for the resolved ones, so consumers keyed on the theme
+   * (celebrations, logo choice, code blocks) do not render a mismatched frame
+   * first. When it painted nothing, or `setTheme` changed the selection, the
+   * stored preference and the ID rule stand in instead. Afterwards `system`
+   * resolves through the system pair the catalog allows.
    */
-  const currentThemeId = useMemo(
-    () =>
-      config
-        ? resolveThemeId(selectedThemeId, systemPair, osScheme)
-        : resolveInitialThemeId(selectedThemeId, () => osScheme),
-    [config, selectedThemeId, systemPair, osScheme],
-  );
-  const colorScheme = useMemo(
-    () => resolveColorScheme(currentThemeId, config, systemPair),
-    [currentThemeId, config, systemPair],
-  );
+  const currentThemeId = useMemo(() => {
+    if (config) return resolveThemeId(selectedThemeId, systemPair, osScheme);
+    if (preloaded) return preloaded.themeId;
+    return resolveInitialThemeId(selectedThemeId, () => osScheme);
+  }, [config, preloaded, selectedThemeId, systemPair, osScheme]);
+  const colorScheme = useMemo(() => {
+    if (!config && preloaded?.colorScheme) return preloaded.colorScheme;
+    return resolveColorScheme(currentThemeId, config, systemPair);
+  }, [config, preloaded, currentThemeId, systemPair]);
 
   useEffect(() => {
     if (!config) {
@@ -126,15 +141,11 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
           setSelectedThemeId(resolveStoredSelection(data));
           setOsScheme(getOsPreferredTheme());
           setConfig(data);
-          /* The cache holds the composed palette, so the next load's first
-             paint matches what this load paints (sparse themes included). */
-          const pair = getSystemThemePair(data);
-          cacheThemeColors(
-            data.themes.map(({ id }) => ({
-              id,
-              colors: resolveThemePalette(id, data, pair),
-            })),
-          );
+          /*
+           * The cache records how this catalog resolves every theme, so the
+           * next load's first paint matches what this load paints.
+           */
+          cacheThemePreload(data);
         } catch (err) {
           console.error('Failed to fetch theme configuration:', err);
         } finally {
@@ -151,7 +162,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
       };
     }
     return undefined;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loads the catalog once on mount; this load is what sets `config`
   }, []);
 
   /*
@@ -197,17 +208,21 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
    * The raw choice is stored, so a theme one catalog lacks is honoured by the
    * next. Once the catalog is known the selection is resolved the same way as
    * on load: `system` without a pair, or an ID the catalog does not serve,
-   * falls back to the default instead of leaking into consumers.
+   * falls back to the default instead of leaking into consumers. A choice
+   * other than the value the head script resolved drops the preloaded theme;
+   * the same value (an overlay host re-sending its `theme` on every
+   * handshake) keeps it, because the script already resolved exactly that.
    */
   const setTheme = useCallback(
     (themeId: string) => {
       setToLocalStorage(StorageKey.Theme, themeId);
+      if (themeId !== storedThemeIdAtLoad) setPreloaded(null);
       setSelectedThemeId(
         config ? resolveSelectedThemeId(themeId, config, systemPair) : themeId,
       );
       setOsScheme(getOsPreferredTheme());
     },
-    [config, systemPair],
+    [config, systemPair, storedThemeIdAtLoad],
   );
 
   const branding = useMemo<ThemeBranding>(

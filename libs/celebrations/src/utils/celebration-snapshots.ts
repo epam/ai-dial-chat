@@ -62,8 +62,10 @@ const makeSnapshot = (element: HTMLElement, rect: DOMRect): HTMLElement => {
   originals.forEach((original, index) => {
     const copy = duplicates[index];
     const style = getComputedStyle(original);
-    /* Preserve invalid inline custom properties that computed style omits.
-       Resolved properties keep the former setProperty priority semantics. */
+    /*
+     * Preserve invalid inline custom properties that computed style omits.
+     * Resolved properties keep the former setProperty priority semantics.
+     */
     const remainingCustom = new Set(
       Array.from(copy.style).filter((name) => name.startsWith('--')),
     );
@@ -78,8 +80,10 @@ const makeSnapshot = (element: HTMLElement, rect: DOMRect): HTMLElement => {
       const priority = copy.style.getPropertyPriority(name);
       declarations += `${serializedName(name)}:${copy.style.getPropertyValue(name)}${priority ? ' !important' : ''};`;
     }
-    /* One parse/write per node avoids repeatedly expanding a large inline
-       declaration block for every inherited theme variable. */
+    /*
+     * One parse/write per node avoids repeatedly expanding a large inline
+     * declaration block for every inherited theme variable.
+     */
     copy.style.cssText = declarations;
     copy.style.animation = 'none';
     copy.style.transition = 'none';

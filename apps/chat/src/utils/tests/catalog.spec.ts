@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import en from '../../i18n/locales/en.json';
 import {
+  buildCatalogEntityTypeLabels,
   getCatalogEmptyDescription,
   getCatalogEmptyTitle,
   getCatalogMyAppsEmptyTitle,
@@ -54,8 +55,10 @@ describe('getCatalogSearchPlaceholder', () => {
     ).toBe('Search models, agents, toolsets, skills, prompts…');
   });
 
-  /* An empty catalog — still loading, or everything filtered out — names no
-     entity rather than advertising types the user cannot reach. */
+  /*
+   * An empty catalog — still loading, or everything filtered out — names no
+   * entity rather than advertising types the user cannot reach.
+   */
   it('falls back to the generic placeholder when no type is available', () => {
     expect(getCatalogSearchPlaceholder([], t)).toBe('Search...');
   });
@@ -95,5 +98,17 @@ describe('catalog empty-state texts', () => {
     expect(getCatalogEmptyDescription('', t)).toBe(
       'Items will appear here once they are published to the catalog.',
     );
+  });
+});
+
+describe('buildCatalogEntityTypeLabels', () => {
+  it('names every entity type instead of its raw enum value', () => {
+    expect(buildCatalogEntityTypeLabels(t)).toEqual({
+      [CatalogEntityType.Model]: 'Model',
+      [CatalogEntityType.Agent]: 'Agent',
+      [CatalogEntityType.Toolset]: 'Toolset',
+      [CatalogEntityType.Skill]: 'Skill',
+      [CatalogEntityType.Prompt]: 'Prompt',
+    });
   });
 });

@@ -33,10 +33,12 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
     Time: 'time',
     Weekday: 'weekday',
   },
-  /* Mirrors the real Calendar's surface: the label-wrapped input reporting a
-     local Date (datetime-local strings parse as local wall-clock in any
-     runner timezone), the invalid and disabled flags, and the minimum
-     selectable date forwarded from the field. */
+  /*
+   * Mirrors the real Calendar's surface: the label-wrapped input reporting a
+   * local Date (datetime-local strings parse as local wall-clock in any
+   * runner timezone), the invalid and disabled flags, and the minimum
+   * selectable date forwarded from the field.
+   */
   Calendar: ({
     id,
     labelProps,
@@ -96,8 +98,10 @@ const renderField = (
     />,
   );
 
-/* A local (no timezone suffix) datetime-local string parses identically in
-   any runner timezone, so the typed draft converts to the same Date. */
+/*
+ * A local (no timezone suffix) datetime-local string parses identically in
+ * any runner timezone, so the typed draft converts to the same Date.
+ */
 const typeIntoPicker = (value: string) =>
   fireEvent.change(screen.getByLabelText('Start date'), {
     target: { value },

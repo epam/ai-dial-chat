@@ -55,10 +55,9 @@ export interface CardGridProps {
   /** Renders every card read-only: no favorite star, no footer divider, and no "Featured" tag. Default: false. */
   isReadonly?: boolean;
   /**
-   * Set when the host renders the grid without the `CONTENT_MAX_WIDTH` column
-   * cap, so the first-paint column-count guess matches the real container
-   * width. Purely an estimate hint — the observed width always wins once the
-   * grid is measured. Default: false.
+   * Set when the host renders the grid in the full-width layout: the grid then
+   * shows as many columns of at least 372 px (`CARD_MIN_WIDTH`) as fit,
+   * instead of the fixed 1/2/3/4-column breakpoints. Default: false.
    */
   isFullWidth?: boolean;
   /**

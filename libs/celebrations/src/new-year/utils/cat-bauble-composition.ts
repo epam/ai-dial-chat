@@ -506,8 +506,10 @@ export const buildCatBaubleComposition = (
   setHeld(pupils, B.lookBack + 0.05, 115);
   flip(B.turnBack, -toward as 1 | -1);
   const isTangerine = !selector;
-  /* Lying pose: shoulder above the selector, leg straight down; or, with a
-     tangerine, the paw pushed forward against its back. */
+  /*
+   * Lying pose: shoulder above the selector, leg straight down; or, with a
+   * tangerine, the paw pushed forward against its back.
+   */
   const restCenter: Point = selector
     ? [
         (selector.rect.left + selector.rect.right) / 2,
@@ -565,8 +567,10 @@ export const buildCatBaubleComposition = (
     .set(B.swat, 6, SNAP)
     .set(B.swat + 0.25, 0);
   squash.set(B.swat, [97, 104], SNAP).set(B.swat + 0.25, [100, 100]);
-  /* The chase: it follows the sliding toy and stops short of the fir just
-     before it freezes, so it trots rather than dashes. */
+  /*
+   * The chase: it follows the sliding toy and stops short of the fir just
+   * before it freezes, so it trots rather than dashes.
+   */
   const slideEndA = firA - toward * (CAT_FIR.trunkHalf * FS * s + tw / 2);
   const chaseA = slideEndA - toward * (tw / 2 + 52 * s);
   const chaseFrom = pos.value(B.swat + 0.3)[0];
@@ -590,8 +594,10 @@ export const buildCatBaubleComposition = (
     ]);
     track.set(from + 3.4, 0);
   });
-  /* Ears laid back and tail puffed before the body moves; the ears turn
-     back and lower rather than sink into the head. */
+  /*
+   * Ears laid back and tail puffed before the body moves; the ears turn
+   * back and lower rather than sink into the head.
+   */
   ears
     .set(B.hung, 100)
     .set(B.hung + 0.1, 72, EASE_OUT)
@@ -782,9 +788,11 @@ export const buildCatBaubleComposition = (
     return [x, landed[1], spun + sd * roll];
   });
   const hitSpin = toy.value(B.impact)[2];
-  /* The copy hangs and is carried by one grip on its top edge, near its
-     fir-side end, so its body stays clear of the branches; the tangerine
-     hangs by its stem. */
+  /*
+   * The copy hangs and is carried by one grip on its top edge, near its
+   * fir-side end, so its body stays clear of the branches; the tangerine
+   * hangs by its stem.
+   */
   const grip: Point = [isTangerine ? 0 : sd * Math.max(0, tw / 2 - 8), -hh];
   const tilt = isTangerine ? 0 : -sd * 8;
   const centerFrom = (anchor: Point, swing: number): Point =>
@@ -1026,9 +1034,11 @@ export const buildCatBaubleComposition = (
   /* ---- Selector copy frames (DOM), on the same clock ---- */
   const toyFrames: CatToyFrame[] = [];
   if (selector) {
-    /* The snapshot helper fades the original out over 1 % of the playback
-       before `hideAt` and back over 4 % after `restoreAt`; the copy covers
-       both fades in place, so the swap is invisible. */
+    /*
+     * The snapshot helper fades the original out over 1 % of the playback
+     * before `hideAt` and back over 4 % after `restoreAt`; the copy covers
+     * both fades in place, so the swap is invisible.
+     */
     const showFrom = B.hook - 0.3;
     const fadeStart = B.restore + 0.04 * END + 0.05;
     const times = [

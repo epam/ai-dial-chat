@@ -119,8 +119,10 @@ export const useConversationListBridge = (): void => {
           void refreshConversations();
           return {
             conversation: {
-              /* The list's id shape, so it equals what the host reads back from
-                 getConversations and getSelectedConversations. */
+              /*
+               * The list's id shape, so it equals what the host reads back from
+               * getConversations and getSelectedConversations.
+               */
               id: toListConversationId(created.id),
               title: created.name,
               updatedAt: created.updatedAt,

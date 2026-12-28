@@ -88,8 +88,10 @@ export const InputCommandMenuArea = ({
           placement="top-start"
           trigger={[]}
           initialFocus={-1}
-          /* The menu brings its own `listbox` and the textarea drives it,
-             so the overlay adds no role of its own. */
+          /*
+           * The menu brings its own `listbox` and the textarea drives it,
+           * so the overlay adds no role of its own.
+           */
           overlayRole={DropdownOverlayRole.None}
           matchReferenceWidth={false}
           /* The kit caps the overlay at the room above the caret. A clipping flex column lets the menu's own scroll area shrink to fit instead of the overlay scrolling the whole menu. */

@@ -81,15 +81,19 @@ export const saveUnsavedAnswer = async (
   try {
     const stored = await recovery.getConversation(recovery.conversationId);
     if (!isCurrent()) return { status: UnsavedAnswerRecoveryStatus.Superseded };
-    /* Same unsaved-placeholder check as `reloadConversation`: any other
+    /*
+     * Same unsaved-placeholder check as `reloadConversation`: any other
      * stored copy is not this turn's start state, so saving over it would
-     * rewrite history. */
+     * rewrite history.
+     */
     if (buffered.messageIndex !== stored.messages.length - 1) {
       return { status: UnsavedAnswerRecoveryStatus.Failed };
     }
     if (!recovery.isAwaitingResume(stored)) {
-      /* The backend's deferred terminal write can land before this read, so
-       * storage may already hold this very answer: nothing is left to save. */
+      /*
+       * The backend's deferred terminal write can land before this read, so
+       * storage may already hold this very answer: nothing is left to save.
+       */
       return holdsAnswer(stored, buffered)
         ? { status: UnsavedAnswerRecoveryStatus.Saved, conversation: stored }
         : { status: UnsavedAnswerRecoveryStatus.Failed };

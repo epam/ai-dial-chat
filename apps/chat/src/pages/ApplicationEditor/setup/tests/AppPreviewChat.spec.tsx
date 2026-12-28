@@ -37,8 +37,10 @@ vi.mock('../../../../context/NotificationContext', () => ({
 
 vi.mock('../../../../context/DeploymentsContext');
 
-/* The real hook needs SkillsProvider/FavoriteApplicationsContext, which this
- * harness does not mount; the stub mirrors its flag-off shape. */
+/*
+ * The real hook needs SkillsProvider/FavoriteApplicationsContext, which this
+ * harness does not mount; the stub mirrors its flag-off shape.
+ */
 vi.mock('../../../../components/SkillSelector/useSkillSelectorOverlay', () => ({
   useSkillSelectorOverlay: () => ({
     skillMenuOverlay: undefined,

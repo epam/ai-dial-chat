@@ -19,8 +19,10 @@ export const inlinePublicScript = (html, publicPath, source) => {
       `dial-inline-public-script: ${publicPath} contains "</script"`,
     );
   }
-  /* A replacer function: a string replacement would expand `$&`, `` $` ``
-   * and `$'` sequences that the script source may contain. */
+  /*
+   * A replacer function: a string replacement would expand `$&`, `` $` ``
+   * and `$'` sequences that the script source may contain.
+   */
   return html.replace(from, () => `<script>${body}</script>`);
 };
 

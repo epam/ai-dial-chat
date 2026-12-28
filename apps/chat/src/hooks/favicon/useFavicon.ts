@@ -24,11 +24,9 @@ export const useFavicon = (faviconUrl?: string, mimeType?: string) => {
       return;
     }
 
-    // Find existing favicon link element
     let link = document.querySelector("link[rel~='icon']") as HTMLLinkElement;
 
     if (!link) {
-      // Create new link element if none exists
       link = document.createElement('link');
       link.rel = 'icon';
       link.type = 'image/png';

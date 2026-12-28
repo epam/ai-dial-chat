@@ -16,8 +16,10 @@ export const useScheduledTaskRuns = (
       ...schedulerClient,
       listScheduledTaskRuns: async (params) => {
         const page = await schedulerClient.listScheduledTaskRuns(params);
-        /* The shared hook preserves its items reference on unchanged polls.
-         Observe successful responses so a later-created chat is still found. */
+        /*
+         * The shared hook preserves its items reference on unchanged polls.
+         * Observe successful responses so a later-created chat is still found.
+         */
         if (
           !params.signal?.aborted &&
           page.items.some((run) => run.conversationId)

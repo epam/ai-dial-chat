@@ -12,8 +12,10 @@ import {
 /** Send-shortcut modifier glyph for this browser (`'⌘'` on macOS, `'Ctrl'` elsewhere). */
 export const metaKey = getSendModifierLabel();
 
-/* One store for the whole app: the lib keys its same-tab sync by store
- * identity. The raw enum string is stored, as before the lib owned the hook. */
+/*
+ * One store for the whole app: the lib keys its same-tab sync by store
+ * identity. The raw enum string is stored, as before the lib owned the hook.
+ */
 const keyboardShortcutStore: SendOnEnterPreferenceStore = {
   read: () => getFromLocalStorage(StorageKey.KeyboardShortcut),
   write: (value) => setToLocalStorage(StorageKey.KeyboardShortcut, value),

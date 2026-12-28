@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
-import type { Request, Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
+import type { HttpRequest, HttpResponse } from '../../http';
 import { DeploymentsController } from '../deployments.controller';
 import type { DeploymentsService } from '../deployments.service';
 import {
@@ -13,9 +13,9 @@ const TEST_USER = {
   at: 'test-access-token',
   bucket: 'test-bucket',
 };
-const mockReq = { user: TEST_USER } as unknown as Request;
+const mockReq = { user: TEST_USER } as unknown as HttpRequest;
 const makeMockRes = () =>
-  ({ setHeader: vi.fn() }) as unknown as Response & {
+  ({ setHeader: vi.fn() }) as unknown as HttpResponse & {
     setHeader: ReturnType<typeof vi.fn>;
   };
 

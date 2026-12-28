@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { Request } from 'express';
 import { describeErrorForLog } from '../../common/utils/log-safe';
+import type { HttpRequest } from '../../http';
 import { ProviderRegistryService } from '../providers/provider-registry.service';
 import {
   RefreshService,
@@ -89,7 +89,7 @@ const staticCredentials = (token: string): GenerationCredentials => ({
 export class GenerationCredentialsService {
   private readonly logger = new Logger(GenerationCredentialsService.name);
   private readonly entries = new Map<string, CredentialEntry>();
-  private readonly bound = new WeakMap<Request, BoundSession>();
+  private readonly bound = new WeakMap<HttpRequest, BoundSession>();
 
   constructor(
     private readonly refresh: RefreshService,
@@ -102,7 +102,7 @@ export class GenerationCredentialsService {
    * @param req - the authenticated request
    * @param payload - its decrypted session, after any refresh
    */
-  bind(req: Request, payload: SessionPayload): void {
+  bind(req: HttpRequest, payload: SessionPayload): void {
     this.bound.set(req, {
       principalKey: cookiePrincipalKey(payload.sid),
       token: { at: payload.at, atExp: payload.at_exp },
@@ -141,7 +141,7 @@ export class GenerationCredentialsService {
    * its session's known token; a header-token request gets a static source.
    * @param req - the request that starts the generation, already authenticated
    */
-  acquire(req: Request): GenerationCredentials {
+  acquire(req: HttpRequest): GenerationCredentials {
     const initialToken = req.user?.at ?? '';
     const session = this.bound.get(req);
     if (!session) return staticCredentials(initialToken);

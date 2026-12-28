@@ -163,6 +163,42 @@ describe('committed managed-config artifacts', () => {
       ).toEqual([]);
     }
   });
+
+  it('makes 1.4.1 a PATCH successor of 1.4.0 that only adds sections', () => {
+    const artifactOf = (schemaVersion: string): ManagedConfigArtifact => {
+      const artifact = committedArtifacts.find(
+        (candidate) => candidate.schemaVersion === schemaVersion,
+      );
+      if (artifact === undefined) throw new Error(`${schemaVersion} missing`);
+      return artifact;
+    };
+    const previous = artifactOf('1.4.0');
+    const next = artifactOf('1.4.1');
+    /* Removes the section annotations and `$id`, which embeds the version. */
+    const withoutSections = (node: unknown, key = ''): unknown => {
+      if (Array.isArray(node)) return node.map((item) => withoutSections(item));
+      if (node === null || typeof node !== 'object') return node;
+      return Object.fromEntries(
+        Object.entries(node)
+          .filter(
+            ([name]) =>
+              key === 'properties' ||
+              (name !== '$id' &&
+                name !== 'dial:section' &&
+                name !== 'dial:sections'),
+          )
+          .map(([name, value]) => [name, withoutSections(value, name)]),
+      );
+    };
+
+    expect(classifyBump('1.4.0', '1.4.1')).toBe(VersionBump.Patch);
+    expect(
+      findVersionBumpViolations(previous, next, readValidFixtures('1.4.0')),
+    ).toEqual([]);
+    expect(withoutSections(next.schema)).toEqual(
+      withoutSections(previous.schema),
+    );
+  });
 });
 
 describe('version bump rules', () => {
@@ -232,6 +268,48 @@ describe('version bump rules', () => {
       findVersionBumpViolations(
         at('1.0.0', base),
         at('1.0.1', withTitle({ description: 'New text' })),
+        validFixtures,
+      ),
+    ).toEqual([]);
+  });
+
+  it('rejects a validity change hidden behind added sections under a PATCH bump', () => {
+    const sectioned = withTitle({
+      maxLength: 100,
+      'dial:meta': { 'dial:section': 'announcements' },
+    });
+    expect(
+      findVersionBumpViolations(
+        at('1.0.0', base),
+        at('1.0.1', {
+          ...sectioned,
+          properties: {
+            ...sectioned.properties,
+            config: {
+              ...sectioned.properties.config,
+              'dial:meta': {
+                'dial:sections': [
+                  { id: 'announcements', title: 'Announcements' },
+                ],
+              },
+            },
+          },
+        }),
+        [],
+      ),
+    ).toEqual([
+      'a change outside annotation keywords needs at least a MINOR bump',
+    ]);
+  });
+
+  it('accepts added sections alone under a PATCH bump', () => {
+    expect(
+      findVersionBumpViolations(
+        at('1.0.0', base),
+        at(
+          '1.0.1',
+          withTitle({ 'dial:meta': { 'dial:section': 'announcements' } }),
+        ),
         validFixtures,
       ),
     ).toEqual([]);

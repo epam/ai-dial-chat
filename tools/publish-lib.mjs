@@ -49,9 +49,7 @@ function invariant(condition, message) {
   }
 }
 
-// ---------------------------------------------------------------------------
 // Parse CLI arguments
-// ---------------------------------------------------------------------------
 
 const { values, positionals } = parseArgs({
   args: process.argv.slice(2),
@@ -66,8 +64,10 @@ const { values, positionals } = parseArgs({
 });
 
 const name = positionals[0];
-// Fall back to the root package.json version when --version isn't provided,
-// e.g. plain "npm run publish:npm" after the root version has been bumped for a release.
+/*
+ * Fall back to the root package.json version when --version isn't provided,
+ * e.g. plain "npm run publish:npm" after the root version has been bumped for a release.
+ */
 let version = values.version || mainPackageJson.version;
 const dry = values.dry === 'true';
 const development = values.development === 'true';
@@ -78,18 +78,14 @@ console.info(
   `\nPublish run:\n  project : ${name}\n  version : ${version}\n  tag     : ${tag}\n  dry     : ${dry}\n  dev     : ${development}\n`,
 );
 
-// ---------------------------------------------------------------------------
 // Validate inputs
-// ---------------------------------------------------------------------------
 
 invariant(
   name,
   'No project name provided.\nUsage: node tools/publish-lib.mjs <project-name> --version=<ver>',
 );
 
-// ---------------------------------------------------------------------------
 // Resolve project from Nx graph
-// ---------------------------------------------------------------------------
 
 const graph = readCachedProjectGraph();
 const project = graph.nodes[name];
@@ -118,9 +114,11 @@ for (const nodeName of Object.keys(graph.nodes)) {
 const isWorkspaceLib = (dep) => workspacePackageNames.has(dep);
 
 function getDevelopmentVersion(packageName, baseVersion) {
-  // If the base version is already a pre-release (e.g. computed per-build by
-  // CI as #.#.#-dev.N), it's already unique — reuse it as-is. Appending our
-  // own "-dev.N" on top would produce an invalid double pre-release version.
+  /*
+   * If the base version is already a pre-release (e.g. computed per-build by
+   * CI as #.#.#-dev.N), it's already unique — reuse it as-is. Appending our
+   * own "-dev.N" on top would produce an invalid double pre-release version.
+   */
   if (baseVersion.includes('-')) {
     return baseVersion;
   }
@@ -156,8 +154,10 @@ function getDevelopmentVersion(packageName, baseVersion) {
       ? [publishedVersions]
       : [];
 
-  // Use a valid semver pre-release identifier (#.#.#-dev.N) — npm rejects a
-  // bare 4th numeric segment (#.#.#.N) as an invalid version.
+  /*
+   * Use a valid semver pre-release identifier (#.#.#-dev.N) — npm rejects a
+   * bare 4th numeric segment (#.#.#.N) as an invalid version.
+   */
   const lastNumber = versions
     .filter((publishedVersion) =>
       publishedVersion.startsWith(`${baseVersion}-dev.`),
@@ -170,17 +170,17 @@ function getDevelopmentVersion(packageName, baseVersion) {
   return `${baseVersion}-dev.${typeof lastNumber === 'number' ? lastNumber + 1 : 0}`;
 }
 
-// ---------------------------------------------------------------------------
 // Resolve project root and build output directory
-// ---------------------------------------------------------------------------
 
 const projectRoot = project.data?.root; // e.g. "libs/conversation-input"
 invariant(projectRoot, `Could not determine root for project "${name}".`);
 
 const projectRootAbs = path.join(workspaceRoot, projectRoot);
 
-// Vite lib builds in this workspace output to {projectRoot}/dist.
-// Resolve Nx tokens manually since readCachedProjectGraph does not expand them.
+/*
+ * Vite lib builds in this workspace output to {projectRoot}/dist.
+ * Resolve Nx tokens manually since readCachedProjectGraph does not expand them.
+ */
 let rawOutputPath = project.data?.targets?.build?.options?.outputPath;
 let outputPath;
 
@@ -201,9 +201,7 @@ invariant(
   `Build output not found at:\n  ${outputPath}\nRun "npm exec nx build ${name}" first.`,
 );
 
-// ---------------------------------------------------------------------------
 // Read and transform the source package.json, write it into dist/
-// ---------------------------------------------------------------------------
 
 const sourcePkgPath = path.join(projectRootAbs, 'package.json');
 invariant(
@@ -269,9 +267,7 @@ try {
   process.exit(1);
 }
 
-// ---------------------------------------------------------------------------
 // Publish from the dist/ directory
-// ---------------------------------------------------------------------------
 
 const dryFlag = dry ? '--dry-run' : '';
 const publishCmd = `npm publish --access public --tag ${tag} ${dryFlag}`

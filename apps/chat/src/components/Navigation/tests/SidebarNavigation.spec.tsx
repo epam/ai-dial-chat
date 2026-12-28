@@ -57,8 +57,10 @@ interface MockDropdownItem {
   children?: MockDropdownItem[];
 }
 
-/* The real Dropdown renders into a floating overlay; the mock renders items
-   inline so the assertions stay about menu content, not positioning. */
+/*
+ * The real Dropdown renders into a floating overlay; the mock renders items
+ * inline so the assertions stay about menu content, not positioning.
+ */
 /* Keep the real kit, including `BottomSheet`, except the controls stubbed below. */
 vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@epam/ai-dial-ui-kit')>();
@@ -264,8 +266,10 @@ const sidebarProps = vi.hoisted(
   }),
 );
 
-/* The lib sidebar and user menu are replaced by stubs that expose the props the
-   app hands them; the libs have their own specs. */
+/*
+ * The lib sidebar and user menu are replaced by stubs that expose the props the
+ * app hands them; the libs have their own specs.
+ */
 vi.mock('@epam/ai-dial-navigation-panel', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@epam/ai-dial-navigation-panel')>();

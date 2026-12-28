@@ -30,8 +30,10 @@ export interface CatalogFolderHeaderProps {
   styles?: ToolbarStyles;
 }
 
-/* Segments drawn on a phone before the middle collapses (the kit minimum):
-   the root, the ellipsis and the current folder. */
+/*
+ * Segments drawn on a phone before the middle collapses (the kit minimum):
+ * the root, the ellipsis and the current folder.
+ */
 const PHONE_MAX_VISIBLE_SEGMENTS = 3;
 
 /** "All entities" heading with its count, or the breadcrumb trail of the selected folder. */
@@ -102,10 +104,12 @@ export const CatalogFolderHeader: FC<CatalogFolderHeaderProps> = ({
         ariaLabel={labels.breadcrumb}
         overflowAriaLabel={labels.showHiddenSegments}
         maxVisibleItems={isPhone ? PHONE_MAX_VISIBLE_SEGMENTS : undefined}
-        /* The kit caps each segment at a percentage of the trail's width, but
-           this trail is sized by its own content, so the caps clip labels
-           while the row has room. The segments still shrink and truncate once
-           the row runs out of space. */
+        /*
+         * The kit caps each segment at a percentage of the trail's width, but
+         * this trail is sized by its own content, so the caps clip labels
+         * while the row has room. The segments still shrink and truncate once
+         * the row runs out of space.
+         */
         className="min-w-0 [&_li]:max-w-none"
       />
       {totalCount != null && (

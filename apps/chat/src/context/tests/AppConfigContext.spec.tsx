@@ -841,13 +841,13 @@ describe('AppConfigContext', () => {
         },
       }) as unknown as ClientConfigResponseDto;
 
-    it('defaults to 1 MiB, 10 MiB and csv, pdf, xlsx before the config loads', () => {
+    it('defaults to 5 MiB, 63 MiB and csv, pdf, xlsx before the config loads', () => {
       mockGetClientConfig.mockReturnValue(new Promise(() => undefined));
       const { result } = renderHook(() => useAppConfig(), { wrapper });
 
-      expect(result.current.config.projectContextFileMaxBytes).toBe(1_048_576);
+      expect(result.current.config.projectContextFileMaxBytes).toBe(5_242_880);
       expect(result.current.config.projectContextTotalMaxBytes).toBe(
-        10_485_760,
+        66_060_288,
       );
       expect(result.current.config.projectContextAllowedExtensions).toEqual([
         'csv',
@@ -891,9 +891,9 @@ describe('AppConfigContext', () => {
         expect(result.current.status).toBe(UserConfigStatus.Ready),
       );
 
-      expect(result.current.config.projectContextFileMaxBytes).toBe(1_048_576);
+      expect(result.current.config.projectContextFileMaxBytes).toBe(5_242_880);
       expect(result.current.config.projectContextTotalMaxBytes).toBe(
-        10_485_760,
+        66_060_288,
       );
       expect(result.current.config.projectContextAllowedExtensions).toEqual([
         'csv',
@@ -935,7 +935,7 @@ describe('AppConfigContext', () => {
         expect(result.current.status).toBe(UserConfigStatus.Error),
       );
 
-      expect(result.current.config.projectContextFileMaxBytes).toBe(1_048_576);
+      expect(result.current.config.projectContextFileMaxBytes).toBe(5_242_880);
     });
   });
 
@@ -1543,8 +1543,10 @@ describe('AppConfigContext background refresh', () => {
   });
 });
 
-/* Pins `useAppConfig().config` for the response shapes the provider has to
- * absorb: none, nulls and fully populated. Key order is not part of it. */
+/*
+ * Pins `useAppConfig().config` for the response shapes the provider has to
+ * absorb: none, nulls and fully populated. Key order is not part of it.
+ */
 describe('AppConfigContext config mapping', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -1616,8 +1618,8 @@ describe('AppConfigContext config mapping', () => {
           "pdf",
           "xlsx",
         ],
-        "projectContextFileMaxBytes": 1048576,
-        "projectContextTotalMaxBytes": 10485760,
+        "projectContextFileMaxBytes": 5242880,
+        "projectContextTotalMaxBytes": 66060288,
         "publicationFilterSources": [
           "title",
           "role",
@@ -1680,9 +1682,10 @@ describe('AppConfigContext config mapping', () => {
           "pdf",
           "xlsx",
         ],
-        "projectContextFileMaxBytes": 1048576,
+        "projectContextFileMaxBytes": 5242880,
         "projectContextMaxFiles": undefined,
-        "projectContextTotalMaxBytes": 10485760,
+        "projectContextTotalMaxBytes": 66060288,
+        "projectInstructionsMaxLength": undefined,
         "publicationFilterSources": [
           "title",
           "role",
@@ -1707,6 +1710,7 @@ describe('AppConfigContext config mapping', () => {
         'iconGenerationAvailable',
         'skillUploadMaxFiles',
         'projectContextMaxFiles',
+        'projectInstructionsMaxLength',
         'skillFileUploadMaxBytes',
         'skillUploadMaxTotalBytes',
         'activeEventId',
@@ -1797,9 +1801,10 @@ describe('AppConfigContext config mapping', () => {
           "pdf",
           "xlsx",
         ],
-        "projectContextFileMaxBytes": 1048576,
+        "projectContextFileMaxBytes": 5242880,
         "projectContextMaxFiles": null,
-        "projectContextTotalMaxBytes": 10485760,
+        "projectContextTotalMaxBytes": 66060288,
+        "projectInstructionsMaxLength": undefined,
         "publicationFilterSources": [
           "title",
           "role",
@@ -1824,6 +1829,7 @@ describe('AppConfigContext config mapping', () => {
         iconGenerationAvailable: true,
         skillUploadMaxFiles: 7,
         projectContextMaxFiles: 9,
+        projectInstructionsMaxLength: 100000,
         skillFileUploadMaxBytes: 1000,
         skillUploadMaxTotalBytes: 5000,
         activeEventId: 'winter',
@@ -1958,6 +1964,7 @@ describe('AppConfigContext config mapping', () => {
         "projectContextFileMaxBytes": 2048,
         "projectContextMaxFiles": 9,
         "projectContextTotalMaxBytes": 4096,
+        "projectInstructionsMaxLength": 100000,
         "publicationFilterSources": [
           "title",
         ],

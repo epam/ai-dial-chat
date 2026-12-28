@@ -47,8 +47,10 @@ export const useShareRecipientsCount = (
   const [entries, setEntries] = useState<
     Record<string, RecipientsCountEntry | undefined>
   >({});
-  /* Ids whose lookup has already been started, so reopening the same menu does
-   * not re-issue the request. */
+  /*
+   * Ids whose lookup has already been started, so reopening the same menu does
+   * not re-issue the request.
+   */
   const requestedIdsRef = useRef(new Set<string>());
 
   const requestRecipientsCount = useCallback(
@@ -73,8 +75,10 @@ export const useShareRecipientsCount = (
             },
           }));
         } catch {
-          /* An unresolved count must not remove the only way to revoke, so the
-           * action stays reachable — just without a number. */
+          /*
+           * An unresolved count must not remove the only way to revoke, so the
+           * action stays reachable — just without a number.
+           */
           setEntries((prev) => ({
             ...prev,
             [itemId]: { status: RecipientsCountStatus.Unknown },

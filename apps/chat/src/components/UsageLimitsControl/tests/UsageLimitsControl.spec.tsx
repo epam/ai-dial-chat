@@ -93,8 +93,10 @@ const setMode = (spendingLimitsMode: SpendingLimitsMode): void => {
 
 const DEPLOYMENT_NAME = 'GPT-4o mini';
 
-/* The global `react-i18next` mock returns each key verbatim, so period rows are
-   identified by their key rather than by translated English. */
+/*
+ * The global `react-i18next` mock returns each key verbatim, so period rows are
+ * identified by their key rather than by translated English.
+ */
 const DAY_LABEL = 'conversationInput.usageLimits.periodDay';
 const WEEK_LABEL = 'conversationInput.usageLimits.periodWeek';
 const MONTH_LABEL = 'conversationInput.usageLimits.periodMonth';
@@ -109,9 +111,11 @@ const threePeriodsDto: DeploymentLimitsResponseDto = {
   monthTokenStats: { used: 320, total: 400 },
 };
 
-/* A combined fixture: `dto`'s day, week, and month cost stats become the
-   account source and the rest the deployment source, as the two endpoints
-   return them. */
+/*
+ * A combined fixture: `dto`'s day, week, and month cost stats become the
+ * account source and the rest the deployment source, as the two endpoints
+ * return them.
+ */
 type HookFixture = Omit<UseDeploymentUsageLimitsResult, 'sources'> & {
   dto?: DeploymentLimitsResponseDto;
 };
@@ -205,9 +209,11 @@ describe('UsageLimitsControl', () => {
     expect(
       screen.getByText('conversationInput.usageLimits.costGroup'),
     ).toBeTruthy();
-    /* One token row plus two cost rows. The figures themselves go through `t()`,
-       which the global i18n mock returns as the key, so the currency formatting
-       is asserted in the mapper's own spec instead. */
+    /*
+     * One token row plus two cost rows. The figures themselves go through `t()`,
+     * which the global i18n mock returns as the key, so the currency formatting
+     * is asserted in the mapper's own spec instead.
+     */
     expect(screen.getAllByRole('progressbar')).toHaveLength(3);
     expect(screen.getAllByText(DAY_LABEL)).toHaveLength(2);
   });
@@ -478,8 +484,10 @@ describe('UsageLimitsControl', () => {
       expect(screen.queryByText(ERROR_LABEL)).toBeNull();
 
       mockHookResult({ ...defaultHookResult, hasError: true });
-      /* The control is memoized, so a changed prop is what re-runs the hook,
-         as a generation starting would in the app. */
+      /*
+       * The control is memoized, so a changed prop is what re-runs the hook,
+       * as a generation starting would in the app.
+       */
       rerender(
         <MemoryRouter>
           <UsageLimitsControl deploymentId="gpt-4o" isGenerationInProgress />

@@ -1,5 +1,7 @@
-/* Run with the local celebrations Storybook on port 6010. Profile in isolation
-   from builds/tests; recordings show normal playback, probes run separately. */
+/*
+ * Run with the local celebrations Storybook on port 6010. Profile in isolation
+ * from builds/tests; recordings show normal playback, probes run separately.
+ */
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';

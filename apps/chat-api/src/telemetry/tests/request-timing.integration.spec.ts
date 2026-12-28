@@ -45,6 +45,33 @@ class TestMetricReader extends MetricReader {
 const pause = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+interface OverlappingRequestsBarrier {
+  arrive: () => Promise<void>;
+  release: () => void;
+}
+
+const createOverlappingRequestsBarrier = (): OverlappingRequestsBarrier => {
+  let release: () => void = () => undefined;
+  const ready = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let startedRequestCount = 0;
+  return {
+    arrive: () => {
+      startedRequestCount += 1;
+      if (startedRequestCount === 2) release();
+      return ready;
+    },
+    release,
+  };
+};
+
+const defaultAnalyticsResponse = async () => {
+  await pause(60);
+  return { status: 200, body: { rows: [] } };
+};
+
+let overlappingRequestsBarrier = createOverlappingRequestsBarrier();
 let upstreamUrl: string;
 let dialClient: DialClientService;
 let analyticsClient: DialAnalyticsClientService;
@@ -100,15 +127,12 @@ class TimingController {
 
   @Get('timing/core-and-analytics')
   async coreAndAnalytics(): Promise<string> {
-    /* Core runs 0..55 ms and ADAS 30..90 ms, so they overlap for ~25 ms. */
     await Promise.all([
-      coreText('/headers'),
-      pause(30).then(() =>
-        analyticsClient.client.executeQuery({
-          body: { entity: 'dial_usage_log', mode: 'aggregate' },
-          headers: { Authorization: 'Bearer token' },
-        }),
-      ),
+      coreText('/overlap'),
+      analyticsClient.client.executeQuery({
+        body: { entity: 'dial_usage_log', mode: 'aggregate' },
+        headers: { Authorization: 'Bearer token' },
+      }),
     ]);
     await pause(35);
     return 'ok';
@@ -210,6 +234,15 @@ describe('request timing — Core wire attribution through the real Nest pipelin
     meterProvider = new MeterProvider({ readers: [metricReader] });
     metrics.setGlobalMeterProvider(meterProvider);
     upstream = http.createServer((req, res) => {
+      if (req.url === '/overlap') {
+        const barrier = overlappingRequestsBarrier;
+        void (async () => {
+          await barrier.arrive();
+          await pause(55);
+          res.end('ok');
+        })();
+        return;
+      }
       if (req.url === '/failure') {
         setTimeout(() => res.destroy(), 40);
         return;
@@ -235,12 +268,7 @@ describe('request timing — Core wire attribution through the real Nest pipelin
     dialClient = new Client(
       new ConfigService<EnvironmentVariables>({ DIAL_CORE_URL: upstreamUrl }),
     );
-    analytics = await startFakeAnalytics(
-      () =>
-        new Promise((resolve) => {
-          setTimeout(() => resolve({ status: 200, body: { rows: [] } }), 60);
-        }),
-    );
+    analytics = await startFakeAnalytics(defaultAnalyticsResponse);
     const { DialAnalyticsClientService: AnalyticsClient } =
       await import('../../dial/dial-analytics-client.service');
     analyticsClient = new AnalyticsClient(
@@ -346,24 +374,36 @@ describe('request timing — Core wire attribution through the real Nest pipelin
   });
 
   it('subtracts overlapping Core and Analytics time from chat only once', async () => {
-    await request(app.getHttpServer())
-      .get('/api/v1/timing/core-and-analytics')
-      .expect(200, 'ok');
-    const phases = await expectCompletePhases(
-      '/api/v1/timing/core-and-analytics',
-      true,
-    );
-    const union = phases.total.sum - phases.chat.sum;
-    expect(phases.core.sum).toBeGreaterThan(0.045);
-    expect(phases.analytics.sum).toBeGreaterThan(0.05);
-    expect(union).toBeGreaterThanOrEqual(
-      Math.max(phases.core.sum, phases.analytics.sum),
-    );
-    /* The ~25 ms overlap is in both phases but outside chat once. */
-    expect(phases.core.sum + phases.analytics.sum - union).toBeGreaterThan(
-      0.01,
-    );
-    expect(phases.chat.sum).toBeGreaterThan(0.03);
+    const barrier = createOverlappingRequestsBarrier();
+    overlappingRequestsBarrier = barrier;
+    analytics.setHandler(async () => {
+      await barrier.arrive();
+      return defaultAnalyticsResponse();
+    });
+    try {
+      await request(app.getHttpServer())
+        .get('/api/v1/timing/core-and-analytics')
+        .expect(200, 'ok');
+      const phases = await expectCompletePhases(
+        '/api/v1/timing/core-and-analytics',
+        true,
+      );
+      const union = phases.total.sum - phases.chat.sum;
+      expect(phases.core.sum).toBeGreaterThan(0.045);
+      expect(phases.analytics.sum).toBeGreaterThan(0.05);
+      expect(union).toBeGreaterThanOrEqual(
+        Math.max(phases.core.sum, phases.analytics.sum),
+      );
+      /* Both responses wait for both requests, then stay pending together for at least 55 ms. */
+      expect(phases.core.sum + phases.analytics.sum - union).toBeGreaterThan(
+        0.01,
+      );
+      expect(phases.chat.sum).toBeGreaterThan(0.03);
+    } finally {
+      /* Release a waiting mock if the request fails before both upstreams arrive. */
+      barrier.release();
+      analytics.setHandler(defaultAnalyticsResponse);
+    }
   });
 
   it('includes a Core call from a rejecting guard before controller execution', async () => {

@@ -1,62 +1,7 @@
 import { EventEmitter } from 'node:events';
-import type { Request, Response } from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createDisconnectSignal, runWithDeadline } from '../request-abort';
-
-const makeConnection = (
-  flags: { aborted?: boolean; destroyed?: boolean } = {},
-) => {
-  const req = Object.assign(new EventEmitter(), {
-    aborted: flags.aborted ?? false,
-  });
-  const res = Object.assign(new EventEmitter(), {
-    destroyed: flags.destroyed ?? false,
-  });
-  return { req, res, args: [req, res] as unknown as [Request, Response] };
-};
-
-describe('createDisconnectSignal', () => {
-  it('stays open while the connection is healthy', () => {
-    const { args } = makeConnection();
-    expect(createDisconnectSignal(...args).signal.aborted).toBe(false);
-  });
-
-  it('aborts when the request is aborted', () => {
-    const { req, args } = makeConnection();
-    const { signal } = createDisconnectSignal(...args);
-    req.emit('aborted');
-    expect(signal.aborted).toBe(true);
-  });
-
-  it('aborts when the response closes', () => {
-    const { res, args } = makeConnection();
-    const { signal } = createDisconnectSignal(...args);
-    res.emit('close');
-    expect(signal.aborted).toBe(true);
-  });
-
-  it('is aborted at once for an already aborted request', () => {
-    const { args } = makeConnection({ aborted: true });
-    expect(createDisconnectSignal(...args).signal.aborted).toBe(true);
-  });
-
-  it('is aborted at once for an already destroyed response', () => {
-    const { args } = makeConnection({ destroyed: true });
-    expect(createDisconnectSignal(...args).signal.aborted).toBe(true);
-  });
-
-  it('detaches both listeners on dispose', () => {
-    const { req, res, args } = makeConnection();
-    const { signal, dispose } = createDisconnectSignal(...args);
-    expect(req.listenerCount('aborted')).toBe(1);
-    expect(res.listenerCount('close')).toBe(1);
-    dispose();
-    expect(req.listenerCount('aborted')).toBe(0);
-    expect(res.listenerCount('close')).toBe(0);
-    res.emit('close');
-    expect(signal.aborted).toBe(false);
-  });
-});
+import type { HttpRequest } from '../../../http';
+import { runUntilRequestClose, runWithDeadline } from '../request-abort';
 
 describe('runWithDeadline', () => {
   beforeEach(() => {
@@ -177,5 +122,68 @@ describe('runWithDeadline', () => {
     await expect(
       runWithDeadline(new AbortController().signal, 1000, 'x', run),
     ).resolves.toBe('ok');
+  });
+});
+
+describe('runUntilRequestClose', () => {
+  /* The Node request behind an `HttpRequest` is an emitter of `'close'`. */
+  const makeRequest = () => {
+    const emitter = new EventEmitter();
+    return { emitter, req: emitter as unknown as HttpRequest };
+  };
+
+  it('resolves with the result and passes an open signal', async () => {
+    const { req } = makeRequest();
+    let received: AbortSignal | undefined;
+
+    await expect(
+      runUntilRequestClose(req, async (signal) => {
+        received = signal;
+        return 'done';
+      }),
+    ).resolves.toBe('done');
+    expect(received?.aborted).toBe(false);
+  });
+
+  it('aborts the signal when the request closes while the call runs', async () => {
+    const { emitter, req } = makeRequest();
+    let received: AbortSignal | undefined;
+    let finish: (() => void) | undefined;
+
+    const result = runUntilRequestClose(
+      req,
+      (signal) =>
+        new Promise<void>((resolve) => {
+          received = signal;
+          finish = resolve;
+        }),
+    );
+    emitter.emit('close');
+
+    expect(received?.aborted).toBe(true);
+    finish?.();
+    await result;
+  });
+
+  it('detaches its close listener once the call resolves', async () => {
+    const { emitter, req } = makeRequest();
+
+    await runUntilRequestClose(req, async () => {
+      expect(emitter.listenerCount('close')).toBe(1);
+    });
+
+    expect(emitter.listenerCount('close')).toBe(0);
+  });
+
+  it('detaches its close listener and rethrows when the call rejects', async () => {
+    const { emitter, req } = makeRequest();
+    const failure = new Error('upstream failed');
+
+    await expect(
+      runUntilRequestClose(req, async () => {
+        throw failure;
+      }),
+    ).rejects.toBe(failure);
+    expect(emitter.listenerCount('close')).toBe(0);
   });
 });

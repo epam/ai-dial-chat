@@ -399,6 +399,14 @@ describe('usage analytics', () => {
       'budget_outcome',
     ];
     const TOKEN_COLUMNS = ['prompt_tokens', 'cached_prompt_tokens'];
+    /* The user scope's model-call condition reads these beside SESSION_COLUMNS. */
+    const MODEL_CALL_COLUMNS = [
+      'event_kind',
+      'success',
+      'deployment',
+      'budget_outcome',
+    ];
+    const USER_SCOPE_COLUMNS = [...SESSION_COLUMNS, ...MODEL_CALL_COLUMNS];
     const schemaOf = (names: readonly string[]) =>
       ({ fields: names.map((name) => ({ name })) }) as never;
 
@@ -406,16 +414,16 @@ describe('usage analytics', () => {
       expect(
         discoverSessionSchema(
           schemaOf([
-            ...SESSION_COLUMNS,
+            ...USER_SCOPE_COLUMNS,
             ...BUDGET_COLUMNS,
             ...TOKEN_COLUMNS,
-            'event_kind',
             'mcp_method',
           ]),
         ),
       ).toEqual({
         missingSessionColumns: [],
         missingBudgetColumns: [],
+        missingModelCallColumns: [],
         missingTokenColumns: [],
         missingMcpColumns: [],
       });
@@ -426,11 +434,44 @@ describe('usage analytics', () => {
       (hidden) => {
         expect(
           discoverSessionSchema(
-            schemaOf(SESSION_COLUMNS.filter((name) => name !== hidden)),
-          ).missingSessionColumns,
-        ).toEqual([hidden]);
+            schemaOf(USER_SCOPE_COLUMNS.filter((name) => name !== hidden)),
+          ),
+        ).toMatchObject({
+          missingSessionColumns: [hidden],
+          missingModelCallColumns: [],
+        });
       },
     );
+
+    it.each(MODEL_CALL_COLUMNS)(
+      'names the model-call column %s apart, not as a session column, when the schema hides it',
+      (hidden) => {
+        expect(
+          discoverSessionSchema(
+            schemaOf(USER_SCOPE_COLUMNS.filter((name) => name !== hidden)),
+          ),
+        ).toMatchObject({
+          missingSessionColumns: [],
+          missingModelCallColumns: [hidden],
+        });
+      },
+    );
+
+    it('requires no model-call column but the budget ones for a budget, and reports none missing', () => {
+      expect(
+        discoverSessionSchema(
+          schemaOf([...SESSION_COLUMNS, ...BUDGET_COLUMNS]),
+          {
+            costObject: 'engineering',
+            policy: 'policies/pro',
+          },
+        ),
+      ).toMatchObject({
+        missingSessionColumns: [],
+        missingBudgetColumns: [],
+        missingModelCallColumns: [],
+      });
+    });
 
     it('names the budget column an allowlist hides', () => {
       expect(
@@ -472,6 +513,7 @@ describe('usage analytics', () => {
       expect(discoverSessionSchema({} as never)).toEqual({
         missingSessionColumns: SESSION_COLUMNS,
         missingBudgetColumns: [],
+        missingModelCallColumns: MODEL_CALL_COLUMNS,
         missingTokenColumns: [...TOKEN_COLUMNS, 'event_kind'],
         missingMcpColumns: ['event_kind', 'mcp_method'],
       });
@@ -551,6 +593,7 @@ describe('usage analytics', () => {
       'root_deployment',
       'deployment',
       'client_type',
+      'root_client_type',
       'budget_cost_object',
       'budget_policy',
       'budget_outcome',
@@ -630,6 +673,7 @@ describe('usage analytics', () => {
       ).toEqual({
         missingRequired: [],
         clientColumn: true,
+        rootClientColumn: true,
         missingTokenColumns: [],
       });
     });
@@ -653,7 +697,9 @@ describe('usage analytics', () => {
           schemaOf(
             EVERY_COLUMN.filter(
               (name) =>
-                name !== 'client_type' && name !== 'cache_creation_tokens',
+                name !== 'client_type' &&
+                name !== 'root_client_type' &&
+                name !== 'cache_creation_tokens',
             ),
           ),
           HOURLY_TOTALS_FIELDS,
@@ -661,6 +707,7 @@ describe('usage analytics', () => {
       ).toEqual({
         missingRequired: [],
         clientColumn: false,
+        rootClientColumn: false,
         missingTokenColumns: ['cache_creation_tokens'],
       });
     });
@@ -669,6 +716,7 @@ describe('usage analytics', () => {
       expect(discoverHourlySchema({} as never, HOURLY_TOTALS_FIELDS)).toEqual({
         missingRequired: [...HOURLY_TOTALS_FIELDS],
         clientColumn: false,
+        rootClientColumn: false,
         missingTokenColumns: [
           'prompt_tokens',
           'cached_prompt_tokens',

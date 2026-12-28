@@ -28,7 +28,7 @@ The conversation domain SHALL be decomposed into four focused injectable service
 
 #### Scenario: Streaming service has no HTTP dependency
 - **WHEN** `ConversationStreamingService.streamCompletion(...)` is invoked
-- **THEN** it returns an HTTP-transport-agnostic stream/event representation, and `ConversationController` is solely responsible for writing SSE bytes to `express.Response`
+- **THEN** it returns an HTTP-transport-agnostic stream/event representation. The conversation generation controller delegates SSE response handling to `ConversationCompletionsResponder`, which writes through an `SseSink` built with `createSseSink` from `apps/chat-api/src/http/` over the controller's `HttpResponse`, never to an Express `Response`
 
 ### Requirement: Behavior equivalence across the split
 The decomposition SHALL NOT change any observable REST or SSE contract: request/response shapes, status codes, error mapping, cache keys, cache TTLs, and structured log fields SHALL remain identical to the pre-split `ConversationService` behavior.

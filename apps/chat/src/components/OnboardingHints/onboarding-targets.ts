@@ -183,10 +183,12 @@ const startsWithNonEmpty =
 
 type AnchorResolver = (labels: OnboardingTargetLabels) => HTMLElement | null;
 
-/* One resolver per target, built per page-content id. Keyed by the generated
+/*
+ * One resolver per target, built per page-content id. Keyed by the generated
  * enum, so a target added to chat-api without a resolver here fails the
  * build. Built on demand rather than at import, so a test that mocks the API
- * client without the enum can still import this module. */
+ * client without the enum can still import this module.
+ */
 const buildResolvers = (
   mainContentId: string,
 ): Record<OnboardingHintTarget, AnchorResolver> => {
@@ -213,9 +215,11 @@ const buildResolvers = (
       ),
     );
 
-  /* The composer's surroundings: the region or section around an on-screen
+  /*
+   * The composer's surroundings: the region or section around an on-screen
    * composer text field. Empty on a page with no composer, so a page-level
-   * "Add" button (the file manager's) never passes for the composer's "+". */
+   * "Add" button (the file manager's) never passes for the composer's "+".
+   */
   const composerScopes = (): Element[] => {
     const field = firstOnScreen(queryAll(mainContent(), 'textarea'));
     if (!field) {
@@ -229,9 +233,11 @@ const buildResolvers = (
   const conversationLogs = (labels: OnboardingTargetLabels): Element[] =>
     named(mainContent(), '[role="log"]', labels.conversationMessages);
 
-  /* The whole composer: the smallest element holding both the text field and
+  /*
+   * The whole composer: the smallest element holding both the text field and
    * the Send button, so a hint card sits outside the composer rather than over
-   * its toolbar. Falls back to the text field when no Send button is found. */
+   * its toolbar. Falls back to the text field when no Send button is found.
+   */
   const findComposer = (labels: OnboardingTargetLabels): HTMLElement | null => {
     const field = firstOnScreen(queryAll(mainContent(), 'textarea'));
     const send = field
@@ -313,8 +319,10 @@ const buildResolvers = (
       firstNamed(mainContent(), '[role="list"]', labels.conversationStarters),
     [OnboardingHintTarget.ConversationMessages]: (labels) =>
       firstOnScreen(conversationLogs(labels)),
-    /* Every finished message has an action bar; the last one belongs to the
-     * newest message, normally the latest answer. */
+    /*
+     * Every finished message has an action bar; the last one belongs to the
+     * newest message, normally the latest answer.
+     */
     [OnboardingHintTarget.MessageActions]: (labels) =>
       lastOnScreen(
         named(
@@ -325,8 +333,10 @@ const buildResolvers = (
       ),
     [OnboardingHintTarget.SourcesPanelToggle]: (labels) =>
       findControl(mainContent(), labels.sourcesPanelToggle),
-    /* The desktop collapse button in the sidebar, or the mobile header button
-     * that opens the drawer. */
+    /*
+     * The desktop collapse button in the sidebar, or the mobile header button
+     * that opens the drawer.
+     */
     [OnboardingHintTarget.SidebarToggle]: (labels) =>
       findControl(navigations(labels), labels.sidebarToggle) ??
       findControl(mainContent(), labels.mobileMenu),
@@ -338,8 +348,10 @@ const buildResolvers = (
       firstOnScreen(queryAll(chatsSections(labels), 'search, [role="search"]')),
     [OnboardingHintTarget.ChatsFilter]: (labels) =>
       findControl(chatsSections(labels), labels.chatsFilter),
-    /* The trigger's name carries the user's name ("Account menu, <name>"), so
-     * it is matched on the fixed part. */
+    /*
+     * The trigger's name carries the user's name ("Account menu, <name>"), so
+     * it is matched on the fixed part.
+     */
     [OnboardingHintTarget.UserMenu]: (labels) =>
       labels.accountMenu
         ? findControlBy(navigations(labels), (name) =>
@@ -375,18 +387,24 @@ const buildResolvers = (
         (element) =>
           element.getAttribute('aria-label') === labels.catalogViewMode,
       ),
-    /* The icon-only trigger keeps one name whatever is applied; on a phone,
-     * filtering lives in the browse-settings sheet. */
+    /*
+     * The icon-only trigger keeps one name whatever is applied; on a phone,
+     * filtering lives in the browse-settings sheet.
+     */
     [OnboardingHintTarget.CatalogFilter]: (labels) =>
       findControl(catalogRegions(labels), labels.catalogFilter) ??
       findControl(catalogRegions(labels), labels.catalogBrowseSettings),
-    /* The icon-only trigger is named "Sort"; on a phone, sorting lives in the
-     * browse-settings sheet. */
+    /*
+     * The icon-only trigger is named "Sort"; on a phone, sorting lives in the
+     * browse-settings sheet.
+     */
     [OnboardingHintTarget.CatalogSort]: (labels) =>
       findControl(catalogRegions(labels), labels.sort) ??
       findControl(catalogRegions(labels), labels.catalogBrowseSettings),
-    /* Each card is an `article` named after its item, the favorites strip's
-     * first. */
+    /*
+     * Each card is an `article` named after its item, the favorites strip's
+     * first.
+     */
     [OnboardingHintTarget.CatalogCard]: (labels) =>
       firstInCatalog(labels, 'article[aria-label]'),
     [OnboardingHintTarget.CatalogDetails]: (labels) =>
@@ -412,9 +430,11 @@ const buildResolvers = (
       firstOnScreen(
         queryAll(catalogDetailsDialogs(labels), '[role="tablist"]'),
       ),
-    /* "Create" and "Save" are common names, so the button is looked for next
+    /*
+     * "Create" and "Save" are common names, so the button is looked for next
      * to the form's own "Context" section. Desktop and phone each render one
-     * copy; the on-screen one wins. */
+     * copy; the on-screen one wins.
+     */
     [OnboardingHintTarget.ProjectFormSubmit]: (labels) =>
       findControlNear(
         firstNamed(mainContent(), 'section', labels.projectContext),
@@ -540,8 +560,10 @@ const buildResolvers = (
       scheduledTaskHistoryList(labels),
     [OnboardingHintTarget.ScheduledTaskActive]: (labels) =>
       firstNamed(mainContent(), '[role="switch"]', labels.scheduledTaskActive),
-    /* Named "Sort", like the catalog's; looked for next to the page's own
-     * search so the catalog's sort never passes for it. */
+    /*
+     * Named "Sort", like the catalog's; looked for next to the page's own
+     * search so the catalog's sort never passes for it.
+     */
     [OnboardingHintTarget.ScheduledTasksSort]: (labels) =>
       findControlNear(
         findSearch(mainContent(), labels.scheduledTasksSearch),
@@ -573,8 +595,10 @@ const buildResolvers = (
     /* The row the open conversation is marked current on; only one is. */
     [OnboardingHintTarget.ActiveChat]: (labels) =>
       firstOnScreen(queryAll(chatsSections(labels), '[aria-current="page"]')),
-    /* Its menu button sits in the same list item; it is transparent until the
-     * row is hovered or focused, but keeps its box. */
+    /*
+     * Its menu button sits in the same list item; it is transparent until the
+     * row is hovered or focused, but keeps its box.
+     */
     [OnboardingHintTarget.ActiveChatActions]: (labels) => {
       const row = firstOnScreen(
         queryAll(chatsSections(labels), '[aria-current="page"]'),

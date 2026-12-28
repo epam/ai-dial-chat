@@ -193,8 +193,10 @@ const requireMarker = (
   find(markers, kind, argument) ??
   malformed(`no "cat:${kind}${argument === undefined ? '' : `:${argument}`}"`);
 
-/* The authored stand offset from `prize-N` and the authored side, read from the
-   first station keyframe of that anchor's bind range. */
+/*
+ * The authored stand offset from `prize-N` and the authored side, read from the
+ * first station keyframe of that anchor's bind range.
+ */
 const authoredStand = (
   rig: Rig,
   markers: readonly LottieNamespacedMarker[],

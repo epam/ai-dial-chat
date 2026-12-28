@@ -94,6 +94,8 @@ export interface ProjectConversationListProps {
   onLoadMore?: () => void;
   /** Shows the empty state while there are no conversations; when `false`, the list renders nothing then. Defaults to `true`. */
   isEmptyStateShown?: boolean;
+  /** Keeps the Chats heading visible above the empty state. Defaults to `false`. */
+  isEmptyHeadingShown?: boolean;
   /** Called with a conversation id when the user activates its row. */
   onOpen: (id: string) => void;
   /** Called from a row's Rename item; the item is hidden when omitted. */

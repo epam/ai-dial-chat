@@ -25,9 +25,11 @@ export const DEFAULT_FORBIDDEN = [
   '@modelcontextprotocol/',
 ];
 
-/* Static `import … from "./x.js"`, side-effect `import "./x.js"` and
+/*
+ * Static `import … from "./x.js"`, side-effect `import "./x.js"` and
  * `export … from "./x.js"`; a dynamic `import("./x.js")` never matches,
- * because the quote must follow the keyword or the `from` clause. */
+ * because the quote must follow the keyword or the `from` clause.
+ */
 const STATIC_IMPORT =
   /(?:^|[^.\w$])(?:import|export)\s*(?:[\w$*{}\s,]*?\bfrom\s*)?["']\.\/([^"']+\.js)["']/g;
 

@@ -44,9 +44,11 @@ const CatalogViewSkeleton: FC<Props> = ({
   onDrawn,
 }) => {
   const { t } = useTranslation();
-  /* Read without the provider guard of `useFavoriteApplications`: a fallback
-     must not be what fails a dialog mounted outside the provider, which then
-     simply draws no Favorites skeleton. */
+  /*
+   * Read without the provider guard of `useFavoriteApplications`: a fallback
+   * must not be what fails a dialog mounted outside the provider, which then
+   * simply draws no Favorites skeleton.
+   */
   const favorites = useContext(FavoriteApplicationsContext);
   const hasVisibleFavorites =
     favorites?.favoriteIdsByType != null

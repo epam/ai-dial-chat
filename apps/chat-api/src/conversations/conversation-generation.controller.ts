@@ -8,10 +8,10 @@ import {
   Res,
 } from '@nestjs/common';
 import { ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import { RequireAccessTokenHeadroom } from '../auth/session/access-token-headroom.decorator';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
 import { ApiBudgetHeader, BUDGET_HEADER } from '../common/utils/budget-header';
+import type { HttpRequest, HttpResponse } from '../http';
 import { AttachGenerationDto } from './dto/attach-generation.dto';
 import { ConversationModelHiddenErrorDto } from './dto/conversation-model-hidden-error.dto';
 import { SendCompletionDto } from './dto/send-completion.dto';
@@ -87,8 +87,8 @@ export class ConversationGenerationController {
   @ApiResponse({ status: 502, description: 'DIAL Core error' })
   @ApiResponse({ status: 503, description: 'DIAL Core unreachable' })
   streamCompletion(
-    @Req() req: Request,
-    @Res() res: Response,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
     @Body() dto: SendCompletionDto,
     @Headers(TIMEZONE_HEADER) timezoneHeader: string | string[] | undefined,
     @Headers(LANG_HEADER) langHeader: string | string[] | undefined,
@@ -121,8 +121,8 @@ export class ConversationGenerationController {
       'No active generation the caller may stop for the given path and generationId',
   })
   stopCompletion(
-    @Req() req: Request,
-    @Res() res: Response,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
     @Body() dto: StopCompletionDto,
   ): Promise<void> {
     return this.completionsResponder.stopCompletion(req, res, dto, dto.path);
@@ -149,8 +149,8 @@ export class ConversationGenerationController {
       'No active generation found for the given path for this principal — including one that already finished',
   })
   attachToGeneration(
-    @Req() req: Request,
-    @Res() res: Response,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
     @Body() dto: AttachGenerationDto,
   ): Promise<void> {
     return this.completionsResponder.attachToGeneration(

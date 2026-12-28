@@ -12,12 +12,12 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import { FeatureKey } from '../app-config/feature-flags/feature-key.enum';
 import { FeatureGuard } from '../app-config/feature-flags/feature.guard';
 import { RequireFeature } from '../app-config/feature-flags/require-feature.decorator';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import { type HttpRequest } from '../http';
 import { ExternalServiceDefinitionBodyDto } from './dto/external-service-definition.dto';
 import {
   ApplicationExternalServiceDto,
@@ -69,7 +69,7 @@ export class ExternalServicesController {
   })
   @ApiResponse({ status: 503, description: 'DIAL Core unavailable' })
   listExternalServices(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: ListExternalServicesDto,
   ): Promise<ApplicationExternalServiceDto[]> {
     const { at } = req.user as SessionUser;
@@ -113,7 +113,7 @@ export class ExternalServicesController {
     description: 'DIAL Core returned an error response',
   })
   getExternalService(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetExternalServiceDto,
   ): Promise<GetExternalServiceResponseDto> {
     const { at } = req.user as SessionUser;
@@ -158,7 +158,7 @@ export class ExternalServicesController {
     description: 'DIAL Core returned an error response or rejected sign-in',
   })
   async signIn(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetExternalServiceDto,
     @Body() body: ExternalServiceSigninBodyDto,
   ): Promise<ExternalServiceAuthResultDto> {
@@ -206,7 +206,7 @@ export class ExternalServicesController {
     description: 'DIAL Core returned an error response',
   })
   async signOut(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetExternalServiceDto,
     @Body() body: ExternalServiceLogoutBodyDto,
   ): Promise<ExternalServiceAuthResultDto> {
@@ -257,7 +257,7 @@ export class ExternalServicesController {
   })
   @ApiResponse({ status: 503, description: 'DIAL Core unavailable' })
   putExternalService(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: ExternalServiceDefinitionParamsDto,
     @Body() body: ExternalServiceDefinitionBodyDto,
   ): Promise<GetExternalServiceResponseDto> {
@@ -300,7 +300,7 @@ export class ExternalServicesController {
   })
   @ApiResponse({ status: 503, description: 'DIAL Core unavailable' })
   async deleteExternalService(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: ExternalServiceDefinitionParamsDto,
   ): Promise<void> {
     const { at } = req.user as SessionUser;

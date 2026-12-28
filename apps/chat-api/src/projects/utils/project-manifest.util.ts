@@ -104,10 +104,12 @@ export interface ParsedProjectManifest {
   isMalformed: boolean;
 }
 
-/* A `---` fence at the very start, the YAML lines, then a `---` line. The
+/*
+ * A `---` fence at the very start, the YAML lines, then a `---` line. The
  * YAML group is optional so an empty frontmatter still matches. A `---`
  * inside a value cannot close the fence: `yaml` writes multi-line values as
- * indented block scalars or quoted single lines. */
+ * indented block scalars or quoted single lines.
+ */
 const FRONTMATTER_RE = /^---\r?\n((?:[\s\S]*?\r?\n)?)---(?:\r?\n|$)/;
 
 /**

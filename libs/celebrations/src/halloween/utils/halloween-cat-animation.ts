@@ -81,8 +81,10 @@ export const animateCat = (
       stop();
       return;
     }
-    /* A fixed toast leaving body does not invalidate the scene. Only ambiguous
-       ancestor changes need a bounded geometry check, never a per-frame poll. */
+    /*
+     * A fixed toast leaving body does not invalidate the scene. Only ambiguous
+     * ancestor changes need a bounded geometry check, never a per-frame poll.
+     */
     const mayShiftLayout = external.some(
       (record) =>
         record.type === 'childList' &&

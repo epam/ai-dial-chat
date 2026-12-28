@@ -62,8 +62,10 @@ export const useStreamPathState = ({
   const bufferedGenerationsRef = useRef<Map<string, BufferedGeneration>>(
     new Map(),
   );
-  /* Generation ids stopped by the user — onComplete emits notifyStopGenerating's
-   * counterpart (nothing) instead of notifyGenerationEnd for these. */
+  /*
+   * Generation ids stopped by the user — onComplete emits notifyStopGenerating's
+   * counterpart (nothing) instead of notifyGenerationEnd for these.
+   */
   const stoppedGenerationIdsRef = useRef<Set<string>>(new Set());
   /* Generation ids whose Stop request is outstanding or was accepted: a repeat click sends nothing. */
   const stopRequestedIdsRef = useRef<Set<string>>(new Set());
@@ -83,8 +85,10 @@ export const useStreamPathState = ({
   const displayedConversationIdRef = useRef<string | undefined>(conversationId);
   useEffect(() => {
     displayedConversationIdRef.current = conversationId;
-    /* Runs on navigation and on unmount: a write queued for the conversation
-     just left must not land in the next one, nor after the host is gone. */
+    /*
+     * Runs on navigation and on unmount: a write queued for the conversation
+     * just left must not land in the next one, nor after the host is gone.
+     */
     return () => frameScheduler.cancelAll();
   }, [conversationId, frameScheduler]);
 

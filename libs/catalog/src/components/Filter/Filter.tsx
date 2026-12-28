@@ -84,8 +84,10 @@ export const Filter: FC<FilterProps> = ({
   const isActive = checked.size > 0;
   const [isOpen, setIsOpen] = useState(false);
 
-  /* Applied to the trigger and the overlay separately — the dropdown portals
-   * its overlay, so it is not a DOM descendant of the trigger. */
+  /*
+   * Applied to the trigger and the overlay separately — the dropdown portals
+   * its overlay, so it is not a DOM descendant of the trigger.
+   */
   const cssVars = buildCssVars({
     '--cat-filter-btn-funnel': colors?.buttonFunnel,
     '--cat-filter-active-dot': colors?.activeDot,
@@ -101,8 +103,10 @@ export const Filter: FC<FilterProps> = ({
     [values],
   );
 
-  /* Roving tabindex across the topic rows; "Clear all" sits in the header,
-   * outside the roving group, in the natural tab order. */
+  /*
+   * Roving tabindex across the topic rows; "Clear all" sits in the header,
+   * outside the roving group, in the natural tab order.
+   */
   const [focusedIndex, setFocusedIndex] = useState(-1);
   const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -119,8 +123,10 @@ export const Filter: FC<FilterProps> = ({
     [topics.length],
   );
 
-  /* Focus the first row after the overlay renders, or the panel itself when
-   * there are no topics, so focus never stays behind on the trigger. */
+  /*
+   * Focus the first row after the overlay renders, or the panel itself when
+   * there are no topics, so focus never stays behind on the trigger.
+   */
   useEffect(() => {
     if (!isOpen) {
       setFocusedIndex(-1);
@@ -157,8 +163,10 @@ export const Filter: FC<FilterProps> = ({
   if (topics.length === 0 && !isActive) return null;
 
   return (
-    /* The button must be the Dropdown's direct child, which receives the
-       kit's aria-haspopup/aria-controls; the dot sits beside it. */
+    /*
+     * The button must be the Dropdown's direct child, which receives the
+     * kit's aria-haspopup/aria-controls; the dot sits beside it.
+     */
     <span className="relative inline-flex shrink-0" style={cssVars}>
       <Dropdown
         matchReferenceWidth={false}
@@ -166,8 +174,10 @@ export const Filter: FC<FilterProps> = ({
         open={isOpen}
         onOpenChange={setIsOpen}
         listClassName="!bg-transparent !shadow-none !p-0"
-        /* A dialog, not a menu: the panel holds a header with "Clear all" plus
-         the checkbox menu. The roving handler below owns the arrow keys. */
+        /*
+         * A dialog, not a menu: the panel holds a header with "Clear all" plus
+         * the checkbox menu. The roving handler below owns the arrow keys.
+         */
         overlayRole={DropdownOverlayRole.Dialog}
         overlayAriaLabel={topicsLabel}
         optionArrowNavigation={false}

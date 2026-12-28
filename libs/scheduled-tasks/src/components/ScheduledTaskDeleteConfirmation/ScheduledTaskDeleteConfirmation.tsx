@@ -89,9 +89,11 @@ export const ScheduledTaskDeleteConfirmation: FC<
     messageClassName={
       stylesProp?.messageClassName ?? 'dial-body-paragraph-text'
     }
-    /* The task modal drops the content view's top padding and the action
+    /*
+     * The task modal drops the content view's top padding and the action
      * row's top border, so the copy sits closer to the identity card and the
-     * actions sit on the plain dialog surface. */
+     * actions sit on the plain dialog surface.
+     */
     viewClassName="pt-0"
     footerStyles={{ colors: { border: 'transparent' } }}
     message={body}

@@ -1,4 +1,3 @@
-import { pipeline } from 'node:stream/promises';
 import {
   BadRequestException,
   Body,
@@ -10,7 +9,6 @@ import {
   Query,
   Req,
   Res,
-  UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -22,7 +20,6 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
 import {
@@ -33,13 +30,27 @@ import {
   applyHtmlPreviewHeaders,
   isHtmlContentType,
 } from '../common/utils/html-preview-headers';
-import { pipeWebBody } from '../common/utils/stream';
 import {
   applyXmlSandboxHeaders,
   isActiveXmlContentType,
 } from '../common/utils/svg-content-security-policy';
 import { createHtmlPreviewCspHeader } from '../config/csp';
 import type { EnvironmentVariables } from '../config/environment.config';
+import {
+  closeConnectionAfterResponse,
+  flushResponseHeaders,
+  getRequestBodyStream,
+  isResponseEnded,
+  onResponseClose,
+  pipeResponseBody,
+  removeResponseHeader,
+  sendResponseBody,
+  setResponseHeader,
+  watchIncompleteRequestBody,
+  type HttpRequest,
+  type HttpResponse,
+  UploadedDiskFile,
+} from '../http';
 import { ArchiveUploadInterceptor } from './archive-upload.interceptor';
 import { CopyFilesDto, CopyFilesResponseDto } from './dto/copy-files.dto';
 import {
@@ -79,11 +90,11 @@ import { FileUploadInterceptor } from './file-upload.interceptor';
 import { FilesService } from './files.service';
 import { HTML_PREVIEW_FRAME_DOCUMENT } from './html-preview-frame';
 import { UploadMode } from './types/upload-mode.enum';
+import { readStreamedUploadSize } from './upload/streamed-upload-request';
 import {
-  closeConnectionAfterResponse,
-  readStreamedUploadSize,
-  watchClientDisconnect,
-} from './upload/streamed-upload-request';
+  toStagedUploadFile,
+  toUploadedArchiveFile,
+} from './upload/uploaded-file.mapper';
 
 const DEFAULT_FILE_UPLOAD_MAX_BYTES = 536_870_912;
 
@@ -132,9 +143,9 @@ export class FilesController {
     description: 'DIAL Core unreachable or timed out',
   })
   uploadFile(
-    @UploadedFile() file: Express.Multer.File | undefined,
+    @UploadedDiskFile() file: UploadedDiskFile | undefined,
     @Body() body: UploadFileDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<FileUploadResponseDto> {
     if (file == null) {
       throw new BadRequestException('file is required');
@@ -143,12 +154,7 @@ export class FilesController {
     return this.filesService.uploadFile(
       body.bucket,
       body.path,
-      {
-        path: file.path,
-        size: file.size,
-        mimetype: file.mimetype,
-        originalname: file.originalname,
-      },
+      toStagedUploadFile(file),
       at,
       body.uploadMode,
     );
@@ -188,10 +194,10 @@ export class FilesController {
   })
   async uploadFileContent(
     @Query() query: UploadFileContentQueryDto,
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: HttpResponse,
   ): Promise<FileUploadResponseDto> {
-    const disconnect = watchClientDisconnect(req);
+    const disconnect = watchIncompleteRequestBody(req);
     try {
       const size = readStreamedUploadSize(
         req,
@@ -203,7 +209,7 @@ export class FilesController {
         query.bucket,
         query.path,
         {
-          stream: req,
+          stream: getRequestBodyStream(req),
           size,
           mimetype: query.contentType ?? 'application/octet-stream',
         },
@@ -261,9 +267,9 @@ export class FilesController {
       'DIAL Core unreachable, timed out, or ARCHIVE_UPLOAD_TIMEOUT_MS exceeded',
   })
   uploadArchive(
-    @UploadedFile() file: Express.Multer.File | undefined,
+    @UploadedDiskFile() file: UploadedDiskFile | undefined,
     @Body() body: UploadArchiveDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<UploadArchiveResponseDto> {
     if (file == null) {
       throw new BadRequestException('file is required');
@@ -272,7 +278,7 @@ export class FilesController {
     return this.filesService.uploadArchive(
       body.bucket,
       body.destinationPath,
-      file,
+      toUploadedArchiveFile(file),
       at,
     );
   }
@@ -306,7 +312,7 @@ export class FilesController {
   })
   async listFiles(
     @Query() query: ListFilesQueryDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<ListFilesResponseDto> {
     const { at } = req.user as SessionUser;
     return this.filesService.listFiles(
@@ -350,7 +356,7 @@ export class FilesController {
     description: 'DIAL Core is unavailable or timed out',
   })
   listFileFolders(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() query: ListResourceFoldersQueryDto,
   ): Promise<ResourceFoldersResponseDto> {
     const { at, bucket } = req.user as SessionUser;
@@ -380,7 +386,7 @@ export class FilesController {
   })
   async listPublicFiles(
     @Query() query: ListPublicFilesQueryDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<ListFilesResponseDto> {
     const { at } = req.user as SessionUser;
     return this.filesService.listPublicFiles(
@@ -416,7 +422,7 @@ export class FilesController {
   })
   async listSharedFiles(
     @Query() query: ListSharedFilesQueryDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<ListFilesResponseDto> {
     const { at } = req.user as SessionUser;
     return this.filesService.listSharedFiles(
@@ -446,7 +452,7 @@ export class FilesController {
   })
   async listSharedByMe(
     @Query() query: ListSharedByMeQueryDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<ListFilesResponseDto> {
     const { at } = req.user as SessionUser;
     return this.filesService.listSharedByMe(query.bucket, at);
@@ -478,7 +484,7 @@ export class FilesController {
   })
   async getFileMetadata(
     @Query() query: GetFileMetadataQueryDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<FileMetadataResponseDto> {
     const { at } = req.user as SessionUser;
     return this.filesService.getFileMetadata(query.bucket, query.path, at);
@@ -501,7 +507,7 @@ export class FilesController {
   })
   createFolder(
     @Body() body: CreateFolderDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<CreateFolderResponseDto> {
     const { at } = req.user as SessionUser;
     return this.filesService.createFolder(
@@ -537,30 +543,31 @@ export class FilesController {
   })
   async downloadArchive(
     @Body() body: DownloadArchiveDto,
-    @Req() req: Request,
-    @Res() res: Response,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
   ): Promise<void> {
     const { at } = req.user as SessionUser;
     const { stream, headers, abortOnDisconnect } =
       await this.filesService.downloadArchive(body.items, at);
 
     for (const [key, value] of Object.entries(headers)) {
-      res.setHeader(key, value);
+      setResponseHeader(res, key, value);
     }
-    res.flushHeaders();
+    flushResponseHeaders(res);
 
-    res.on('close', () => {
-      if (!res.writableEnded) {
+    onResponseClose(res, () => {
+      if (!isResponseEnded(res)) {
         abortOnDisconnect();
       }
     });
 
-    /* pipeline() (not .pipe()) so a stream error also destroys the response,
-     * matching the downloadFile route below instead of leaving the client
-     * connection hanging on an archive-generation failure. */
-    await pipeline(stream, res).catch(() => {
-      res.destroy();
-    });
+    /*
+     * pipeResponseBody (a pipeline, not .pipe()) so a stream error also
+     * destroys the response, matching the downloadFile route below instead
+     * of leaving the client connection hanging on an archive-generation
+     * failure.
+     */
+    await pipeResponseBody(res, stream);
   }
 
   @Post('delete')
@@ -577,7 +584,7 @@ export class FilesController {
   })
   async deleteFiles(
     @Body() body: DeleteFilesDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<DeleteFilesResponseDto> {
     const { at } = req.user as SessionUser;
     return this.filesService.deleteFiles(body.items, at);
@@ -597,7 +604,7 @@ export class FilesController {
   })
   async renameFiles(
     @Body() body: RenameFilesDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<RenameFilesResponseDto> {
     const { at } = req.user as SessionUser;
     return this.filesService.renameFiles(body.items, at);
@@ -617,7 +624,7 @@ export class FilesController {
   })
   async copyFiles(
     @Body() body: CopyFilesDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<CopyFilesResponseDto> {
     const { at } = req.user as SessionUser;
     return this.filesService.copyFiles(body.items, at);
@@ -637,7 +644,7 @@ export class FilesController {
   })
   async moveFiles(
     @Body() body: MoveFilesDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<MoveFilesResponseDto> {
     const { at } = req.user as SessionUser;
     return this.filesService.moveFiles(body.items, at);
@@ -664,7 +671,7 @@ export class FilesController {
   })
   async revokeAccess(
     @Body() body: RevokeAccessDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<RevokeAccessResponseDto> {
     const { at } = req.user as SessionUser;
     return this.filesService.revokeAccess(body.items, at);
@@ -691,7 +698,7 @@ export class FilesController {
   })
   async discardShared(
     @Body() body: DiscardSharedDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<DiscardSharedResponseDto> {
     const { at } = req.user as SessionUser;
     return this.filesService.discardShared(body.items, at);
@@ -709,7 +716,7 @@ export class FilesController {
     schema: { type: 'string' },
   })
   @ApiResponse({ status: 401, description: 'Not authenticated' })
-  getHtmlPreviewFrame(@Res() res: Response): void {
+  getHtmlPreviewFrame(@Res() res: HttpResponse): void {
     /*
      * HTML with no file URL (inline attachment `data`) cannot be previewed
      * via `/download`. The preview iframe loads this document via `src=`
@@ -719,13 +726,15 @@ export class FilesController {
      */
     const allowedIframeOrigins =
       this.configService.get('ALLOWED_IFRAME_ORIGINS', { infer: true }) ?? [];
-    res.setHeader(
+    setResponseHeader(
+      res,
       'Content-Security-Policy',
       createHtmlPreviewCspHeader(allowedIframeOrigins),
     );
-    res.removeHeader('Content-Security-Policy-Report-Only');
-    res.setHeader('Cache-Control', 'no-cache');
-    res.type('html').send(HTML_PREVIEW_FRAME_DOCUMENT);
+    removeResponseHeader(res, 'Content-Security-Policy-Report-Only');
+    setResponseHeader(res, 'Cache-Control', 'no-cache');
+    setResponseHeader(res, 'Content-Type', 'text/html; charset=utf-8');
+    sendResponseBody(res, HTML_PREVIEW_FRAME_DOCUMENT);
   }
 
   @Get('download')
@@ -747,8 +756,8 @@ export class FilesController {
   })
   async downloadFile(
     @Query() query: DownloadFileDto,
-    @Req() req: Request,
-    @Res() res: Response,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
   ): Promise<void> {
     const { at } = req.user as SessionUser;
     const { stream, headers } = await this.filesService.downloadFile(
@@ -758,7 +767,7 @@ export class FilesController {
     );
 
     for (const [key, value] of Object.entries(headers)) {
-      res.setHeader(key, value);
+      setResponseHeader(res, key, value);
     }
 
     /*
@@ -770,8 +779,10 @@ export class FilesController {
      * it's loaded (the preview iframe's own `sandbox` attribute is
      * additional defense-in-depth, not the primary control).
      */
-    /* DIAL Core forwards `Content-Disposition: attachment` verbatim even for
-     * HTML files; `applyHtmlPreviewHeaders` rewrites it to `inline`. */
+    /*
+     * DIAL Core forwards `Content-Disposition: attachment` verbatim even for
+     * HTML files; `applyHtmlPreviewHeaders` rewrites it to `inline`.
+     */
     if (isHtmlContentType(headers['content-type'])) {
       applyHtmlPreviewHeaders(
         res,
@@ -779,13 +790,15 @@ export class FilesController {
       );
     }
 
-    /* An SVG or XHTML file is an active document: without its own `sandbox`
+    /*
+     * An SVG or XHTML file is an active document: without its own `sandbox`
      * policy a script inside an uploaded one runs on the chat origin when the
-     * link is opened. */
+     * link is opened.
+     */
     if (isActiveXmlContentType(headers['content-type'])) {
       applyXmlSandboxHeaders(res);
     }
 
-    await pipeWebBody(stream, res);
+    await pipeResponseBody(res, stream);
   }
 }

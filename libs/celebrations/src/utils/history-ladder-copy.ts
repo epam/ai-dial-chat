@@ -19,9 +19,11 @@ const valueAt = (
   return Number(property.k);
 };
 
-/* Extrema of every corner over a bounded rotation interval, including turns
-   between native keys. Translation is independently bounded by its endpoints;
-   the contract accepts only monotone easing controls, so this is conservative. */
+/*
+ * Extrema of every corner over a bounded rotation interval, including turns
+ * between native keys. Translation is independently bounded by its endpoints;
+ * the contract accepts only monotone easing controls, so this is conservative.
+ */
 const rotationBounds = (
   width: number,
   height: number,

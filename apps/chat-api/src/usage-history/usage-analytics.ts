@@ -21,24 +21,32 @@ import {
   budgetFields,
   CLIENT_TYPE_FIELD,
   HOURLY_CLIENT_TYPE_FIELD,
+  HOURLY_ROOT_CLIENT_SOURCE,
   HOURLY_SOURCE,
   HOURLY_TOKEN_FIELDS,
   isBudgetInstance,
   LOG_SOURCE,
+  ROOT_CLIENT_TYPE_FIELD,
   ROOT_DEPLOYMENT_FIELD,
   SESSION_FIELDS,
   SESSION_MCP_FIELDS,
+  SESSION_MODEL_CALL_FIELDS,
   SESSION_TOKEN_FIELDS,
+  SESSIONS_DAILY_MCP_FIELDS,
+  SESSIONS_DAILY_TOKEN_FIELDS,
+  sessionsDailyFields,
   TOKEN_FIELDS,
   TOTALS_FIELDS,
   toStructuredQuery,
   USAGE_HOURLY_ENTITY,
   USAGE_LOG_ENTITY,
+  USAGE_SESSIONS_DAILY_ENTITY,
   type UsageBudgetRequest,
   type UsageQuery,
   type UsageSource,
 } from './queries/usage-history.queries';
 import { UsageHistoryUnavailableReason } from './types/usage-history-unavailable-reason';
+import { UsageSessionsSource } from './types/usage-sessions-source';
 
 /*
  * The DIAL Analytics (ADAS) calls and failure mapping that the usage history
@@ -167,13 +175,16 @@ export const discoverUsageSchema = (
 
 /**
  * What the sessions route needs from the caller's schema of the usage log:
- * the session columns it cannot answer without, the requested budget's, and the
+ * the session columns it cannot answer without, the requested budget's, the
+ * columns of the user scope's model-call rule it narrows without, and the
  * columns of the optional per-session token sums and MCP count. Lists are
  * empty when every column is listed.
  */
 export interface SessionSchemaDiscovery {
   missingSessionColumns: string[];
   missingBudgetColumns: string[];
+  /** Always empty with a budget, whose documents do not read them. */
+  missingModelCallColumns: string[];
   missingTokenColumns: string[];
   missingMcpColumns: string[];
 }
@@ -182,6 +193,10 @@ export interface SessionSchemaDiscovery {
  * Which columns of the sessions route the caller's schema lists. Separate from
  * discoverUsageSchema so the history's discovery stays as it is. See
  * openspec/changes/archive/2026-12-03-add-usage-sessions-api/design.md (D3).
+ * Without a budget the columns of the model-call condition are reported apart:
+ * each is optional, and without one the condition narrows (sessionModelCall);
+ * a budget's documents do not name them
+ * (openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md, D1).
  */
 export const discoverSessionSchema = (
   schema: QueryEntitySchemaDto,
@@ -191,6 +206,9 @@ export const discoverSessionSchema = (
   return {
     missingSessionColumns: missingFrom(names, SESSION_FIELDS),
     missingBudgetColumns: missingBudgetFrom(names, budget),
+    missingModelCallColumns: budget
+      ? []
+      : missingFrom(names, SESSION_MODEL_CALL_FIELDS),
     missingTokenColumns: missingFrom(names, SESSION_TOKEN_FIELDS),
     missingMcpColumns: missingFrom(names, SESSION_MCP_FIELDS),
   };
@@ -213,6 +231,8 @@ export const missingTotalsColumns = (schema: QueryEntitySchemaDto): string[] =>
 export interface HourlySchemaDiscovery {
   missingRequired: string[];
   clientColumn: boolean;
+  /** Whether the schema lists `root_client_type`, which the client documents then group by. */
+  rootClientColumn: boolean;
   missingTokenColumns: string[];
 }
 
@@ -229,6 +249,7 @@ export const discoverHourlySchema = (
   return {
     missingRequired: missingFrom(names, required),
     clientColumn: names.has(HOURLY_CLIENT_TYPE_FIELD),
+    rootClientColumn: names.has(ROOT_CLIENT_TYPE_FIELD),
     missingTokenColumns: missingFrom(names, HOURLY_TOKEN_FIELDS),
   };
 };
@@ -292,7 +313,7 @@ const hourlyGrantHint = (missing: readonly string[]): string => {
     ...(others.length < missing.length
       ? [
           `grant ${BUDGET_ASSIGNMENT_FIELD} on ${USAGE_HOURLY_ENTITY} only once the table has it ` +
-            '(ai-dial-analytics#133) and its past hours are rebuilt ' +
+            '(ai-dial-analytics#134) and its past hours are rebuilt ' +
             "(see the chat-api README, 'ADAS prerequisites', 11)",
         ]
       : []),
@@ -350,10 +371,103 @@ export const chooseUsageSource = async (
     return { source: LOG_SOURCE };
   }
   logger.debug(`${subject} reads ${USAGE_HOURLY_ENTITY}`);
-  return { source: HOURLY_SOURCE, hourly };
+  return {
+    source: hourly.rootClientColumn ? HOURLY_ROOT_CLIENT_SOURCE : HOURLY_SOURCE,
+    hourly,
+  };
 };
 
-/** The most ADAS calls one history or totals request keeps in flight (design D7). */
+/**
+ * The caller's schema of the daily sessions rollup; throws the shared mapping
+ * of any failure, a `NotFoundException` when the catalog has no such entity or
+ * the caller has no grant on it, which the transport logs at `debug`.
+ */
+export const readSessionsDailySchema = (
+  analytics: DialAnalyticsClientService,
+  accessToken: string,
+): Promise<QueryEntitySchemaDto> =>
+  readEntitySchema(analytics, accessToken, USAGE_SESSIONS_DAILY_ENTITY, '404');
+
+/**
+ * What a sessions request needs from the caller's schema of the daily
+ * sessions rollup: the required columns it does not list (the request then
+ * reads `dial_usage_log`), and the columns of the optional token sums and MCP
+ * count. The two last lists have the shape of the log's discovery, so one
+ * warn line serves both sources.
+ */
+export interface SessionsDailySchemaDiscovery {
+  missingRequired: string[];
+  missingTokenColumns: string[];
+  missingMcpColumns: string[];
+}
+
+/** Which columns of one sessions request the caller's schema of the rollup lists. */
+export const discoverSessionsDailySchema = (
+  schema: QueryEntitySchemaDto,
+  budget?: UsageBudgetRequest,
+): SessionsDailySchemaDiscovery => {
+  const names = schemaFieldNames(schema);
+  return {
+    missingRequired: missingFrom(names, sessionsDailyFields(budget)),
+    missingTokenColumns: missingFrom(names, SESSIONS_DAILY_TOKEN_FIELDS),
+    missingMcpColumns: missingFrom(names, SESSIONS_DAILY_MCP_FIELDS),
+  };
+};
+
+/** The table one sessions request reads, and the rollup's optional columns when it reads the rollup. */
+export type SessionSourceChoice =
+  | { source: UsageSessionsSource.Log }
+  | {
+      source: UsageSessionsSource.Rollup;
+      discovery: SessionsDailySchemaDiscovery;
+    };
+
+/**
+ * Chooses the source of one sessions request from the caller's schema of the
+ * daily sessions rollup: the rollup when it lists every required column;
+ * `dial_usage_log` when ADAS has no such entity for the caller (`404`, at
+ * `debug`) or a required column is hidden (one `warn` naming them). Any other
+ * failed schema read is rethrown, for the caller to map with
+ * reportSchemaFailure, so the log scan is never the answer to a failing ADAS.
+ * Logs the choice at `debug`. See
+ * openspec/changes/archive/2026-12-18-read-sessions-from-daily-rollup/design.md (D1).
+ * @param subject the log prefix, such as `Usage sessions (month)`.
+ */
+export const chooseSessionSource = async (
+  analytics: DialAnalyticsClientService,
+  accessToken: string,
+  limiter: AnalyticsCallLimiter,
+  logger: Logger,
+  subject: string,
+  budget: UsageBudgetRequest | undefined,
+): Promise<SessionSourceChoice> => {
+  let schema: QueryEntitySchemaDto;
+  try {
+    schema = await limiter.run(() =>
+      readSessionsDailySchema(analytics, accessToken),
+    );
+  } catch (error) {
+    if (!(error instanceof NotFoundException)) throw error;
+    logger.debug(
+      `${subject} reads ${USAGE_LOG_ENTITY}: the caller's DIAL Analytics catalog has no ${USAGE_SESSIONS_DAILY_ENTITY}`,
+    );
+    return { source: UsageSessionsSource.Log };
+  }
+  const discovery = discoverSessionsDailySchema(schema, budget);
+  if (discovery.missingRequired.length > 0) {
+    logger.warn(
+      `${subject} reads ${USAGE_LOG_ENTITY}: the caller's DIAL Analytics schema of ` +
+        `${USAGE_SESSIONS_DAILY_ENTITY} does not list ${discovery.missingRequired.join(', ')}; ` +
+        `grant them on ${USAGE_SESSIONS_DAILY_ENTITY} as on ${USAGE_LOG_ENTITY} ` +
+        "(see the chat-api README, 'Columns each feature reads in `user_sessions_daily`')",
+    );
+    return { source: UsageSessionsSource.Log };
+  }
+  logger.debug(`${subject} reads ${USAGE_SESSIONS_DAILY_ENTITY}`);
+  return { source: UsageSessionsSource.Rollup, discovery };
+};
+
+/** The most ADAS calls one history, totals or sessions request keeps in flight (design D7). */
 export const ANALYTICS_REQUEST_CONCURRENCY = 4;
 
 /** Runs one request's ADAS calls, at most `limit` at a time. */

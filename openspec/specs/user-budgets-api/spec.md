@@ -122,6 +122,8 @@ The response carries these fields, all forwarded from DIAL Core:
 
 The BFF SHALL expose `PUT /api/v1/user/budgets/default` to set, replace or clear the signed-in user's default budget, the budget DIAL Core charges when a call names none and the default lies in the call's cost object.
 
+The endpoint is **deprecated** and kept only for other hosts of the BFF: its OpenAPI operation SHALL be marked `deprecated: true` (so the generated client marks `putUserDefaultBudget` deprecated), and its behaviour below is unchanged. This app SHALL NOT call it: the Chats budget is stored as `chat.budget` in the user config (capability `user-config-api`, `PATCH /api/v1/user-config/budgets`), and the Settings Save no longer changes DIAL Core's default budget, which stays the last fallback of the Chats budget and of the Scheduled tasks default.
+
 The endpoint:
 
 - MUST require a valid BFF session cookie and, as a state-changing request, the same CSRF protection as the other `PUT` routes
@@ -165,6 +167,16 @@ There SHALL be no BFF route for `GET /v1/user/budgets/default`: its only field i
 
 - **WHEN** `PUT /api/v1/user/budgets/default` is sent without a valid session cookie
 - **THEN** the BFF returns `401` and makes no DIAL Core call
+
+#### Scenario: Deprecated but still served
+
+- **WHEN** the OpenAPI document is generated and another host calls `PUT /api/v1/user/budgets/default` with `{ "budget": "ORG/research" }`
+- **THEN** the operation is marked deprecated, and the call is still proxied to DIAL Core and answered `200 { "budget": "ORG/research" }`
+
+#### Scenario: Chat's Settings does not call it
+
+- **WHEN** a user changes the Chats budget in Settings and saves
+- **THEN** the app sends `PATCH /api/v1/user-config/budgets` and no `PUT /api/v1/user/budgets/default`
 
 ### Requirement: Budgets API contract artifacts
 

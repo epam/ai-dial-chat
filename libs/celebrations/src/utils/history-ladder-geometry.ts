@@ -39,8 +39,10 @@ const CLIPPING = /^(auto|scroll|hidden|clip)$/;
 
 const isUntransformed = (value: string) => value === '' || value === 'none';
 
-/* A virtual list translates a wrapper, not the copied row. Its viewport rect
-   already includes that offset; only non-translational transforms need mapping. */
+/*
+ * A virtual list translates a wrapper, not the copied row. Its viewport rect
+ * already includes that offset; only non-translational transforms need mapping.
+ */
 const isTranslationMatrix = (value: string): boolean => {
   if (isUntransformed(value)) return true;
   const match = /^(matrix|matrix3d)\(([^)]+)\)$/.exec(value);
@@ -156,8 +158,10 @@ const stationRectangle = (
   );
 };
 
-/* Native curves may move between stations; protect the whole connecting band,
-   rather than just checking the poses at either end. */
+/*
+ * Native curves may move between stations; protect the whole connecting band,
+ * rather than just checking the poses at either end.
+ */
 const routeRectangles = (
   options: HistoryLadderGeometryOptions,
   points: Readonly<Record<string, Point>>,
@@ -244,8 +248,10 @@ export const resolveHistoryLadderGeometry = (
     if (!watched.has(element))
       watched.set(element, { element, rect: measure(element) });
   };
-  /* The viewport-mapped scene must not inherit an offset already included in
-     source getBoundingClientRect values. A custom portal may share an ancestor. */
+  /*
+   * The viewport-mapped scene must not inherit an offset already included in
+   * source getBoundingClientRect values. A custom portal may share an ancestor.
+   */
   const sceneLayers = document.getElementsByClassName(
     CELEBRATIONS_CLASS.sceneLayer,
   );
@@ -327,8 +333,10 @@ export const resolveHistoryLadderGeometry = (
       const element = node as Element;
       if (element.matches(`${EDITABLE}, ${UNAVAILABLE}, ${HIDDEN_SUBTREE}`))
         return false;
-      /* Decorative dots and SVG icons are commonly aria-hidden. They do not
-         hide the row; controls hidden from accessibility still make it unsafe. */
+      /*
+       * Decorative dots and SVG icons are commonly aria-hidden. They do not
+       * hide the row; controls hidden from accessibility still make it unsafe.
+       */
       if (
         element.getAttribute('aria-hidden') === 'true' ||
         (element.parentElement && ariaHidden.has(element.parentElement))
@@ -405,8 +413,10 @@ export const resolveHistoryLadderGeometry = (
     for (const container of initialContainers) {
       if (!(container instanceof HTMLElement)) continue;
       watch(container);
-      /* Reject row subtrees during control discovery: a long list must not
-         turn this bounded header scan into a walk through every row. */
+      /*
+       * Reject row subtrees during control discovery: a long list must not
+       * turn this bounded header scan into a walk through every row.
+       */
       const walker = document.createTreeWalker(
         container,
         NodeFilter.SHOW_ELEMENT,
@@ -454,8 +464,10 @@ export const resolveHistoryLadderGeometry = (
     );
     historySearch: for (const candidates of histories) {
       if (candidates.length < STATIONS.length) continue;
-      /* Cache at most six envelopes per discovered row. Candidate corridors
-         reuse these values and never measure the host again. */
+      /*
+       * Cache at most six envelopes per discovered row. Candidate corridors
+       * reuse these values and never measure the host again.
+       */
       const stationRows = STATIONS.map((name) =>
         candidates.map(({ rect }) => {
           const atLeft = options.useStartEdge ? side === 1 : side !== 1;
@@ -464,9 +476,11 @@ export const resolveHistoryLadderGeometry = (
           return { point, envelope, isSafe: isSafeRect(envelope) };
         }),
       );
-      /* Prefer the lowest usable ending row, then the widest reachable
-         corridor. A tall list or an unsafe trailing row need not discard a
-         shorter valid descent. Keep both endpoints of the chosen corridor. */
+      /*
+       * Prefer the lowest usable ending row, then the widest reachable
+       * corridor. A tall list or an unsafe trailing row need not discard a
+       * shorter valid descent. Keep both endpoints of the chosen corridor.
+       */
       for (let end = candidates.length - 1; end >= STATIONS.length - 1; end--) {
         if (!stationRows[STATIONS.length - 1][end].isSafe) continue;
         for (let start = 0; start <= end - STATIONS.length + 1; start++) {
@@ -502,8 +516,10 @@ export const resolveHistoryLadderGeometry = (
             stations.map(({ point }, index) => [STATIONS[index], point]),
           );
           if (options.isCopyPathSafe || options.isRouteSafe) {
-            /* Only geometrically valid corridors pay for native track binding.
-               Exhaustion keeps the complete drawn alternative available. */
+            /*
+             * Only geometrically valid corridors pay for native track binding.
+             * Exhaustion keeps the complete drawn alternative available.
+             */
             if (copyPathChecks >= MAX_COPY_PATH_CHECKS) break historySearch;
             copyPathChecks++;
             if (
@@ -538,8 +554,10 @@ export const resolveHistoryLadderGeometry = (
       }
     }
   } catch {
-    /* Malformed host selectors or unavailable history leave the native
-       alternative available; no source has been changed or copied. */
+    /*
+     * Malformed host selectors or unavailable history leave the native
+     * alternative available; no source has been changed or copied.
+     */
   }
 
   const canonical = Object.fromEntries(
@@ -562,8 +580,10 @@ export const resolveHistoryLadderGeometry = (
     const right = rect.right + DRAWN_GAP;
     const left = rect.left - DRAWN_GAP - extent.width;
     const nearCorners = [...new Set([clampX(end), clampX(start)])];
-    /* The nearest space above a phone composer can contain its heading.
-       Try the space just above that obstacle before moving below the input. */
+    /*
+     * The nearest space above a phone composer can contain its heading.
+     * Try the space just above that obstacle before moving below the input.
+     */
     const aboveObstacles = protectedRects
       .filter((obstacle) => obstacle.top < rect.top)
       .sort((first, second) => second.top - first.top)

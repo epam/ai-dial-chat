@@ -93,8 +93,10 @@ describe('usePublishFolders', () => {
     });
 
     await waitFor(() =>
-      // `folderItems[0].children` is the hook's own plain data tree, not a
-      // DOM node — `.children` here is unrelated to `Element.children`.
+      /*
+       * `folderItems[0].children` is the hook's own plain data tree, not a
+       * DOM node — `.children` here is unrelated to `Element.children`.
+       */
       // eslint-disable-next-line testing-library/no-node-access
       expect(result.current.folderItems[0].children).toEqual([
         {
@@ -173,8 +175,10 @@ describe('usePublishFolders', () => {
       );
     });
 
-    // `folderItems[0].children` is the hook's own plain data tree, not a
-    // DOM node — `.children` here is unrelated to `Element.children`.
+    /*
+     * `folderItems[0].children` is the hook's own plain data tree, not a
+     * DOM node — `.children` here is unrelated to `Element.children`.
+     */
     // eslint-disable-next-line testing-library/no-node-access
     expect(result.current.folderItems[0].children).toEqual([
       {
@@ -234,8 +238,10 @@ describe('usePublishFolders', () => {
       const { result } = renderHook(() => usePublishFolders());
 
       await waitFor(() =>
-        // `folderItems[0].children` is the hook's own plain data tree, not a
-        // DOM node — `.children` here is unrelated to `Element.children`.
+        /*
+         * `folderItems[0].children` is the hook's own plain data tree, not a
+         * DOM node — `.children` here is unrelated to `Element.children`.
+         */
         // eslint-disable-next-line testing-library/no-node-access
         expect(result.current.folderItems[0]?.children).toEqual([
           {

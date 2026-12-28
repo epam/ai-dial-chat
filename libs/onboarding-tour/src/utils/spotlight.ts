@@ -7,10 +7,12 @@ const CORNERS = [
   'borderBottomLeftRadius',
 ] as const;
 
-/* A length radius grows by the padding so the outline stays concentric with
+/*
+ * A length radius grows by the padding so the outline stays concentric with
  * the element; a percentage already scales with the outline's own box. A
  * square or barely rounded element, such as a bare textarea, still gets a
- * softly rounded outline. */
+ * softly rounded outline.
+ */
 const outsetRadius = (radius: string, padding: number): string => {
   if (radius.endsWith('%')) {
     return radius;

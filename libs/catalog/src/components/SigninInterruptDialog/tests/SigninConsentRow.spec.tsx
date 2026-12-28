@@ -1,23 +1,19 @@
+import { SKELETON_DELAY_MS } from '@epam/ai-dial-ui-kit';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  expectDrawnSkeletonLifecycle,
+  advancePastSkeletonDelay,
+  advancePastSkeletonMinDuration,
+  advanceSkeletonTime,
   expectFastLoadWithoutSkeleton,
-  getSkeletonRevealClassName,
+  queryBusyRegion,
 } from '../../../../../../tools/testing/skeleton.mjs';
-import {
-  ResourceConsentOrigin,
-  type SigninConsentRow as ConsentRow,
-} from '../../../models/signin-interrupt-dialog';
+import type { SigninConsentRow as ConsentRow } from '../../../models/signin-interrupt-dialog';
 import { SigninConsentRow } from '../SigninConsentRow';
 
 const row: ConsentRow = {
-  id: 'application',
+  id: 'applications/public/research__1.0',
   displayName: 'Research assistant',
-  applicationId: 'applications/public/research__1.0',
-  origin: ResourceConsentOrigin.Published,
-  isReadOnly: false,
-  hasAdminRights: false,
   isLoading: false,
   isProcessing: false,
   isReportRetry: false,
@@ -40,22 +36,38 @@ const renderRow = (overrides: Partial<ConsentRow> = {}) => {
 describe('SigninConsentRow', () => {
   afterEach(() => vi.useRealTimers());
 
-  it.each([
-    [ResourceConsentOrigin.Own, 'Your application'],
-    [ResourceConsentOrigin.Published, 'Published application'],
-    [ResourceConsentOrigin.Administrators, 'From administrators'],
-    [ResourceConsentOrigin.Shared, 'Shared application'],
-  ])('shows the full identity and %s origin', (origin, originLabel) => {
-    renderRow({ origin });
+  it('shows the avatar name and permissions inside the card without a resource path or origin', () => {
+    renderRow();
     const group = screen.getByRole('group', { name: row.displayName });
-    expect(within(group).getByText(row.applicationId)).toBeTruthy();
-    expect(within(group).getByText(originLabel)).toBeTruthy();
+    expect(within(group).getByText(row.displayName)).toBeTruthy();
+    expect(within(group).queryByText(row.id)).toBeNull();
+    expect(within(group).queryByText('Your application')).toBeNull();
+    expect(within(group).getByRole('separator')).toBeTruthy();
+    expect(
+      within(group).getByText(
+        'The application will have access to your data with your permissions, including:',
+      ),
+    ).toBeTruthy();
+    const permissions = within(within(group).getByRole('list')).getAllByRole(
+      'listitem',
+    );
+    expect(permissions).toHaveLength(2);
+    expect(permissions[0].textContent).toBe('Files and conversations');
+    expect(permissions[1].textContent).toBe('Prompts and applications');
   });
 
-  it('shows read-only and administrator qualifiers', () => {
-    renderRow({ isReadOnly: true, hasAdminRights: true });
-    expect(screen.getByText('Read only')).toBeTruthy();
-    expect(screen.getByText('Including administrator rights')).toBeTruthy();
+  it('omits the former generic access and administrator-rights descriptions', () => {
+    renderRow();
+    expect(
+      screen.queryByText('Access to all your data in DIAL with your rights'),
+    ).toBeNull();
+    expect(screen.queryByText('Read only')).toBeNull();
+    expect(screen.queryByText('Including administrator rights')).toBeNull();
+    expect(screen.getByRole('paragraph').textContent).toBe(
+      'The application will have access to your data with your permissions, including:',
+    );
+    expect(screen.getByRole('button', { name: 'Allow' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Decline' })).toBeTruthy();
   });
 
   it('allows or refuses the displayed application', () => {
@@ -112,9 +124,11 @@ describe('SigninConsentRow', () => {
       .forEach((button) => expect(button.hasAttribute('disabled')).toBe(true));
   });
 
-  it('keeps identity and refusal real while its access region loads', () => {
+  it('keeps identity and refusal real without a placeholder while consent loads', () => {
     renderRow({ isLoading: true });
-    expect(screen.getByText(row.applicationId)).toBeTruthy();
+    expect(screen.getByText(row.displayName)).toBeTruthy();
+    expect(screen.getByText('Files and conversations')).toBeTruthy();
+    expect(screen.getByText('Prompts and applications')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Decline' }).hasAttribute('disabled'),
     ).toBe(false);
@@ -124,42 +138,90 @@ describe('SigninConsentRow', () => {
     expect(
       screen.queryByText('Access to all your data in DIAL with your rights'),
     ).toBeNull();
+    expect(queryBusyRegion()).toBeNull();
+  });
+
+  it('announces a slow consent check without reserving space before or after loading', () => {
+    vi.useFakeTimers();
+    const { rerender, callbacks } = renderRow({ isLoading: true });
+    const status = screen.getByRole('status');
+    expect(status.textContent).toBe('');
+    expect(queryBusyRegion()).toBeNull();
+    advancePastSkeletonDelay();
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status.textContent).toBe(
+      `Loading access details for ${row.displayName}`,
+    );
+    expect(queryBusyRegion()).toBeNull();
+    rerender(<SigninConsentRow row={row} {...callbacks} />);
+    expect(status.textContent).toBe('');
+    expect(queryBusyRegion()).toBeNull();
+    advancePastSkeletonMinDuration();
+    expect(queryBusyRegion()).toBeNull();
+    expect(screen.getByRole('paragraph').textContent).toBe(
+      'The application will have access to your data with your permissions, including:',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Allow' }).hasAttribute('disabled'),
+    ).toBe(false);
+  });
+
+  it('shows a load failure and retry immediately after the consent check ends', () => {
+    vi.useFakeTimers();
+    const { rerender } = renderRow({ isLoading: true });
+    advancePastSkeletonDelay();
+    rerender(
+      <SigninConsentRow
+        row={{ ...row, loadErrorMessage: 'Access details failed' }}
+        onRetryConsentLoad={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('status').textContent).toBe(
+      'Access details failed',
+    );
+    expect(screen.getAllByText('Access details failed').length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(queryBusyRegion()).toBeNull();
   });
 
   it.each([false, true])(
-    'times the access skeleton before settled error=%s',
-    (hasError) => {
+    'restarts the announcement delay after an immediate retry, slow retry=%s',
+    (isSlowRetry) => {
       vi.useFakeTimers();
-      const settledText = hasError
-        ? 'Access details failed'
-        : 'Access to all your data in DIAL with your rights';
-      expectDrawnSkeletonLifecycle({
-        renderLoading: () =>
-          render(<SigninConsentRow row={{ ...row, isLoading: true }} />),
-        settle: ({ rerender }) =>
-          rerender(
-            <SigninConsentRow
-              row={{
-                ...row,
-                loadErrorMessage: hasError ? settledText : undefined,
-              }}
-            />,
-          ),
-        loadingLabel: `Loading access details for ${row.displayName}`,
-        querySettled: () =>
-          screen
-            .queryAllByText(settledText)
-            .find((element) => element.getAttribute('role') !== 'status') ??
-          null,
-        crossfade: true,
-      });
-      expect(
-        screen.getByText(
-          (_, element) =>
-            element?.classList.contains(getSkeletonRevealClassName()) ===
-              true && element.textContent?.includes(settledText) === true,
-        ),
-      ).toBeTruthy();
+      const { rerender, callbacks } = renderRow({ isLoading: true });
+      const status = screen.getByRole('status');
+      const loadingLabel = `Loading access details for ${row.displayName}`;
+      advancePastSkeletonDelay();
+      expect(status.textContent).toBe(loadingLabel);
+      rerender(
+        <SigninConsentRow
+          row={{ ...row, loadErrorMessage: 'Access details failed' }}
+          {...callbacks}
+        />,
+      );
+      expect(status.textContent).toBe('Access details failed');
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(callbacks.onRetryConsentLoad).toHaveBeenCalledWith(row.id);
+      rerender(
+        <SigninConsentRow row={{ ...row, isLoading: true }} {...callbacks} />,
+      );
+      expect(status.textContent).toBe('');
+      if (isSlowRetry) {
+        advanceSkeletonTime(SKELETON_DELAY_MS - 1);
+        expect(status.textContent).toBe('');
+        advanceSkeletonTime(1);
+        expect(status.textContent).toBe(loadingLabel);
+      } else {
+        advanceSkeletonTime(SKELETON_DELAY_MS / 2);
+        expect(status.textContent).toBe('');
+      }
+      rerender(<SigninConsentRow row={row} {...callbacks} />);
+      expect(status.textContent).toBe('');
+      advancePastSkeletonDelay();
+      expect(status.textContent).toBe('');
+      expect(queryBusyRegion()).toBeNull();
     },
   );
 
@@ -170,9 +232,12 @@ describe('SigninConsentRow', () => {
         render(<SigninConsentRow row={{ ...row, isLoading: true }} />),
       settle: ({ rerender }) => rerender(<SigninConsentRow row={row} />),
       loadingLabel: `Loading access details for ${row.displayName}`,
-      querySettled: () =>
-        screen.queryByText('Access to all your data in DIAL with your rights'),
+      querySettled: () => screen.queryByRole('button', { name: 'Allow' }),
     });
+    expect(screen.getByRole('paragraph').textContent).toBe(
+      'The application will have access to your data with your permissions, including:',
+    );
+    expect(screen.queryByText('Including administrator rights')).toBeNull();
   });
 
   it('supports translated labels, typography overrides and RTL actions', () => {
@@ -181,10 +246,18 @@ describe('SigninConsentRow', () => {
       <div dir="rtl">
         <SigninConsentRow
           row={row}
-          labels={{ allow: 'السماح', refuse: 'رفض' }}
+          labels={{
+            allow: 'السماح',
+            refuse: 'رفض',
+            permissionsDescription: 'سيتمكن التطبيق من الوصول إلى:',
+            filesAndConversationsPermission: 'ملفات المشروع',
+            promptsAndApplicationsPermission: 'ملفات المحادثات الشخصية',
+          }}
           onAllowConsent={onAllowConsent}
           onRefuseConsent={vi.fn()}
-          consentAccessClassName="host-access"
+          nameClassName="host-name"
+          hintClassName="host-hint"
+          consentPermissionClassName="host-permission"
         />
       </div>,
     );
@@ -193,8 +266,18 @@ describe('SigninConsentRow', () => {
     expect(screen.getByRole('button', { name: 'رفض' })).toBeTruthy();
     expect(
       screen
-        .getByText('Access to all your data in DIAL with your rights')
-        .classList.contains('host-access'),
+        .getByText('سيتمكن التطبيق من الوصول إلى:')
+        .classList.contains('host-hint'),
+    ).toBe(true);
+    expect(screen.getByText('ملفات المشروع')).toBeTruthy();
+    expect(screen.getByText('ملفات المحادثات الشخصية')).toBeTruthy();
+    screen
+      .getAllByRole('listitem')
+      .forEach((item) =>
+        expect(item.classList.contains('host-permission')).toBe(true),
+      );
+    expect(
+      screen.getByText(row.displayName).classList.contains('host-name'),
     ).toBe(true);
   });
 });

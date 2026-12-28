@@ -216,8 +216,10 @@ export const resolveAbsoluteDialUrl = (
   if (url != null) {
     return new URL(url, window.location.origin).toString();
   }
-  /* A non-DIAL `url` is already an absolute external URL — DIAL Core sends
-   * those verbatim — so it needs no resolution, only validation. */
+  /*
+   * A non-DIAL `url` is already an absolute external URL — DIAL Core sends
+   * those verbatim — so it needs no resolution, only validation.
+   */
   if (attachment.url != null && isExternalHttpUrl(attachment.url)) {
     return attachment.url;
   }

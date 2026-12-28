@@ -26,6 +26,13 @@ export interface SkillsConfig {
   installed: string[];
 }
 
+/** Budget section of the user config; Chat reads and writes only `budget`, other keys are kept as stored. */
+export interface BudgetSection {
+  /** Budget id; missing means unset. */
+  budget?: string;
+  [key: string]: unknown;
+}
+
 export interface UserConfig {
   version: number;
   conversations: ConversationsConfig;
@@ -34,6 +41,10 @@ export interface UserConfig {
   deployments: DeploymentsConfig;
   prompts: PromptsConfig;
   skills: SkillsConfig;
+  /** Chats budget (`chat.budget`); the object is absent until a value is stored. */
+  chat?: BudgetSection;
+  /** Scheduled tasks default (`scheduler.budget`), read by DIAL Scheduler; absent until a value is stored. */
+  scheduler?: BudgetSection;
   /** Internal flag: set after legacy installation files have been consolidated once. */
   legacyMigrationDone?: boolean;
 }
@@ -97,6 +108,26 @@ export class SkillsConfigDto implements SkillsConfig {
   installed!: string[];
 }
 
+export class ChatConfigDto {
+  @ApiPropertyOptional({
+    description:
+      'Budget id Chat charges its own DIAL Core calls to. Missing means the DIAL Core default. May name a budget the user no longer holds.',
+    example: 'ORG/personal',
+  })
+  budget?: string;
+  [key: string]: unknown;
+}
+
+export class SchedulerConfigDto {
+  @ApiPropertyOptional({
+    description:
+      'Scheduled tasks default: the budget DIAL Scheduler charges a task that follows Default. Missing means the DIAL Core default. May name a budget the user no longer holds.',
+    example: 'PRJ/team-a',
+  })
+  budget?: string;
+  [key: string]: unknown;
+}
+
 export class UserConfigDto implements UserConfig {
   @ApiProperty({
     description: 'User configuration schema version.',
@@ -121,6 +152,18 @@ export class UserConfigDto implements UserConfig {
 
   @ApiProperty({ type: SkillsConfigDto })
   skills!: SkillsConfigDto;
+
+  @ApiPropertyOptional({
+    type: ChatConfigDto,
+    description: 'Present only after a Chats budget was stored.',
+  })
+  chat?: ChatConfigDto;
+
+  @ApiPropertyOptional({
+    type: SchedulerConfigDto,
+    description: 'Present only after a Scheduled tasks default was stored.',
+  })
+  scheduler?: SchedulerConfigDto;
 }
 
 export const CURRENT_CONFIG_VERSION = 7;
@@ -158,6 +201,25 @@ const readInstalledIds = (
   return (raw as unknown[]).filter(
     (id): id is string => typeof id === 'string',
   );
+};
+
+/**
+ * Reads a stored `chat` or `scheduler` section: every sub-key is kept as
+ * stored except a `budget` that is not a string, which is dropped. A missing
+ * or non-object value stays missing, so a file without the section is not
+ * given one.
+ * @param section - raw value of the stored section
+ */
+const readBudgetSection = (section: unknown): BudgetSection | undefined => {
+  if (
+    section == null ||
+    typeof section !== 'object' ||
+    Array.isArray(section)
+  ) {
+    return undefined;
+  }
+  const { budget, ...rest } = section as Record<string, unknown>;
+  return typeof budget === 'string' ? { ...rest, budget } : rest;
 };
 
 const PROMPT_RESOURCE_PREFIX = 'prompts/';
@@ -251,8 +313,12 @@ export const migrateConfig = (raw: unknown, userBucket: string): UserConfig => {
   const legacyMigrationDone =
     obj['legacyMigrationDone'] === true ? true : undefined;
 
+  const chat = readBudgetSection(obj['chat']);
+  const scheduler = readBudgetSection(obj['scheduler']);
+  const { chat: _chat, scheduler: _scheduler, ...otherKeys } = obj;
+
   return {
-    ...obj,
+    ...otherKeys,
     version: CURRENT_CONFIG_VERSION,
     conversations: { pinnedIds },
     projects: { pinnedIds: projectsPinnedIds },
@@ -263,6 +329,8 @@ export const migrateConfig = (raw: unknown, userBucket: string): UserConfig => {
     },
     prompts: { installed: promptsInstalled },
     skills: { installed: skillsInstalled },
+    ...(chat ? { chat } : {}),
+    ...(scheduler ? { scheduler } : {}),
     legacyMigrationDone,
   };
 };

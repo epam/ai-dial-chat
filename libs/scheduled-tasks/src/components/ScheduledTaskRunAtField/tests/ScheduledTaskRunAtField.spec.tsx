@@ -33,9 +33,11 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
     Time: 'time',
     Weekday: 'weekday',
   },
-  /* Mirrors the real Calendar's surface: the label-wrapped input, the
-     invalid flag, the disabled flag, and the minimum selectable date
-     forwarded from the field. */
+  /*
+   * Mirrors the real Calendar's surface: the label-wrapped input, the
+   * invalid flag, the disabled flag, and the minimum selectable date
+   * forwarded from the field.
+   */
   Calendar: ({
     id,
     labelProps,
@@ -118,10 +120,12 @@ describe('ScheduledTaskRunAtField', () => {
     const onChange = vi.fn();
     renderField({ onChange });
 
-    /* A local (no timezone suffix) string parses identically in any runner
-       timezone, so the round-tripped value is stable. fireEvent.change sets
-       the whole draft at once — typing keystroke-by-keystroke would be
-       reverted by the controlled value between keys. */
+    /*
+     * A local (no timezone suffix) string parses identically in any runner
+     * timezone, so the round-tripped value is stable. fireEvent.change sets
+     * the whole draft at once — typing keystroke-by-keystroke would be
+     * reverted by the controlled value between keys.
+     */
     fireEvent.change(screen.getByLabelText('Date and time *'), {
       target: { value: '2026-06-15T09:30' },
     });

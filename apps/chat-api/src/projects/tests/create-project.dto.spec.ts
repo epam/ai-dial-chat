@@ -1,10 +1,10 @@
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { describe, expect, it } from 'vitest';
+import { PROJECT_INSTRUCTIONS_MAX_LENGTH } from '../constants/project-context.constants';
 import {
   CreateProjectDto,
   PROJECT_DESCRIPTION_MAX_LENGTH,
-  PROJECT_INSTRUCTIONS_MAX_LENGTH,
 } from '../dto/create-project.dto';
 
 const validate = (plain: Record<string, unknown>) =>

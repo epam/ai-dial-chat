@@ -83,8 +83,10 @@ export const ToolsBottomSheet: FC<ToolsBottomSheetProps> = ({
         style={cssVars}
       >
         {items.map((item) => (
-          /* The check goes in `trailing` rather than `mark`, so its color
-             keeps coming from the `--tbs-selected-icon-text` hook. */
+          /*
+           * The check goes in `trailing` rather than `mark`, so its color
+           * keeps coming from the `--tbs-selected-icon-text` hook.
+           */
           <MenuItem
             key={item.id}
             role="menuitemcheckbox"

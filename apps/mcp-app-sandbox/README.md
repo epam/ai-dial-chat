@@ -51,7 +51,7 @@ OTEL_TRACES_EXPORTER=none
 OTEL_LOGS_EXPORTER=none
 ```
 
-Scrape port `9464` through a Kubernetes Service and ServiceMonitor owned by the deployment chart. Use OTLP (`OTEL_*_EXPORTER=otlp` plus `OTEL_EXPORTER_OTLP_ENDPOINT`) only where a collector exists. The `dist` bundle must stay built with `optimization: false` so the telemetry import in `src/main.ts` keeps running first. Shutdown flushes exporters with a 5 s bound.
+Scrape port `9464` through a Kubernetes Service and ServiceMonitor owned by the deployment chart. Use OTLP (`OTEL_*_EXPORTER=otlp` plus `OTEL_EXPORTER_OTLP_ENDPOINT`) only where a collector exists. `src/main.ts` imports only the telemetry module statically, starts the SDK and then loads Nest and Express (`src/bootstrap.ts`) from the separate chunk `dist/bootstrap.mjs`; `tools/webpack-telemetry-entry-guard.cjs` fails the build if the entry chunk imports any other package. `dist/app.mjs` is a native ES module; start it through the CommonJS launcher `dist/main.js` (`launcher/main.js`), which registers the OpenTelemetry ESM loader hook first so `HttpInstrumentation` also patches `http` loaded through `import`. Outgoing-request instrumentation is off, because the sandbox makes no outbound calls and the OTLP exporters' own requests would otherwise be measured. Shutdown flushes exporters with a 5 s bound.
 
 Locally: `OTEL_SDK_DISABLED=false OTEL_TRACES_EXPORTER=none OTEL_LOGS_EXPORTER=none` plus the variables from Local development, then `curl http://127.0.0.1:9464/metrics`. See also [backend observability](../../docs/observability.md).
 

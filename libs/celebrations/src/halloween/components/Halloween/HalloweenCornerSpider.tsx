@@ -108,8 +108,10 @@ const HalloweenCornerSpider: FC<Props> = ({
     timings?.pumpkinWrapIdleMs ?? HALLOWEEN_SPIDER_WRAP_IDLE_MS;
 
   useEffect(() => {
-    /* Optional-chained: a host without `matchMedia` should get the ordinary
-       spider rather than a crash, and "no preference" is the right default. */
+    /*
+     * Optional-chained: a host without `matchMedia` should get the ordinary
+     * spider rather than a crash, and "no preference" is the right default.
+     */
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       return;
     }
@@ -154,8 +156,10 @@ const HalloweenCornerSpider: FC<Props> = ({
       dropTimer = window.setTimeout(startDrop, pickHalloweenRange(dropDelayMs));
     };
 
-    /* The spider and its thread share one timeline, so the silk always ends
-       exactly at the spider. */
+    /*
+     * The spider and its thread share one timeline, so the silk always ends
+     * exactly at the spider.
+     */
     const startDrop = () => {
       const dangle = dangleRef.current;
       const thread = threadRef.current;
@@ -324,8 +328,10 @@ const HalloweenCornerSpider: FC<Props> = ({
       frame = 0;
       if (!perch || !pointer) return;
 
-      /* Leaning and pupils are written straight to the DOM: they follow
-         every pointer frame and must not re-render the component. */
+      /*
+       * Leaning and pupils are written straight to the DOM: they follow
+       * every pointer frame and must not re-render the component.
+       */
       const awayX = pointer.x - (perch.x + offsetRef.current.x);
       const awayY = pointer.y - (perch.y + offsetRef.current.y);
       const lean = Math.max(-1, Math.min(1, awayX / 320));
@@ -362,8 +368,10 @@ const HalloweenCornerSpider: FC<Props> = ({
       returnTimer = window.setTimeout(settle, HALLOWEEN_SPIDER_RETURN_MS);
     };
 
-    /* Coalesced into one frame: a pointer crossing the web fires far more
-       moves than there are frames to render them. */
+    /*
+     * Coalesced into one frame: a pointer crossing the web fires far more
+     * moves than there are frames to render them.
+     */
     const handlePointerMove = (event: PointerEvent) => {
       if (canWrap) handleActivity();
       pointer = { x: event.clientX, y: event.clientY };
@@ -426,8 +434,10 @@ const HalloweenCornerSpider: FC<Props> = ({
       )}
       style={
         {
-          /* Tilts into the direction of travel, so a sprint reads as a sprint
-             and not a slide. */
+          /*
+           * Tilts into the direction of travel, so a sprint reads as a sprint
+           * and not a slide.
+           */
           transform: `translate3d(${offset.x}px, ${offset.y}px, 0) rotate(${(offset.x * 0.18).toFixed(1)}deg)`,
         } as CSSProperties
       }

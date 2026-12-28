@@ -249,8 +249,10 @@ export const DeploymentSelectorField: FC<DeploymentSelectorFieldProps> = ({
       disabled={isDisabled}
       className="w-full"
       listClassName="w-[min(var(--reference-width),calc(100vw-2rem))] max-w-full"
-      /* Search, status regions, listbox and footer: a dialog, not a menu.
-       * Arrow keys still move between the listbox options. */
+      /*
+       * Search, status regions, listbox and footer: a dialog, not a menu.
+       * Arrow keys still move between the listbox options.
+       */
       overlayRole={DropdownOverlayRole.Dialog}
       overlayAriaLabel={labels.panelAriaLabel ?? 'Select model'}
       optionArrowNavigation

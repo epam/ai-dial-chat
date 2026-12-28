@@ -44,6 +44,27 @@ describe('project preview keys', () => {
 });
 
 describe('project output cards', () => {
+  it('keeps an output identity for the locator but uses its display name in the canvas', () => {
+    const attachment = toProjectOutputAttachment(
+      {
+        id: 'run-2/report.pdf',
+        name: 'report.pdf',
+        contentType: 'application/pdf',
+      },
+      PROJECT_ID,
+      toLocator,
+    );
+    expect(attachment).toEqual({
+      id: 'run-2/report.pdf',
+      name: 'report.pdf',
+      contentType: 'application/pdf',
+      type: AttachmentType.File,
+      status: RequestStatus.Idle,
+      url: 'projects/b/q4/locator/run-2/report.pdf',
+    });
+    expect(toLocator).toHaveBeenCalledWith(PROJECT_ID, 'run-2/report.pdf');
+  });
+
   it('prefixes an output name so it never matches a context file name', () => {
     const key = toProjectPreviewKey(
       PROJECT_ID,

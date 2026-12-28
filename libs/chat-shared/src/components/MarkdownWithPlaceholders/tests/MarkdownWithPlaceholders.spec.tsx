@@ -2,8 +2,10 @@ import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MarkdownWithPlaceholders } from '../MarkdownWithPlaceholders';
 
-/* jsdom has no layout; report every table as wider than its scroll container
- * so `MarkdownTable` exposes its labelled scroll region. */
+/*
+ * jsdom has no layout; report every table as wider than its scroll container
+ * so `MarkdownTable` exposes its labelled scroll region.
+ */
 const mockOverflowingTables = () => {
   vi.spyOn(HTMLDivElement.prototype, 'scrollWidth', 'get').mockReturnValue(400);
   vi.spyOn(HTMLDivElement.prototype, 'clientWidth', 'get').mockReturnValue(200);

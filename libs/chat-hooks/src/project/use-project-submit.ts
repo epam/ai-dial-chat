@@ -18,6 +18,8 @@ export interface ProjectSubmitFailure {
   status?: number;
   /** The BFF's `ProjectCreateErrorCode`, when the rejection carried one. */
   code?: string;
+  /** What the rejection is about, when the BFF named it: `'name'`, or the context file name of a file rejection. */
+  field?: string;
   /** Trace id for the error toast. */
   requestId?: string;
 }
@@ -61,12 +63,14 @@ const useAbortableSubmit = <TResult>() => {
         return { isOk: true, value: await request(controller.signal) };
       } catch (error) {
         if (controller.signal.aborted) return { isOk: false, isAborted: true };
-        const { status, code, traceId } = await getApiErrorDetails(error);
+        const { status, code, field, traceId } =
+          await getApiErrorDetails(error);
         return {
           isOk: false,
           isAborted: false,
           status,
           code,
+          field,
           requestId: traceId,
         };
       } finally {

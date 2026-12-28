@@ -8,7 +8,6 @@ import {
   Res,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
 import {
@@ -18,10 +17,9 @@ import {
 import {
   SSE_DRAIN_TIMEOUT_MS,
   SSE_KEEPALIVE_PAYLOAD,
-  startSseResponse,
-  waitForDrain,
-  writeSseChunk,
+  SseDrainResult,
 } from '../common/utils/sse';
+import { createSseSink, type HttpRequest, type HttpResponse } from '../http';
 import {
   SseSubscriptionKind,
   trackSseSubscription,
@@ -56,8 +54,8 @@ export class ConversationWatchController {
   @ApiResponse({ status: 401, description: 'Not authenticated' })
   @ApiResponse({ status: 502, description: 'DIAL Core subscription failed' })
   async watchConversation(
-    @Req() req: Request,
-    @Res() res: Response,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
     @Body() dto: WatchConversationBodyDto,
   ) {
     const { at, bucket } = req.user as SessionUser;
@@ -65,6 +63,7 @@ export class ConversationWatchController {
       SseSubscriptionKind.ConversationWatch,
     );
 
+    const sink = createSseSink(res);
     const abortController = new AbortController();
     let isClientAborted = false;
     let isReaderReleased = false;
@@ -82,7 +81,7 @@ export class ConversationWatchController {
       void reader.cancel().catch(() => undefined);
     };
 
-    res.on('close', handleClose);
+    const offClose = sink.onClose(handleClose);
 
     try {
       const stream = await this.conversationService.watchConversation(
@@ -97,15 +96,15 @@ export class ConversationWatchController {
         return;
       }
 
-      startSseResponse(res);
+      sink.start();
 
       reader = stream.getReader();
 
       let keepaliveTimer: ReturnType<typeof setInterval> | null = null;
       try {
         keepaliveTimer = setInterval(() => {
-          if (!isClientAborted && !res.writableEnded) {
-            writeSseChunk(res, SSE_KEEPALIVE_PAYLOAD);
+          if (!isClientAborted && !sink.isEnded) {
+            sink.write(SSE_KEEPALIVE_PAYLOAD);
           }
         }, SSE_KEEPALIVE_INTERVAL_MS);
 
@@ -115,19 +114,18 @@ export class ConversationWatchController {
           const { done, value } = await reader.read();
           if (done) break;
 
-          const { needsDrain } = writeSseChunk(res, value);
+          const { needsDrain } = sink.write(value);
           if (needsDrain) {
-            const outcome = await waitForDrain(
-              res,
+            const outcome = await sink.waitForDrain(
               abortController.signal,
               SSE_DRAIN_TIMEOUT_MS,
             );
-            if (outcome === 'timeout') {
+            if (outcome === SseDrainResult.Timeout) {
               isClientAborted = true;
               void reader.cancel().catch(() => undefined);
               break;
             }
-            if (outcome === 'aborted') break;
+            if (outcome === SseDrainResult.Aborted) break;
           }
         }
       } catch (err) {
@@ -141,12 +139,10 @@ export class ConversationWatchController {
         if (keepaliveTimer) clearInterval(keepaliveTimer);
         isReaderReleased = true;
         reader.releaseLock();
-        if (!res.writableEnded) {
-          res.end();
-        }
+        sink.finish(false);
       }
     } finally {
-      res.off('close', handleClose);
+      offClose();
       finishSubscription();
     }
   }

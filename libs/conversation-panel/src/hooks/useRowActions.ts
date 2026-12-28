@@ -23,8 +23,10 @@ export const useRowActions = <T>(
     ((subject: T, trigger: HTMLButtonElement) => void) | undefined,
 ): RowActions => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  /* Built only when the row renders with a new subject or a new
-     `getActions`; a host's new `getActions` still refreshes an open menu. */
+  /*
+   * Built only when the row renders with a new subject or a new
+   * `getActions`; a host's new `getActions` still refreshes an open menu.
+   */
   const menuItems = useMemo(
     () => getActions?.(subject) ?? [],
     [getActions, subject],

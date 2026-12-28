@@ -14,8 +14,10 @@ describe('ScheduledTasksLimitedAccessBanner', () => {
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toContain(PROPS.title);
     expect(alert.textContent).toContain(PROPS.body);
-    /* The kit stacks its `title` prop above the message; the composed
-     * one-line message carries no heading element of its own. */
+    /*
+     * The kit stacks its `title` prop above the message; the composed
+     * one-line message carries no heading element of its own.
+     */
     expect(screen.queryByRole('heading')).toBeNull();
   });
 

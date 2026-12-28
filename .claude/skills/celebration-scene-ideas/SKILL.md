@@ -19,7 +19,7 @@ Implement scenes through `openspec-propose` (`/opsx:propose`, also called `opsx-
 
 ## Ground the idea in the repository
 
-Paths below are relative to the AI DIAL Chat root. Follow AGENTS.md: use `nx-workspace` before workspace exploration and `dial-docs` before explaining documented behavior. If the repository is unavailable, distinguish assumptions from confirmed capabilities.
+Paths below are relative to the AI DIAL Chat root. Follow AGENTS.md: use `nx-workspace` before workspace exploration and the `docs/README.md` index before explaining documented behavior. If the repository is unavailable, distinguish assumptions from confirmed capabilities.
 
 1. Read `libs/celebrations/README.md` and the selected event's `libs/celebrations/src/<event>/event.ts` or `event.tsx`. Check existing scenes to avoid proposing a duplicate.
 2. Use the [repository examples](references/repository-patterns.md) to choose one or two relevant techniques. Read their component, animation plan and target selection as needed; do not preload all of Halloween.

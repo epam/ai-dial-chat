@@ -21,11 +21,15 @@ import {
 } from '../queries/usage-history.queries';
 import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { UsageSessionsModelCall } from '../types/usage-sessions-model-call';
 import {
   resolveUsageComparison,
   resolveUsageDayWindow,
   resolveUsageWindow,
 } from '../usage-period';
+
+/* The whole model-call rule, which a schema with every model-call column allows. */
+const FULL = UsageSessionsModelCall.Full;
 
 const NOW = new Date('2026-11-18T14:05:09.120Z');
 const MONTH = resolveUsageWindow(UsageHistoryPeriod.Month, NOW);
@@ -55,16 +59,18 @@ const MCP_SESSION_IDS = ['session-a', "o'brien"];
 
 const sessionDocuments = (budget?: UsageBudget) => ({
   sessionPage: JSON.stringify(
-    buildSessionPageQuery(MONTH, budget, { tokens: false }),
+    buildSessionPageQuery(MONTH, budget, { modelCall: FULL, tokens: false }),
   ),
   sessionPageWithTokens: JSON.stringify(
-    buildSessionPageQuery(MONTH, budget, { tokens: true }),
+    buildSessionPageQuery(MONTH, budget, { modelCall: FULL, tokens: true }),
   ),
-  sessionTotals: JSON.stringify(buildSessionTotalsQuery(MONTH, budget)),
-  sessionDaily: JSON.stringify(buildSessionDailyQuery(MONTH, budget)),
-  sessionDayBounds: JSON.stringify(buildSessionDayBoundsQuery(MONTH, budget)),
+  sessionTotals: JSON.stringify(buildSessionTotalsQuery(MONTH, budget, FULL)),
+  sessionDaily: JSON.stringify(buildSessionDailyQuery(MONTH, budget, FULL)),
+  sessionDayBounds: JSON.stringify(
+    buildSessionDayBoundsQuery(MONTH, budget, FULL),
+  ),
   sessionDayBoundsRange: JSON.stringify(
-    buildSessionDayBoundsQuery(DAY_RANGE, budget),
+    buildSessionDayBoundsQuery(DAY_RANGE, budget, FULL),
   ),
   ...(budget === undefined && {
     sessionMcpCalls: JSON.stringify(
@@ -76,14 +82,16 @@ const sessionDocuments = (budget?: UsageBudget) => ({
 /* The documents of a `date` request: every S query of the route, over DAY. */
 const dayDocuments = (budget?: UsageBudget) => ({
   sessionPage: JSON.stringify(
-    buildSessionPageQuery(DAY, budget, { tokens: false }),
+    buildSessionPageQuery(DAY, budget, { modelCall: FULL, tokens: false }),
   ),
   sessionPageWithTokens: JSON.stringify(
-    buildSessionPageQuery(DAY, budget, { tokens: true }),
+    buildSessionPageQuery(DAY, budget, { modelCall: FULL, tokens: true }),
   ),
-  sessionTotals: JSON.stringify(buildSessionTotalsQuery(DAY, budget)),
-  sessionDaily: JSON.stringify(buildSessionDailyQuery(DAY, budget)),
-  sessionDayBounds: JSON.stringify(buildSessionDayBoundsQuery(DAY, budget)),
+  sessionTotals: JSON.stringify(buildSessionTotalsQuery(DAY, budget, FULL)),
+  sessionDaily: JSON.stringify(buildSessionDailyQuery(DAY, budget, FULL)),
+  sessionDayBounds: JSON.stringify(
+    buildSessionDayBoundsQuery(DAY, budget, FULL),
+  ),
   ...(budget === undefined && {
     sessionMcpCalls: JSON.stringify(
       buildSessionMcpCallsQuery(DAY, MCP_SESSION_IDS),
@@ -105,20 +113,70 @@ const BUILDERS: [string, Builder][] = [
   [
     'session page',
     (window, budget) =>
-      buildSessionPageQuery(window, budget, { tokens: false }),
+      buildSessionPageQuery(window, budget, { modelCall: FULL, tokens: false }),
   ],
-  ['session totals', buildSessionTotalsQuery],
-  ['session daily', buildSessionDailyQuery],
-  ['session day bounds', buildSessionDayBoundsQuery],
+  [
+    'session totals',
+    (window, budget) => buildSessionTotalsQuery(window, budget, FULL),
+  ],
+  [
+    'session daily',
+    (window, budget) => buildSessionDailyQuery(window, budget, FULL),
+  ],
+  [
+    'session day bounds',
+    (window, budget) => buildSessionDayBoundsQuery(window, budget, FULL),
+  ],
 ];
 
 const field = (name: string) => ({ type: 'field', name });
 
-const PRICED_ROW = {
-  op: 'ne',
+const stringValue = (value: string) => ({
+  type: 'value',
+  value_type: 'string',
+  value,
+});
+const FALSE = { type: 'value', value_type: 'boolean', value: 'false' };
+
+/* The spec's model-call condition of the log's user scope. */
+const MODEL_CALL = {
+  op: 'or',
   args: [
-    field('deployment_price'),
-    { type: 'value', value_type: 'null', value: null },
+    {
+      op: 'ne',
+      args: [
+        field('deployment_price'),
+        { type: 'value', value_type: 'null', value: null },
+      ],
+    },
+    { op: 'ne', args: [field('budget_outcome'), stringValue('')] },
+    {
+      op: 'and',
+      args: [
+        {
+          op: 'in',
+          args: [
+            field('event_kind'),
+            {
+              type: 'array',
+              items: [stringValue('llm_call'), stringValue('embedding')],
+            },
+          ],
+        },
+        { op: 'eq', args: [field('success'), FALSE] },
+        {
+          op: 'eq',
+          args: [
+            {
+              type: 'fn',
+              name: 'starts_with',
+              args: [field('deployment'), stringValue('applications/')],
+            },
+            FALSE,
+          ],
+        },
+      ],
+    },
   ],
 };
 
@@ -166,7 +224,7 @@ const SPEC_SESSION_PAGE = {
         op: 'eq',
         args: [field('user_hash'), { type: 'param', name: 'caller.user_hash' }],
       },
-      PRICED_ROW,
+      MODEL_CALL,
       HAS_SESSION_ID,
     ],
   },
@@ -298,38 +356,52 @@ describe('usage sessions queries', () => {
       UsageHistoryPeriod.Week,
       new Date('2026-12-02T10:00:00.000Z'),
     );
-    expect(buildSessionPageQuery(week, undefined, { tokens: false })).toEqual(
-      SPEC_SESSION_PAGE,
-    );
+    expect(
+      buildSessionPageQuery(week, undefined, {
+        modelCall: FULL,
+        tokens: false,
+      }),
+    ).toEqual(SPEC_SESSION_PAGE);
   });
 
   describe.each(SCOPES)('in %s', (_label, budget) => {
-    const scope = budget ? BUDGET_PREDICATES : [];
+    const scope = budget ? BUDGET_PREDICATES : [MODEL_CALL];
 
     it.each(BUILDERS)(
-      'puts the own-rows predicate right after the window bounds of the %s',
+      'puts the own-rows predicate right after the window bounds of the %s, then the counted rows',
       (_name, build) => {
         const { args } = build(MONTH, budget).filter;
         expect(args[2]).toEqual(OWN_ROWS_PREDICATE);
         expect(args.slice(3, 3 + scope.length)).toEqual(scope);
-        expect(args[3 + scope.length]).toEqual(PRICED_ROW);
+      },
+    );
+
+    it.each(BUILDERS)(
+      'tests the price only inside the model-call condition of the %s',
+      (_name, build) => {
+        const { args } = build(MONTH, budget).filter;
+        const others = budget ? args : args.filter((_, index) => index !== 3);
+        expect(JSON.stringify(others)).not.toContain('deployment_price');
       },
     );
 
     it('ends the page, daily and day-bounds filters with the non-empty session id', () => {
       for (const query of [
-        buildSessionPageQuery(MONTH, budget, { tokens: false }),
-        buildSessionDailyQuery(MONTH, budget),
-        buildSessionDayBoundsQuery(MONTH, budget),
+        buildSessionPageQuery(MONTH, budget, {
+          modelCall: FULL,
+          tokens: false,
+        }),
+        buildSessionDailyQuery(MONTH, budget, FULL),
+        buildSessionDayBoundsQuery(MONTH, budget, FULL),
       ]) {
-        expect(query.filter.args).toHaveLength(5 + scope.length);
+        expect(query.filter.args).toHaveLength(4 + scope.length);
         expect(query.filter.args.at(-1)).toEqual(HAS_SESSION_ID);
       }
     });
 
     it('keeps the totals filter free of the session-id comparison', () => {
-      const { args } = buildSessionTotalsQuery(MONTH, budget).filter;
-      expect(args).toHaveLength(4 + scope.length);
+      const { args } = buildSessionTotalsQuery(MONTH, budget, FULL).filter;
+      expect(args).toHaveLength(3 + scope.length);
       expect(args).not.toContainEqual(HAS_SESSION_ID);
     });
 
@@ -386,7 +458,25 @@ describe('usage sessions queries', () => {
                 ],
               },
               { type: 'value', value_type: 'integer', value: '0' },
-              field(column),
+              {
+                type: 'fn',
+                name: 'if',
+                args: [
+                  {
+                    type: 'fn',
+                    name: 'not_empty',
+                    args: [
+                      {
+                        type: 'fn',
+                        name: 'to_string',
+                        args: [field('deployment_price')],
+                      },
+                    ],
+                  },
+                  field(column),
+                  { type: 'value', value_type: 'integer', value: '0' },
+                ],
+              },
             ],
           },
         ],
@@ -395,8 +485,12 @@ describe('usage sessions queries', () => {
     });
 
     it('is the page without tokens plus exactly the two token sums', () => {
-      const plain = buildSessionPageQuery(MONTH, budget, { tokens: false });
+      const plain = buildSessionPageQuery(MONTH, budget, {
+        modelCall: FULL,
+        tokens: false,
+      });
       const withTokens = buildSessionPageQuery(MONTH, budget, {
+        modelCall: FULL,
         tokens: true,
       });
       expect(withTokens).toEqual({
@@ -409,22 +503,22 @@ describe('usage sessions queries', () => {
       });
     });
 
-    it('names no token column without tokens', () => {
-      const text = JSON.stringify(
-        buildSessionPageQuery(MONTH, budget, { tokens: false }),
-      );
-      for (const name of [
-        'prompt_tokens',
-        'cached_prompt_tokens',
-        'event_kind',
-      ]) {
+    it("names no token column without tokens, and event_kind only in the user scope's condition", () => {
+      const query = buildSessionPageQuery(MONTH, budget, {
+        modelCall: FULL,
+        tokens: false,
+      });
+      const text = JSON.stringify(query);
+      for (const name of ['prompt_tokens', 'cached_prompt_tokens']) {
         expect(text).not.toContain(name);
       }
+      expect(JSON.stringify(query.select)).not.toContain('event_kind');
+      expect(text.includes('event_kind')).toBe(budget === undefined);
     });
   });
 
   it('groups the totals by whether a row has a session id, at most two rows', () => {
-    const query = buildSessionTotalsQuery(MONTH);
+    const query = buildSessionTotalsQuery(MONTH, undefined, FULL);
     expect(query.select[0]).toEqual({
       expr: {
         type: 'fn',
@@ -438,7 +532,7 @@ describe('usage sessions queries', () => {
   });
 
   it('counts the distinct sessions of each day, at most 31 rows', () => {
-    const query = buildSessionDailyQuery(MONTH);
+    const query = buildSessionDailyQuery(MONTH, undefined, FULL);
     expect(query.select[1]).toEqual({
       expr: {
         type: 'fn',
@@ -456,17 +550,17 @@ describe('usage sessions queries', () => {
     it.each(SCOPES)(
       'filters exactly the rows the daily series counts, in %s',
       (_label, budget) => {
-        expect(buildSessionDayBoundsQuery(MONTH, budget).filter).toEqual(
-          buildSessionDailyQuery(MONTH, budget).filter,
+        expect(buildSessionDayBoundsQuery(MONTH, budget, FULL).filter).toEqual(
+          buildSessionDailyQuery(MONTH, budget, FULL).filter,
         );
       },
     );
 
     it('selects the day, the session id and the text of its first and last request, grouped and sorted by both', () => {
-      const query = buildSessionDayBoundsQuery(MONTH);
+      const query = buildSessionDayBoundsQuery(MONTH, undefined, FULL);
 
       expect(query.select).toEqual([
-        buildSessionDailyQuery(MONTH).select[0],
+        buildSessionDailyQuery(MONTH, undefined, FULL).select[0],
         {
           expr: field('usage_client_identity.client_session_id'),
           as: 'usage_session_id',
@@ -497,8 +591,8 @@ describe('usage sessions queries', () => {
     });
 
     it('reads a range of days by its own bounds and differs from the whole window only in the timestamp literals', () => {
-      const range = buildSessionDayBoundsQuery(DAY_RANGE, BUDGET);
-      const month = buildSessionDayBoundsQuery(MONTH, BUDGET);
+      const range = buildSessionDayBoundsQuery(DAY_RANGE, BUDGET, FULL);
+      const month = buildSessionDayBoundsQuery(MONTH, BUDGET, FULL);
       const stripTimestamps = (query: object) =>
         JSON.stringify(query).replace(
           /"value_type":"timestamp","value":"\d+"/g,

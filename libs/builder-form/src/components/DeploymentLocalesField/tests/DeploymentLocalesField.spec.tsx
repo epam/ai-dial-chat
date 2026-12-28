@@ -165,8 +165,10 @@ describe('DeploymentLocalesField', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onChange).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Add locales' }));
-    // Reopening with no saved value re-seeds a single unconfigured row, not
-    // the two rows added-then-discarded in the previous open.
+    /*
+     * Reopening with no saved value re-seeds a single unconfigured row, not
+     * the two rows added-then-discarded in the previous open.
+     */
     expect(screen.getAllByRole('group', { name: 'Locale 1' })).toHaveLength(1);
     expect(screen.queryByRole('group', { name: 'Locale 2' })).toBeNull();
   });

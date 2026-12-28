@@ -135,9 +135,11 @@ describe('ShareManagementService', () => {
         },
       });
       expect(result).toEqual({ success: true });
-      /* Skills have no server-side list cache to invalidate (skills-bff-api
-         cache decision), so this invalidation is a harmless no-op for a
-         skill itemId — matching the conversation case below. */
+      /*
+       * Skills have no server-side list cache to invalidate (skills-bff-api
+       * cache decision), so this invalidation is a harmless no-op for a
+       * skill itemId — matching the conversation case below.
+       */
       expect(deploymentsService.invalidateListCache).toHaveBeenCalledWith(
         'user-sub-1',
       );

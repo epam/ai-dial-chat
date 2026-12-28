@@ -1,8 +1,8 @@
 import { Controller, Get, Header, Param, Req } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import { type HttpRequest } from '../http';
 import {
   DialModelDto,
   DialModelListResponseDto,
@@ -49,7 +49,7 @@ export class ModelsController {
     status: 503,
     description: 'DIAL Core is unavailable or timed out',
   })
-  listModels(@Req() req: Request) {
+  listModels(@Req() req: HttpRequest) {
     const { sub, at } = req.user as SessionUser;
     return this.modelsService.listModels(sub, at);
   }
@@ -96,7 +96,7 @@ export class ModelsController {
     status: 503,
     description: 'DIAL Core is unavailable or timed out',
   })
-  getModel(@Req() req: Request, @Param() dto: GetModelDto) {
+  getModel(@Req() req: HttpRequest, @Param() dto: GetModelDto) {
     const { sub, at } = req.user as SessionUser;
     return this.modelsService.getModel(sub, at, dto.modelName);
   }

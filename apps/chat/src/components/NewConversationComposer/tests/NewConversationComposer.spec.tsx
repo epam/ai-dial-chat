@@ -13,6 +13,7 @@ import {
   AttachmentsI18nKeys,
   ButtonsI18nKeys,
   ChatI18nKeys,
+  ConversationI18nKeys,
 } from '../../../constants/translation-keys';
 import {
   useAppConfig as mockUseAppConfig,
@@ -714,6 +715,34 @@ describe('NewConversationComposer', () => {
       JSON.stringify(deployments),
     );
   });
+
+  it.each([false, true])(
+    'disables sending without a deployment and rejects sends so the draft survives, selector hidden=%s',
+    async (isSelectorHidden) => {
+      mockUseUiFeature.mockImplementation(
+        (feature) =>
+          isSelectorHidden &&
+          feature === OverlayFeature.HideEmptyChatChangeAgent,
+      );
+      const onCreateConversation = vi.fn();
+      render(
+        <NewConversationComposer
+          deployments={deployments}
+          selectedDeploymentId={null}
+          placeholder="Message"
+          onCreateConversation={onCreateConversation}
+        />,
+        { wrapper: AttachmentCanvasProvider },
+      );
+
+      await screen.findByTestId('conversation-input');
+      expect(screen.getByLabelText('send-disabled').textContent).toBe('true');
+      await expect(
+        capturedInputProps.onSend?.('Keep my draft', []),
+      ).rejects.toThrow(ConversationI18nKeys.ModelUnavailableNotice);
+      expect(onCreateConversation).not.toHaveBeenCalled();
+    },
+  );
 
   it('disables send when disabled-send is enabled', async () => {
     mockUseUiFeature.mockImplementation(

@@ -11,12 +11,12 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import { FeatureKey } from '../app-config/feature-flags/feature-key.enum';
 import { FeatureGuard } from '../app-config/feature-flags/feature.guard';
 import { RequireFeature } from '../app-config/feature-flags/require-feature.decorator';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import { type HttpRequest } from '../http';
 import { ConsentService } from './consent.service';
 import {
   GetResourceConsentParamsDto,
@@ -58,7 +58,7 @@ export class ConsentController {
   })
   @ApiResponse({ status: 503, description: 'DIAL Core unavailable' })
   getResourceConsent(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetResourceConsentParamsDto,
   ): Promise<ResourceConsentDocumentDto> {
     const { at } = req.user as SessionUser;
@@ -90,7 +90,7 @@ export class ConsentController {
   @ApiResponse({ status: 502, description: 'DIAL Core failed' })
   @ApiResponse({ status: 503, description: 'DIAL Core unavailable' })
   grantResourceConsent(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetResourceConsentParamsDto,
     @Body() body: GrantResourceConsentDto,
   ): Promise<void> {

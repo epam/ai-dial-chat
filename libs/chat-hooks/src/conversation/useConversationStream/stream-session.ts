@@ -216,8 +216,10 @@ export const runStreamSession = (
     !isSuperseded() &&
     bufferedGenerationsRef.current.get(conversationPath) === buffered;
   const reloadConversation = async () => {
-    /* The generation that superseded this one owns the displayed state
-     * and reloads it when it settles. */
+    /*
+     * The generation that superseded this one owns the displayed state
+     * and reloads it when it settles.
+     */
     if (!isReloadCurrent()) return;
     /*
      * Only refresh displayed state if the user is still viewing this
@@ -241,8 +243,10 @@ export const runStreamSession = (
       const refreshed = await transport.getConversation(
         safeDecodeURI(currentConversationId),
       );
-      /* Re-checked after the round trip: a re-submit during it makes this
-       * reload stale — it would restore the answer the user just replaced. */
+      /*
+       * Re-checked after the round trip: a re-submit during it makes this
+       * reload stale — it would restore the answer the user just replaced.
+       */
       if (!isReloadCurrent()) return;
       clearReloadError(conversationPath);
       if (!isPathDisplayed(conversationPath)) {
@@ -318,8 +322,10 @@ export const runStreamSession = (
             flushedBuffer?.generationId !== genId
           )
             return;
-          /* Captured now: a superseding generation replaces the buffer
-             entry before React runs this updater. */
+          /*
+           * Captured now: a superseding generation replaces the buffer
+           * entry before React runs this updater.
+           */
           const snapshot = { ...flushedBuffer };
           setConversation((prev) => {
             if (!prev) return prev;
@@ -431,8 +437,10 @@ export const runStreamSession = (
         streamErrorMessage: generationPersistenceErrorMessage,
       };
     }
-    /* Surface the error only on the conversation the user is viewing,
-     * and never over the generation that superseded this one. */
+    /*
+     * Surface the error only on the conversation the user is viewing,
+     * and never over the generation that superseded this one.
+     */
     if (isSuperseded() || !isPathDisplayed(conversationPath)) return;
     /*
      * A conflict is an expected state (another tab is already
@@ -662,9 +670,11 @@ export const runStreamSession = (
         clientChannelId,
       );
     } catch (err: unknown) {
-      /* streamCompletion is typed void but may throw synchronously; route
+      /*
+       * streamCompletion is typed void but may throw synchronously; route
        * through onError to preserve the error semantics the calling effect
-       * previously got from a synchronous throw. */
+       * previously got from a synchronous throw.
+       */
       completionOptions.onError(
         err instanceof Error ? err : new Error(String(err)),
       );

@@ -25,8 +25,10 @@ const SettingsPage: FC = () => {
   const defaultItem = items[0];
 
   if (defaultItem == null) {
-    /* Nothing to route to, so navigating would loop. Render the shell's own
-       empty state instead. */
+    /*
+     * Nothing to route to, so navigating would loop. Render the shell's own
+     * empty state instead.
+     */
     return (
       <div className="flex size-full min-h-0 flex-col bg-layer-base">
         <h1 className="sr-only">{t(BasicI18nKeys.Settings)}</h1>
@@ -51,9 +53,11 @@ const SettingsPage: FC = () => {
   const ActiveTabComponent = tabComponents[activeItem.id as SettingsTabs];
 
   return (
-    /* Mobile stacks the section list above the active tab, full width, with
+    /*
+     * Mobile stacks the section list above the active tab, full width, with
      * bottom padding so the active last tab doesn't cover the divider; the
-     * desktop keeps the 240px side column. */
+     * desktop keeps the 240px side column.
+     */
     <div className="flex size-full min-h-0 flex-col bg-layer-base desktop:flex-row">
       <h1 className="sr-only">{t(BasicI18nKeys.Settings)}</h1>
       <SettingsPanel

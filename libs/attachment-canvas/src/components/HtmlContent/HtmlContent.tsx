@@ -65,14 +65,18 @@ export const HtmlContent: FC<HtmlContentProps> = memo(
     const [isSourceLoading, setIsSourceLoading] = useState(false);
     const [hasSourceFetchFailed, setHasSourceFetchFailed] = useState(false);
     const iframeRef = useRef<HTMLIFrameElement>(null);
-    /* Set while the source view has unmounted the iframe, so switching back
-     * shows the spinner until the remounted frame loads. */
+    /*
+     * Set while the source view has unmounted the iframe, so switching back
+     * shows the spinner until the remounted frame loads.
+     */
     const isFrameUnmountedRef = useRef(false);
 
-    /* Bumped whenever `content` changes and used as the iframe `key`: with
+    /*
+     * Bumped whenever `content` changes and used as the iframe `key`: with
      * `srcdocHostUrl` the iframe `src` can stay identical across contents,
      * and the bootstrap document accepts only one render message, so a new
-     * content needs a freshly loaded frame. */
+     * content needs a freshly loaded frame.
+     */
     const contentGenerationRef = useRef({ content, generation: 0 });
     if (contentGenerationRef.current.content !== content) {
       contentGenerationRef.current = {
@@ -93,10 +97,12 @@ export const HtmlContent: FC<HtmlContentProps> = memo(
     const prevIsSourceViewRef = useRef(isSourceView);
     if (prevIsSourceViewRef.current !== isSourceView) {
       prevIsSourceViewRef.current = isSourceView;
-      /* Reset synchronously during render (not in an effect) so a retry
+      /*
+       * Reset synchronously during render (not in an effect) so a retry
        * after a failed fetch never paints the fallback iframe for a frame
        * before `willFetchSourceText` below can recompute with the reset
-       * flag. */
+       * flag.
+       */
       if (isSourceView && hasSourceFetchFailed) {
         setHasSourceFetchFailed(false);
       }
@@ -138,8 +144,10 @@ export const HtmlContent: FC<HtmlContentProps> = memo(
     const isSameOriginUrl =
       content.isSameOriginUrl === true && content.url != null;
     const isSrcdoc = !isSameOriginUrl && content.srcdoc != null;
-    /* Loading `srcdoc` through a host document (`src=`) instead of the
-     * `srcdoc` attribute keeps it from inheriting this page's CSP. */
+    /*
+     * Loading `srcdoc` through a host document (`src=`) instead of the
+     * `srcdoc` attribute keeps it from inheriting this page's CSP.
+     */
     const srcdocHostUrl = isSrcdoc ? content.srcdocHostUrl : undefined;
     const srcdoc = content.srcdoc;
 
@@ -176,10 +184,12 @@ export const HtmlContent: FC<HtmlContentProps> = memo(
     const sourceText = content.srcdoc ?? fetchedSourceText;
     const canViewSource =
       content.srcdoc != null || content.resolveSourceText != null;
-    /* True from the very first render where `isSourceView` flips on, before
+    /*
+     * True from the very first render where `isSourceView` flips on, before
      * the fetch effect below has had a chance to commit `isSourceLoading` —
      * without it, that render would briefly show the live iframe instead of
-     * the spinner. */
+     * the spinner.
+     */
     const willFetchSourceText =
       content.srcdoc == null &&
       content.resolveSourceText != null &&

@@ -7,8 +7,10 @@ import * as path from 'path';
 import { createIsExternalPeerImport } from '../../tools/vite-external-matcher.mjs';
 import { createVerifyPublishedStyles } from '../../tools/vite-verify-published-styles.mjs';
 
-/* One marker per event plus a Tailwind utility the scenes use in TSX; CSS-module
-   hashes change, their name prefixes do not. */
+/*
+ * One marker per event plus a Tailwind utility the scenes use in TSX; CSS-module
+ * hashes change, their name prefixes do not.
+ */
 const REQUIRED_PUBLISHED_STYLE_MARKERS = [
   '_halloween-spider-weave_',
   '_giftButton_',
@@ -23,9 +25,11 @@ export default defineConfig(({ command, mode }) => ({
   // Published libraries must also run with React's production runtime.
   oxc: command === 'build' ? { jsx: { development: false } } : undefined,
   root: import.meta.dirname,
-  /* Tests resolve workspace packages (the stories' ConversationInput and
-     StarterButtons, and what they import) from source: CI builds no dist for
-     them. Kept out of the library build. */
+  /*
+   * Tests resolve workspace packages (the stories' ConversationInput and
+   * StarterButtons, and what they import) from source: CI builds no dist for
+   * them. Kept out of the library build.
+   */
   resolve:
     mode === 'test'
       ? { conditions: ['@epam/source', ...defaultClientConditions] }
@@ -44,8 +48,10 @@ export default defineConfig(({ command, mode }) => ({
         requiredMarkers: REQUIRED_PUBLISHED_STYLE_MARKERS,
         forbidEmbeddedFonts: true,
       }),
-      /* Only the library build emits `dist/index.css`; Storybook turns
-         library mode off. */
+      /*
+       * Only the library build emits `dist/index.css`; Storybook turns
+       * library mode off.
+       */
       apply: (config, { command }) =>
         command === 'build' && Boolean(config.build?.lib),
     },

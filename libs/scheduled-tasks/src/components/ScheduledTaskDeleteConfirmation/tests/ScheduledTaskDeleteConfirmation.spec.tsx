@@ -31,8 +31,10 @@ describe('ScheduledTaskDeleteConfirmation', () => {
     onClose.mockClear();
   });
 
-  /* The title is passed as a string precisely so the kit names the dialog with
-   * it; a node header would leave the dialog unnamed. */
+  /*
+   * The title is passed as a string precisely so the kit names the dialog with
+   * it; a node header would leave the dialog unnamed.
+   */
   it('names the dialog with its title', () => {
     renderConfirmation();
 

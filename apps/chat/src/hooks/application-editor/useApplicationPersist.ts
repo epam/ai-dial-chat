@@ -111,8 +111,10 @@ export const useApplicationPersist = ({
   const switchToCreatedApp = useCallback(
     (newAppId: string, createdMetadata: DeploymentCreationFormValues) => {
       markCreatedThisSession();
-      /* What was just created is the new baseline: the session goes on in
-       * edit mode, so leaving without further edits must not ask. */
+      /*
+       * What was just created is the new baseline: the session goes on in
+       * edit mode, so leaving without further edits must not ask.
+       */
       resetMetadata(createdMetadata);
       rebaselineSetup();
       allowNextNavigation();
@@ -138,8 +140,10 @@ export const useApplicationPersist = ({
     ],
   );
 
-  /* The form may have opened under a permission the current config no
-   * longer grants; nothing is created then. */
+  /*
+   * The form may have opened under a permission the current config no
+   * longer grants; nothing is created then.
+   */
   const isCreationBlocked = useCallback(() => {
     const message = isEditMode ? undefined : getCreationBlockedMessage();
     if (message == null) return false;
@@ -195,9 +199,11 @@ export const useApplicationPersist = ({
         !isNameReadOnly &&
         (duplicateKey != null || (!isEditMode && status === 409))
       ) {
-        /* Inline on Name, plus a notification: an all-at-once create may be
+        /*
+         * Inline on Name, plus a notification: an all-at-once create may be
          * submitted from the Setup step, where the Name field is not visible.
-         * A duplicate-identity code also applies to a rename in edit mode. */
+         * A duplicate-identity code also applies to a rename in edit mode.
+         */
         const messageKey = duplicateKey ?? AppsEditorI18nKeys.ErrorNameConflict;
         setConflictedIdentity({
           name: metadata.values.name.trim(),

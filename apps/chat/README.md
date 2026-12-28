@@ -498,6 +498,7 @@ Values that most visibly change this app:
 - `ANNOUNCEMENT_*` / `ANNOUNCEMENTS` / `FOOTER_HTML_MESSAGE` — banner and footer copy
 - `OVERLAY_ENABLED` / `ALLOWED_IFRAME_ORIGINS` — overlay embedding
 - `SCHEDULED_TASKS_ENABLED` — the scheduled tasks route and its nav entry
+- `SCHEDULED_TASK_BUDGETS_ENABLED` — the per-task budget, the Scheduled tasks default budget in Settings and the per-task budgets view; turn it on only with a DIAL Scheduler that resolves task budgets
 
 ## Styling
 

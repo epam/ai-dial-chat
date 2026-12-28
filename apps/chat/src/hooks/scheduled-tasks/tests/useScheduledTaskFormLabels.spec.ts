@@ -3,8 +3,10 @@ import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { useScheduledTaskFormLabels } from '../useScheduledTaskFormLabels';
 
-/* A Russian browser with only English resources: i18next keeps the detected
- * `ru` as `language` while the UI renders the resolved `en` bundle. */
+/*
+ * A Russian browser with only English resources: i18next keeps the detected
+ * `ru` as `language` while the UI renders the resolved `en` bundle.
+ */
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => key,

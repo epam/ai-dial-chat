@@ -308,9 +308,11 @@ describe('shared useScheduledTaskRuns', () => {
         await advance(15_000);
       }
 
-      /* 1 initial + 48 polls — the 49th timer tick is never scheduled
-         because the interval is cleared when noChangeCount reaches
-         RUNS_POLL_STOP_AFTER_NO_CHANGE (48). */
+      /*
+       * 1 initial + 48 polls — the 49th timer tick is never scheduled
+       * because the interval is cleared when noChangeCount reaches
+       * RUNS_POLL_STOP_AFTER_NO_CHANGE (48).
+       */
       expect(listScheduledTaskRuns).toHaveBeenCalledTimes(49);
     });
 
@@ -351,8 +353,10 @@ describe('shared useScheduledTaskRuns', () => {
 
       await flush();
       await advance(15_000 * 3);
-      /* Only the new schedule's initial fetch — the old schedule's polling
-         stopped and never resumes. */
+      /*
+       * Only the new schedule's initial fetch — the old schedule's polling
+       * stopped and never resumes.
+       */
       expect(listScheduledTaskRuns).toHaveBeenCalledTimes(3);
     });
 
@@ -378,8 +382,10 @@ describe('shared useScheduledTaskRuns', () => {
         await advance(15_000);
       }
 
-      /* 1 initial + 48 polls (the 49th scheduled tick never fires: the
-         interval was cleared once the 48th no-change poll completed). */
+      /*
+       * 1 initial + 48 polls (the 49th scheduled tick never fires: the
+       * interval was cleared once the 48th no-change poll completed).
+       */
       expect(listScheduledTaskRuns).toHaveBeenCalledTimes(49);
     });
 
@@ -447,9 +453,11 @@ describe('shared useScheduledTaskRuns', () => {
       await flush();
       expect(listScheduledTaskRuns).toHaveBeenCalledOnce();
 
-      /* A raw setTimeout for 30 days would overflow the 32-bit limit and
-         fire almost immediately; the chained scheduler must not fire until
-         the real target instead. */
+      /*
+       * A raw setTimeout for 30 days would overflow the 32-bit limit and
+       * fire almost immediately; the chained scheduler must not fire until
+       * the real target instead.
+       */
       await advance(thirtyDaysMs - 1_000);
       expect(listScheduledTaskRuns).toHaveBeenCalledOnce();
 
@@ -489,9 +497,11 @@ describe('shared useScheduledTaskRuns', () => {
       await advance(15_000);
       expect(listScheduledTaskRuns).toHaveBeenCalledTimes(2);
 
-      /* A later loadMore, well after nextRunTime has passed, toggles
-         isLoading/isLoadingMore — re-running the past-due effect — but must
-         not also fire a redundant past-due refresh for the same value. */
+      /*
+       * A later loadMore, well after nextRunTime has passed, toggles
+       * isLoading/isLoadingMore — re-running the past-due effect — but must
+       * not also fire a redundant past-due refresh for the same value.
+       */
       await act(async () => {
         result.current.loadMore();
       });
@@ -528,11 +538,13 @@ describe('shared useScheduledTaskRuns', () => {
     });
 
     it('still fires the one-shot nextRunTime refresh even if a poll tick clears the in-progress run inside the waiting window', async () => {
-      /* Regression: the poll trigger and the one-shot trigger live in
-         separate effects specifically so that hasInProgressRun toggling
-         inside the (nextRunTime, nextRunTime+5s) window cannot tear down
-         and lose the pending one-shot timer — the failure mode when both
-         lived in one effect keyed on both dependencies. */
+      /*
+       * Regression: the poll trigger and the one-shot trigger live in
+       * separate effects specifically so that hasInProgressRun toggling
+       * inside the (nextRunTime, nextRunTime+5s) window cannot tear down
+       * and lose the pending one-shot timer — the failure mode when both
+       * lived in one effect keyed on both dependencies.
+       */
       const listScheduledTaskRuns = vi
         .fn<ScheduledTasksApiClient['listScheduledTaskRuns']>()
         .mockResolvedValueOnce({
@@ -562,17 +574,21 @@ describe('shared useScheduledTaskRuns', () => {
       renderHook(() =>
         useScheduledTaskRuns(client, {
           scheduleId: 'sched',
-          /* nextRunTime + 5s = 00:00:17 — inside that window, the first poll
-             tick at 00:00:15 flips hasInProgressRun to false. */
+          /*
+           * nextRunTime + 5s = 00:00:17 — inside that window, the first poll
+           * tick at 00:00:15 flips hasInProgressRun to false.
+           */
           nextRunTime: '2026-01-01T00:00:12.000Z',
         }),
       );
       await flush();
       expect(listScheduledTaskRuns).toHaveBeenCalledOnce();
 
-      /* The poll tick at t=15s clears the in-progress run, tearing down the
-         poll effect — this must not affect the separately-scheduled
-         one-shot. */
+      /*
+       * The poll tick at t=15s clears the in-progress run, tearing down the
+       * poll effect — this must not affect the separately-scheduled
+       * one-shot.
+       */
       await advance(15_000);
       expect(listScheduledTaskRuns).toHaveBeenCalledTimes(2);
 
@@ -792,8 +808,10 @@ describe('shared useScheduledTaskRuns', () => {
       });
       expect(listScheduledTaskRuns).toHaveBeenCalledTimes(2);
 
-      /* loadMore starts — synchronously flips isLoadingMore — while the poll
-         request is still pending, then resolves (call 3). */
+      /*
+       * loadMore starts — synchronously flips isLoadingMore — while the poll
+       * request is still pending, then resolves (call 3).
+       */
       await act(async () => {
         result.current.loadMore();
       });
@@ -804,8 +822,10 @@ describe('shared useScheduledTaskRuns', () => {
         'run-2',
       ]);
 
-      /* The stale poll response now resolves; it must defer rather than
-         overwrite loadMore's appended page with a merge computed before it. */
+      /*
+       * The stale poll response now resolves; it must defer rather than
+       * overwrite loadMore's appended page with a merge computed before it.
+       */
       await act(async () => {
         resolvePoll({
           items: [

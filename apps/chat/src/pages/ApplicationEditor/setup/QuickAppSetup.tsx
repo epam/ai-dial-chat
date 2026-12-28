@@ -81,16 +81,20 @@ const QuickAppSetup: FC<Props> = ({
   const [editorLoadVersion, setEditorLoadVersion] = useState(0);
   const [saveError, setSaveError] = useState('');
 
-  // Without an app there is nothing to save yet, so the page's Create stays available.
-  // An invalid form (e.g. blank Instructions) gates Save/Preview like a not-ready editor.
+  /*
+   * Without an app there is nothing to save yet, so the page's Create stays available.
+   * An invalid form (e.g. blank Instructions) gates Save/Preview like a not-ready editor.
+   */
   const isReady = appId ? hasEditor && isEditorReady && isEditorValid : true;
   /* Reported before paint: the Setup mounts only once the page has loaded, and Save must not show enabled in between. */
   useLayoutEffect(() => {
     onReadyChange(isReady);
   }, [isReady, onReadyChange]);
 
-  /* A new iframe load needs a fresh deadline even if the previous one never
-   * became ready. Save failures remain independent of this loading state. */
+  /*
+   * A new iframe load needs a fresh deadline even if the previous one never
+   * became ready. Save failures remain independent of this loading state.
+   */
   const handleLoadStart = useCallback(() => {
     setIsEditorReady(false);
     setIsEditorValid(true);

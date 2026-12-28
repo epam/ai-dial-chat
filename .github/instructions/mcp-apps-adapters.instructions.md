@@ -1,0 +1,1 @@
+../../.claude/rules/mcp-apps-adapters.md

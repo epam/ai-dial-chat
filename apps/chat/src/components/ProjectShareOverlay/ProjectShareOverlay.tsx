@@ -31,11 +31,13 @@ const ProjectShareOverlay: FC<Props> = ({ projectId, onClose }) => {
     document.activeElement as HTMLElement | null,
   );
 
-  /* Portalled to the body, so the rest of the page is a sibling to make
-     inert, and the fixed backdrop is not boxed in by a translated or clipping
-     ancestor (the mobile sidebar drawer). Declared before the focus effect:
-     cleanups run in order, so the page is interactive again before focus
-     returns to it. */
+  /*
+   * Portalled to the body, so the rest of the page is a sibling to make
+   * inert, and the fixed backdrop is not boxed in by a translated or clipping
+   * ancestor (the mobile sidebar drawer). Declared before the focus effect:
+   * cleanups run in order, so the page is interactive again before focus
+   * returns to it.
+   */
   useEffect(() => {
     const backdrop = backdropRef.current;
     if (backdrop == null) return;

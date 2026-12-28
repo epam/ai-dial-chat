@@ -58,8 +58,10 @@ export const watchComposer = ({
       cancel();
     } else if (relevant.length) moved();
   });
-  /* Each observer is released as soon as it exists, so a later throw in this
-     adapter cannot leave it connected. */
+  /*
+   * Each observer is released as soon as it exists, so a later throw in this
+   * adapter cannot leave it connected.
+   */
   addDisposer(() => mutation.disconnect());
   mutation.observe(document.documentElement, {
     subtree: true,

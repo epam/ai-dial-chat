@@ -212,9 +212,11 @@ describe('useSkillFilePreviewSync', () => {
         isLoading: false,
         attachmentId: scopedId(SKILL, 'b.md'),
       });
-      /* One open for A and one for B. A third would mean B's content was
-         clobbered and had to be fetched again — the flicker the commit-time
-         guard exists to prevent. */
+      /*
+       * One open for A and one for B. A third would mean B's content was
+       * clobbered and had to be fetched again — the flicker the commit-time
+       * guard exists to prevent.
+       */
       expect(openAttachmentCanvas).toHaveBeenCalledTimes(2);
     });
 
@@ -232,8 +234,10 @@ describe('useSkillFilePreviewSync', () => {
       await settle('b.md');
       await settle('a.md', { which: 'newest' });
       const stateAfterCurrent = { ...canvas };
-      /* The superseded first request for the same file, resolving last. An id
-         comparison would call it current, because its id is current again. */
+      /*
+       * The superseded first request for the same file, resolving last. An id
+       * comparison would call it current, because its id is current again.
+       */
       await settle('a.md', { which: 'oldest' });
 
       expect(canvas).toEqual(stateAfterCurrent);
@@ -267,8 +271,10 @@ describe('useSkillFilePreviewSync', () => {
       });
 
       unmount();
-      /* Something else takes the shared canvas over — a conversation
-         attachment, say — before the abandoned editor request settles. */
+      /*
+       * Something else takes the shared canvas over — a conversation
+       * attachment, say — before the abandoned editor request settles.
+       */
       const nextOwner: CanvasState = {
         isOpen: true,
         isLoading: false,

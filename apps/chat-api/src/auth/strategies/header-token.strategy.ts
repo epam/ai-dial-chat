@@ -9,7 +9,6 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Cache } from 'cache-manager';
-import type { Request } from 'express';
 import {
   createRemoteJWKSet,
   decodeJwt,
@@ -22,6 +21,7 @@ import {
   redactStackForLog,
 } from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
+import type { HttpRequest } from '../../http';
 import { AuthSource } from '../auth-source.enum';
 import { BucketService } from '../bucket/bucket.service';
 import { ProviderRegistryService } from '../providers/provider-registry.service';
@@ -36,7 +36,7 @@ interface CachedJwks {
   createdAt: number;
 }
 
-const parseBearerToken = (req: Request): string => {
+const parseBearerToken = (req: HttpRequest): string => {
   const raw = req.headers['authorization'];
   if (Array.isArray(raw)) {
     throw new UnauthorizedException({
@@ -73,14 +73,14 @@ export class HeaderTokenStrategy implements AuthStrategy {
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
   ) {}
 
-  supports(req: Request): boolean {
+  supports(req: HttpRequest): boolean {
     if (!this.config.get('AUTH_HEADER_TOKEN_ENABLED', { infer: true })) {
       return false;
     }
     return Boolean(req.headers['authorization']);
   }
 
-  async authenticate(req: Request): Promise<SessionUser> {
+  async authenticate(req: HttpRequest): Promise<SessionUser> {
     const token = parseBearerToken(req);
     const claims = this.decodeUnverifiedClaims(token);
 

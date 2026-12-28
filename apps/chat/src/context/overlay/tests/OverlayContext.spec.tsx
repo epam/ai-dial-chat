@@ -66,8 +66,10 @@ describe('OverlayContext', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     mockAuthStatus = AuthStatus.Authenticated;
     mockOverlayAllowedOrigins = ['https://partner.example.com'];
-    /* Re-armed here because `restoreAllMocks` in `afterEach` wipes the
-       implementation set on the shared spy. */
+    /*
+     * Re-armed here because `restoreAllMocks` in `afterEach` wipes the
+     * implementation set on the shared spy.
+     */
     mockUseAppConfig.mockImplementation(() => ({
       config: { overlayAllowedOrigins: mockOverlayAllowedOrigins },
     }));

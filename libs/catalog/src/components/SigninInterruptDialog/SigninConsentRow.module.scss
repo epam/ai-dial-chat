@@ -3,6 +3,7 @@
   background: var(--cat-signin-card-background, var(--bg-layer-base, #f5f7fa));
 }
 
+.card,
 .name {
   color: var(--cat-signin-name-text, var(--text-primary, #161b2d));
 }
@@ -11,8 +12,15 @@
   color: var(--cat-signin-hint-text, var(--text-secondary, #57647a));
 }
 
-.access {
-  color: var(--cat-signin-consent-access-text, var(--text-primary, #161b2d));
+.divider {
+  border-color: var(--cat-signin-consent-divider-border, inherit);
+}
+
+.permissions {
+  color: var(
+    --cat-signin-consent-permission-text,
+    var(--text-primary, inherit)
+  );
 }
 
 .error {

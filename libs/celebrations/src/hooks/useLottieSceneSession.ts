@@ -26,8 +26,10 @@ export const useLottieSceneSession = <P>({
   const [isFailed, setIsFailed] = useState(false);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const sessionRef = useRef<LottieSceneSession | null>(null);
-  /* Host re-renders pass new closures; reading them through refs keeps the
-     session and its deadlines from restarting. */
+  /*
+   * Host re-renders pass new closures; reading them through refs keeps the
+   * session and its deadlines from restarting.
+   */
   const prepareRef = useRef(prepare);
   prepareRef.current = prepare;
   const playbackRef = useRef(playback);

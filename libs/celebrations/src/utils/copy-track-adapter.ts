@@ -322,10 +322,12 @@ const checkOverrides = (
   }
 };
 
-/* The root as one section sees it, with no override layer left. Its overrides
-   give the travel and the follow groups their positions; with `withReferences`
-   they also take the place of the base reference nulls. Follow groups bind
-   against the base references, so they are read without them. */
+/*
+ * The root as one section sees it, with no override layer left. Its overrides
+ * give the travel and the follow groups their positions; with `withReferences`
+ * they also take the place of the base reference nulls. Follow groups bind
+ * against the base references, so they are read without them.
+ */
 const rootForSection = (
   root: readonly LottieLayer[],
   kind: CopyTrackSectionKind | undefined,
@@ -392,8 +394,10 @@ const travelBindAt = (
 /* Tolerance, in stage units, within which a cycle's first and last poses count as one. */
 const CYCLE_POSE_TOLERANCE = 0.25;
 
-/* Whether a section shows a track: a track whose children all show only for the
-   other copy condition stays hidden, so its keys never play there. */
+/*
+ * Whether a section shows a track: a track whose children all show only for the
+ * other copy condition stays hidden, so its keys never play there.
+ */
 const isTrackShown = (
   layers: readonly LottieLayer[],
   track: LottieLayer,
@@ -451,10 +455,12 @@ interface SectionCheckInputs {
   points: Map<string, Point>;
 }
 
-/* What one section needs from the asset, checked at its references: every bind
-   names a reference, every track and travel keyframe is bound, the cycles have
-   authored travel, and a copy section's copy has its entry key, its hide window
-   and a key at every step of the section path. */
+/*
+ * What one section needs from the asset, checked at its references: every bind
+ * names a reference, every track and travel keyframe is bound, the cycles have
+ * authored travel, and a copy section's copy has its entry key, its hide window
+ * and a key at every step of the section path.
+ */
 const checkSection = (
   section: CopyTrackMarkers['sections'][number],
   {
@@ -703,9 +709,11 @@ export const prepareCopyTrackScene = (
       anchors: measured,
     },
   );
-  /* The travel is a relative carrier: it moves only where it is authored to move,
-     by its authored step plus the change in anchor displacement across that step,
-     read from the bind the section path shows at that composition frame. */
+  /*
+   * The travel is a relative carrier: it moves only where it is authored to move,
+   * by its authored step plus the change in anchor displacement across that step,
+   * read from the bind the section path shows at that composition frame.
+   */
   const sectionPath = buildSplicedPath(
     markers.trunk,
     markers.splices[section.kind] ?? [],
@@ -796,10 +804,12 @@ export const prepareCopyTrackScene = (
   }
 
   /* Actor tracks: bound in stage coordinates, then carried back into actor space at their composition time. */
-  /* Keys the chosen section never shows still shape the segments next to the
-     ones it does, so they are carried with the time they were authored for:
-     a trunk key at its own frame, a fill key at its cut's frame, and a key in
-     a step cycle at its window's start. */
+  /*
+   * Keys the chosen section never shows still shape the segments next to the
+   * ones it does, so they are carried with the time they were authored for:
+   * a trunk key at its own frame, a fill key at its cut's frame, and a key in
+   * a step cycle at its window's start.
+   */
   const authoredFrame = (local: number): number => {
     for (const splices of Object.values(markers.splices))
       for (const { cut, fill } of splices ?? [])
@@ -855,9 +865,11 @@ export const prepareCopyTrackScene = (
       },
     };
   };
-  /* A whole number of cycles covers the measured travel, so each cycle's stride
-     is scaled to the travel per cycle: x offsets from the cycle's first key,
-     which keeps a closed cycle closed. A track with no key there is left as is. */
+  /*
+   * A whole number of cycles covers the measured travel, so each cycle's stride
+   * is scaled to the travel per cycle: x offsets from the cycle's first key,
+   * which keeps a closed cycle closed. A track with no key there is left as is.
+   */
   const scaleStrides = (layer: LottieLayer): LottieLayer => {
     const keyframes = keyframesOf(layer);
     if (!keyframes.length || !strideScales.length) return layer;

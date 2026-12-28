@@ -1,13 +1,15 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import {
+  BadGatewayException,
+  INestApplication,
+  ValidationPipe,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import type {
-  NextFunction,
-  Request as ExpressRequest,
-  Response as ExpressResponse,
-} from 'express';
+import type { NextFunction, Response as ExpressResponse } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DialClientService } from '../../dial/dial-client.service';
+import type { HttpRequest } from '../../http';
+import { UserBudgetsService } from '../../user-budgets/user-budgets.service';
 import type { UserConfig } from '../dto/user-config.dto';
 import { UserConfigController } from '../user-config.controller';
 import { UserConfigService } from '../user-config.service';
@@ -101,16 +103,17 @@ describe('UserConfigController (integration)', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [UserConfigController],
-      providers: [{ provide: UserConfigService, useValue: service }],
+      providers: [
+        { provide: UserConfigService, useValue: service },
+        { provide: UserBudgetsService, useValue: {} },
+      ],
     }).compile();
 
     app = module.createNestApplication();
-    app.use(
-      (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
-        req.user = TEST_USER;
-        next();
-      },
-    );
+    app.use((req: HttpRequest, _res: ExpressResponse, next: NextFunction) => {
+      req.user = TEST_USER;
+      next();
+    });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -549,16 +552,17 @@ describe('PATCH /api/v1/user-config/toolsets — real service', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [UserConfigController],
-      providers: [{ provide: UserConfigService, useValue: realService }],
+      providers: [
+        { provide: UserConfigService, useValue: realService },
+        { provide: UserBudgetsService, useValue: {} },
+      ],
     }).compile();
 
     app = module.createNestApplication();
-    app.use(
-      (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
-        req.user = TEST_USER;
-        next();
-      },
-    );
+    app.use((req: HttpRequest, _res: ExpressResponse, next: NextFunction) => {
+      req.user = TEST_USER;
+      next();
+    });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -623,5 +627,156 @@ describe('PATCH /api/v1/user-config/toolsets — real service', () => {
 
     const uploaded = await getUploadedConfigAt(uploadSpy, 0);
     expect(uploaded.toolsets.installed).toHaveLength(0);
+  });
+});
+
+describe('PATCH /api/v1/user-config/budgets — real services', () => {
+  let app: INestApplication;
+  let configService: UserConfigService;
+  let budgetsService: UserBudgetsService;
+  let getUserBudgets: ReturnType<typeof vi.fn>;
+
+  beforeEach(async () => {
+    configService = new UserConfigService(makeDialClient());
+    budgetsService = new UserBudgetsService({} as DialClientService);
+    getUserBudgets = vi.fn().mockResolvedValue({
+      budgets: [{ budget: 'ORG/personal' }, { budget: 'PRJ/team-a' }],
+    });
+    budgetsService.getUserBudgets = getUserBudgets as never;
+
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [UserConfigController],
+      providers: [
+        { provide: UserConfigService, useValue: configService },
+        { provide: UserBudgetsService, useValue: budgetsService },
+      ],
+    }).compile();
+
+    app = module.createNestApplication();
+    app.use((req: HttpRequest, _res: ExpressResponse, next: NextFunction) => {
+      req.user = TEST_USER;
+      next();
+    });
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+    await app.init();
+    await app.listen(0, '127.0.0.1');
+  });
+
+  afterEach(async () => {
+    vi.clearAllMocks();
+    await app.close();
+  });
+
+  const arrange = (stored: UserConfig) => {
+    makeSingleDownloadSpy(configService, {
+      ok: true,
+      body: JSON.stringify(stored),
+    });
+    return makeUploadSpy(configService);
+  };
+
+  it('sets both values, answers both and leaves the rest of the file alone', async () => {
+    const stored = v3Config({ conversations: { pinnedIds: ['conv-1'] } });
+    const uploadSpy = arrange(stored);
+
+    const res = await request(app.getHttpServer())
+      .patch('/user-config/budgets')
+      .send({ chat: 'ORG/personal', scheduler: 'PRJ/team-a' })
+      .expect(200);
+
+    expect(res.body).toEqual({ chat: 'ORG/personal', scheduler: 'PRJ/team-a' });
+    expect(getUserBudgets).toHaveBeenCalledTimes(1);
+    expect(await getUploadedConfigAt(uploadSpy, 0)).toMatchObject({
+      ...stored,
+      version: 7,
+      chat: { budget: 'ORG/personal' },
+      scheduler: { budget: 'PRJ/team-a' },
+    });
+  });
+
+  it('sets one value and keeps the other and the other sub-keys', async () => {
+    const uploadSpy = arrange(
+      v3Config({ scheduler: { budget: 'PRJ/team-a', retries: 2 } }),
+    );
+
+    const res = await request(app.getHttpServer())
+      .patch('/user-config/budgets')
+      .send({ chat: 'ORG/personal' })
+      .expect(200);
+
+    expect(res.body).toEqual({ chat: 'ORG/personal', scheduler: 'PRJ/team-a' });
+    expect((await getUploadedConfigAt(uploadSpy, 0)).scheduler).toEqual({
+      budget: 'PRJ/team-a',
+      retries: 2,
+    });
+  });
+
+  it('clears a value with null without reading DIAL Core budgets', async () => {
+    const uploadSpy = arrange(
+      v3Config({ scheduler: { budget: 'PRJ/team-a', retries: 2 } }),
+    );
+
+    const res = await request(app.getHttpServer())
+      .patch('/user-config/budgets')
+      .send({ scheduler: null })
+      .expect(200);
+
+    expect(res.body).toEqual({ chat: null, scheduler: null });
+    expect(getUserBudgets).not.toHaveBeenCalled();
+    expect((await getUploadedConfigAt(uploadSpy, 0)).scheduler).toEqual({
+      retries: 2,
+    });
+  });
+
+  it.each([
+    ['a malformed budget', { chat: 'a/b/c' }],
+    ['a number', { scheduler: 7 }],
+    ['an empty string', { chat: '' }],
+    ['a percent sign', { chat: '%/x' }],
+    ['an over-long budget', { chat: `a/${'b'.repeat(256)}` }],
+    ['an unknown property', { chat: 'ORG/personal', extra: 1 }],
+  ])('answers 400 for %s before any DIAL Core call', async (_name, body) => {
+    const uploadSpy = arrange(v3Config());
+
+    await request(app.getHttpServer())
+      .patch('/user-config/budgets')
+      .send(body)
+      .expect(400);
+
+    expect(getUserBudgets).not.toHaveBeenCalled();
+    expect(uploadSpy).not.toHaveBeenCalled();
+  });
+
+  it('answers 400 naming the field for a budget the caller does not hold, and writes nothing', async () => {
+    const uploadSpy = arrange(v3Config());
+
+    const res = await request(app.getHttpServer())
+      .patch('/user-config/budgets')
+      .send({ chat: 'ORG/personal', scheduler: 'PRJ/other' })
+      .expect(400);
+
+    expect(res.body).toMatchObject({
+      code: 'budgetNotHeld',
+      field: 'scheduler',
+    });
+    expect(uploadSpy).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing when the DIAL Core budgets read fails', async () => {
+    const uploadSpy = arrange(v3Config());
+    getUserBudgets.mockRejectedValue(new BadGatewayException('core down'));
+
+    await request(app.getHttpServer())
+      .patch('/user-config/budgets')
+      .send({ chat: 'ORG/personal' })
+      .expect(502);
+
+    expect(uploadSpy).not.toHaveBeenCalled();
   });
 });

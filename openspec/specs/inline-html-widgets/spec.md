@@ -235,8 +235,8 @@ usable.
 When the text cannot be loaded, the body SHALL show
 `attachmentCanvas.inlineHtmlLoadErrorLabel` ("Failed to load HTML content"),
 announced through the frame's live region, and the header actions SHALL stay
-available. When the resolver reports that the attachment has no text source or
-its text is larger than 1 MiB, the widget SHALL not be shown and the attachment
+available. When the resolver reports that the attachment has no text source,
+its text is larger than 1 MiB or its text is empty or whitespace only, the widget SHALL not be shown and the attachment
 SHALL appear as a tile (see `attachment-response-display`).
 
 #### Scenario: Slow load shows a skeleton

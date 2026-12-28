@@ -288,4 +288,40 @@ describe('managed configuration environment', () => {
       ).not.toThrow();
     });
   });
+
+  describe('account menu group', () => {
+    it('refuses one list in active mode and names the other', () => {
+      expectFailure(
+        {
+          ...MANAGED,
+          MANAGED_CONFIG_MODE: 'active',
+          MANAGED_CONFIG_ACTIVE_KEYS: 'accountMenu.applications',
+        },
+        'missing accountMenu.resources',
+      );
+    });
+
+    it('accepts both lists', () => {
+      vi.spyOn(console, 'info').mockImplementation(() => undefined);
+      expect(() =>
+        validate({
+          ...MANAGED,
+          MANAGED_CONFIG_MODE: 'active',
+          MANAGED_CONFIG_ACTIVE_KEYS:
+            'accountMenu.applications,accountMenu.resources',
+        }),
+      ).not.toThrow();
+    });
+
+    it('ignores one list outside active mode', () => {
+      vi.spyOn(console, 'info').mockImplementation(() => undefined);
+      expect(() =>
+        validate({
+          ...MANAGED,
+          MANAGED_CONFIG_MODE: 'shadow',
+          MANAGED_CONFIG_ACTIVE_KEYS: 'accountMenu.resources',
+        }),
+      ).not.toThrow();
+    });
+  });
 });

@@ -161,8 +161,10 @@ vi.mock('@epam/ai-dial-ui-kit/editors', () => ({
     }),
 }));
 
-// jsdom has no layout engine, so floating-ui's tooltip positioning (used by
-// GhostIconButton's tooltipProps) needs this browser-only API stubbed.
+/*
+ * jsdom has no layout engine, so floating-ui's tooltip positioning (used by
+ * GhostIconButton's tooltipProps) needs this browser-only API stubbed.
+ */
 if (!document.elementFromPoint) {
   document.elementFromPoint = () => null;
 }
@@ -273,8 +275,10 @@ describe('SkillEditor page — supporting file preview', () => {
     await selectFile(user, 'notes.md');
 
     expect(await screen.findByRole('group', { name: 'notes.md' })).toBeTruthy();
-    /* The canvas region mounts before the renderer paints the body, so the
-       content has to be awaited separately from the region itself. */
+    /*
+     * The canvas region mounts before the renderer paints the body, so the
+     * content has to be awaited separately from the region itself.
+     */
     await waitFor(() =>
       expect(
         screen.getByRole('group', { name: 'notes.md' }).textContent,

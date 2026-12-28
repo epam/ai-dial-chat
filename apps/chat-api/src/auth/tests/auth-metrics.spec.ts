@@ -16,9 +16,10 @@ import {
   MeterProvider,
   MetricReader,
 } from '@opentelemetry/sdk-metrics';
-import type { Request, Response } from 'express';
+import type { Request } from 'express';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { EnvironmentVariables } from '../../config/environment.config';
+import type { HttpResponse } from '../../http';
 import { AdminRoleService } from '../admin-role.service';
 import type * as AuthMetricsModule from '../auth-metrics';
 import { AuthSource } from '../auth-source.enum';
@@ -90,7 +91,12 @@ const sessionPayload = (overrides: Partial<SessionPayload> = {}) =>
     ...overrides,
   }) as SessionPayload;
 
-const responseStub = () =>
+type ResponseStub = HttpResponse & {
+  cookie: ReturnType<typeof vi.fn>;
+  redirect: ReturnType<typeof vi.fn>;
+};
+
+const responseStub = (): ResponseStub =>
   ({
     cookie: vi.fn(),
     clearCookie: vi.fn(),
@@ -98,7 +104,8 @@ const responseStub = () =>
     setHeader: vi.fn(),
     status: vi.fn().mockReturnThis(),
     send: vi.fn(),
-  }) as unknown as Response;
+    end: vi.fn(),
+  }) as unknown as ResponseStub;
 
 /*
  * `auth-metrics` resolves its meter once at module scope, so the in-memory reader must be
@@ -186,7 +193,7 @@ describe('auth and session metrics', () => {
       ),
     );
 
-  const executionContext = (request: Request, response: Response) =>
+  const executionContext = (request: Request, response: HttpResponse) =>
     ({
       getHandler: () => () => undefined,
       getClass: () => AuthController,

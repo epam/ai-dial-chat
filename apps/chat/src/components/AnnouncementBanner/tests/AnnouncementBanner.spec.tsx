@@ -197,9 +197,11 @@ describe('AnnouncementBanner — structured layout', () => {
       'A description long enough that it would overrun the banner width.';
     render(<AnnouncementBanner />);
 
-    /* Both spans must truncate independently: the parent is a flex container,
-       where text-overflow does nothing, and a flex item without min-w-0 is
-       hard-clipped with no ellipsis. */
+    /*
+     * Both spans must truncate independently: the parent is a flex container,
+     * where text-overflow does nothing, and a flex item without min-w-0 is
+     * hard-clipped with no ellipsis.
+     */
     const title = screen.getByText('Welcome to DIAL');
     expect(title.className).toContain('truncate');
     expect(title.className).toContain('min-w-0');
@@ -230,10 +232,12 @@ describe('AnnouncementBanner — structured layout', () => {
       'A cleaner UI. <a href="https://example.com">Learn more</a>';
     render(<AnnouncementBanner />);
 
-    /* Both sanitizers strip `style` and `class`, so nothing in the operator's
-       HTML can make a link look like one — the wrapper has to. The styling
-       lives on the wrapper around the injected markup, which is CSS-level
-       behavior with no semantic query equivalent. */
+    /*
+     * Both sanitizers strip `style` and `class`, so nothing in the operator's
+     * HTML can make a link look like one — the wrapper has to. The styling
+     * lives on the wrapper around the injected markup, which is CSS-level
+     * behavior with no semantic query equivalent.
+     */
     const link = screen.getByRole('link', { name: 'Learn more' });
     // eslint-disable-next-line testing-library/no-node-access
     const description = link.parentElement;
@@ -268,10 +272,12 @@ describe('AnnouncementBanner — expanding clipped text', () => {
   const EXPAND_NAME = 'announcementBanner.expandLabel';
   const COLLAPSE_NAME = 'announcementBanner.collapseLabel';
 
-  /* jsdom lays nothing out, so every element reports zero for both widths and
-     the banner would never consider its text clipped. Stubbing the pair on the
-     prototype is the only way to reach the disclosure control from a unit
-     test. */
+  /*
+   * jsdom lays nothing out, so every element reports zero for both widths and
+   * the banner would never consider its text clipped. Stubbing the pair on the
+   * prototype is the only way to reach the disclosure control from a unit
+   * test.
+   */
   const stubWidths = (scrollWidth: number) => {
     Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
       configurable: true,
@@ -319,8 +325,10 @@ describe('AnnouncementBanner — expanding clipped text', () => {
 
     await userEvent.click(screen.getByRole('button', { name: EXPAND_NAME }));
 
-    /* Clipping is what hides the text, so the fix is the absence of the class
-       that clips — there is no semantic query for "no longer truncated". */
+    /*
+     * Clipping is what hides the text, so the fix is the absence of the class
+     * that clips — there is no semantic query for "no longer truncated".
+     */
     expect(
       screen.getByText('Welcome to the new DIAL Chat').className,
     ).not.toContain('truncate');
@@ -346,9 +354,11 @@ describe('AnnouncementBanner — expanding clipped text', () => {
     ).toContain('truncate');
   });
 
-  /* Expanded text no longer overflows, so a fresh measurement would report
-     nothing hidden and take the control away mid-interaction — leaving the
-     banner stuck open. */
+  /*
+   * Expanded text no longer overflows, so a fresh measurement would report
+   * nothing hidden and take the control away mid-interaction — leaving the
+   * banner stuck open.
+   */
   it('keeps the control available after expanding', async () => {
     stubWidths(VISIBLE_WIDTH * 3);
     render(<AnnouncementBanner />);
@@ -404,9 +414,11 @@ describe('AnnouncementBanner — announcements pill', () => {
       name: 'announcementBanner.closeLabel',
     });
 
-    /* `compareDocumentPosition` reports document order without walking the
-       DOM tree, so it establishes the pill sits between the text and the
-       close control regardless of intermediate wrapper markup. */
+    /*
+     * `compareDocumentPosition` reports document order without walking the
+     * DOM tree, so it establishes the pill sits between the text and the
+     * close control regardless of intermediate wrapper markup.
+     */
     expect(
       paragraph.compareDocumentPosition(pill) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -435,10 +447,12 @@ describe('AnnouncementBanner — announcements pill', () => {
     expect(screen.queryByRole('button', { name: PILL_NAME })).toBeNull();
   });
 
-  /* The popover is hidden along with the banner, so the entries behind the pill
-     have to key the dismissal too — otherwise publishing a new announcement
-     leaves the banner closed for everyone who dismissed the previous one
-     ([#8827](https://github.com/epam/ai-dial-chat/issues/8827)). */
+  /*
+   * The popover is hidden along with the banner, so the entries behind the pill
+   * have to key the dismissal too — otherwise publishing a new announcement
+   * leaves the banner closed for everyone who dismissed the previous one
+   * ([#8827](https://github.com/epam/ai-dial-chat/issues/8827)).
+   */
   it('keys dismissal on the announcements behind the pill', () => {
     const announcements = [makeAnnouncement('Upgraded to 1.43')];
     mockAppConfigState.announcementTitle = 'Welcome to DIAL';
@@ -460,8 +474,10 @@ describe('AnnouncementBanner — legacy layout', () => {
 
     const content = screen.getByText('Welcome!');
     expect(content.className).toContain('dial-small-paragraph-semi-text');
-    /* Links are underlined here, not by operator-authored style attributes,
-       which the sanitizer strips. */
+    /*
+     * Links are underlined here, not by operator-authored style attributes,
+     * which the sanitizer strips.
+     */
     expect(content.className).toContain('[&_a]:underline');
     expect(screen.getByRole('region').className).toContain('justify-center');
   });
@@ -545,9 +561,11 @@ describe('AnnouncementBanner — accessibility', () => {
 describe('AnnouncementBanner — RTL', () => {
   beforeEach(resetState);
 
-  /* The banner has no direction-aware JS: it mirrors purely through logical
+  /*
+   * The banner has no direction-aware JS: it mirrors purely through logical
    * properties inherited from the `dir` attribute, so a physical-direction
-   * utility sneaking in is the only way it can break under rtl. */
+   * utility sneaking in is the only way it can break under rtl.
+   */
   const PHYSICAL_CLASS =
     /\b(ml|mr|pl|pr|left|right|border-l|border-r)-|\btext-(left|right)\b/;
 
@@ -556,9 +574,11 @@ describe('AnnouncementBanner — RTL', () => {
     mockAppConfigState.announcementDescription = 'Explore our AI offerings.';
     const { container } = render(<AnnouncementBanner />);
 
-    /* Scanning every rendered element's className for a physical-direction
-       Tailwind utility is CSS-level behavior with no semantic query
-       equivalent (this repo's spec conventions carve out this exact case). */
+    /*
+     * Scanning every rendered element's className for a physical-direction
+     * Tailwind utility is CSS-level behavior with no semantic query
+     * equivalent (this repo's spec conventions carve out this exact case).
+     */
     // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
     const classNames = Array.from(container.querySelectorAll('*'))
       .map((element) => element.className)
@@ -634,8 +654,10 @@ describe('AnnouncementBanner — sanitization', () => {
     mockAppConfigState.announcementDescription = '<p>Check the changelog</p>';
     render(<AnnouncementBanner />);
 
-    /* The structured layout truncates to a single line, so <p> stays out of
-       its allowlist even though the legacy banner accepts it. */
+    /*
+     * The structured layout truncates to a single line, so <p> stays out of
+     * its allowlist even though the legacy banner accepts it.
+     */
     expect(screen.getAllByRole('paragraph')).toHaveLength(1);
     expect(screen.getByText('Check the changelog').tagName).toBe('SPAN');
   });

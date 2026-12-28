@@ -1,19 +1,20 @@
 #!/usr/bin/env node
-//
-// Generates docs/host-install-matrix.md — what an embedding host has to add to
-// its own package.json for each way of using these libraries.
-//
-// The scenarios are hand-written, because which packages make up "a chat
-// column" is a product decision. Everything else is computed from the
-// manifests, so the document cannot drift from them the way a hand-maintained
-// table would: `--check` fails when it has.
-//
-// Reads package.json only — no build output — so it runs in the same PR job as
-// the rest of `validate:docs`.
-//
-// Usage:
-//   node scripts/generate-install-matrix.mjs          # write the doc
-//   node scripts/generate-install-matrix.mjs --check  # fail if it is stale
+/*
+ * Generates docs/host-install-matrix.md — what an embedding host has to add to
+ * its own package.json for each way of using these libraries.
+ *
+ * The scenarios are hand-written, because which packages make up "a chat
+ * column" is a product decision. Everything else is computed from the
+ * manifests, so the document cannot drift from them the way a hand-maintained
+ * table would: `--check` fails when it has.
+ *
+ * Reads package.json only — no build output — so it runs in the same PR job as
+ * the rest of `validate:docs`.
+ *
+ * Usage:
+ *   node scripts/generate-install-matrix.mjs          # write the doc
+ *   node scripts/generate-install-matrix.mjs --check  # fail if it is stale
+ */
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 

@@ -247,9 +247,11 @@ describe('useScheduledTasks', () => {
         next: 'cursor-1',
       })
       .mockResolvedValueOnce({
-        // Server re-serves id "1" alongside a new item; dedupe drops it from
-        // `items`, but the next offset must still advance by the full raw
-        // page size the server returned, not by the post-dedupe count.
+        /*
+         * Server re-serves id "1" alongside a new item; dedupe drops it from
+         * `items`, but the next offset must still advance by the full raw
+         * page size the server returned, not by the post-dedupe count.
+         */
         items: [
           { id: '1', displayName: 'First', trigger: {} },
           { id: '2', displayName: 'Second', trigger: {} },
@@ -325,8 +327,10 @@ describe('useScheduledTasks', () => {
 
     expect(result.current.items.map((item) => item.id)).toEqual(['new']);
 
-    // The stale loadMore response arrives after the new search already
-    // resolved; it must not be appended onto the new search's result.
+    /*
+     * The stale loadMore response arrives after the new search already
+     * resolved; it must not be appended onto the new search's result.
+     */
     await act(async () => {
       resolveLoadMore({
         items: [{ id: '1', displayName: 'First', trigger: {} }],

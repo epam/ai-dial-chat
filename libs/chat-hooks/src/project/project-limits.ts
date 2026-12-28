@@ -1,6 +1,6 @@
 /** Defaults matching the BFF's `PROJECT_CONTEXT_*` defaults, used before the client config loads. */
-export const DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES = 1_048_576;
-export const DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES = 10_485_760;
+export const DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES = 5_242_880;
+export const DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES = 66_060_288;
 export const DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS = [
   'csv',
   'pdf',

@@ -60,7 +60,7 @@ const TITLE_WIDTH_CLASS_NAME = 'min-w-0 max-w-[600px]';
  */
 const TITLE_SKELETON_WIDTH_CLASS_NAME = 'w-[600px]';
 
-/* Placeholder shape of the Details fields (description, model, repeats, window) and the Instructions paragraph. */
+/* Placeholder shape of the Details fields (description, model, repeats, window; budget when the host shows it) and the Instructions paragraph. */
 const DETAILS_SKELETON_FIELD_COUNT = 4;
 const INSTRUCTIONS_SKELETON_LINE_COUNT = 4;
 
@@ -103,6 +103,9 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
   repeatsLabel,
   activeWindowLabel,
   completedLabel,
+  budget,
+  showBudgetRow = false,
+  budgetColors,
   nextRunLabel,
   instructionsMarkdown,
   skillDisplayNames,
@@ -227,8 +230,10 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
     setIsRevealFadeDone(true);
   };
   const startNowBusyReasonId = useId();
-  /* The "Starting…" label already explains the pending POST, so the busy
-   * reason applies only to an already-running task. */
+  /*
+   * The "Starting…" label already explains the pending POST, so the busy
+   * reason applies only to an already-running task.
+   */
   const startNowBusyReason =
     isStartNowBusy && !isStarting ? labels.startNowBusyLabel : undefined;
 
@@ -258,6 +263,7 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
         repeatsLabel: labels.repeatsLabel,
         activeWindowLabel: labels.activeWindowLabel,
         completedFieldLabel: labels.completedFieldLabel,
+        budgetLabel: labels.budgetLabel,
       }}
       description={description}
       modelLabel={modelLabel}
@@ -267,6 +273,8 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
       repeatsLabel={repeatsLabel}
       activeWindowLabel={activeWindowLabel}
       completedLabel={completedLabel}
+      budget={budget}
+      budgetColors={budgetColors}
       fieldLabelClassName={fieldLabelClassName}
       fieldValueClassName={fieldValueClassName}
     />
@@ -385,7 +393,7 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
   const detailsSlot = renderTaskSlot(
     detailsSection,
     <ScheduledTaskFieldsSkeleton
-      fieldCount={DETAILS_SKELETON_FIELD_COUNT}
+      fieldCount={DETAILS_SKELETON_FIELD_COUNT + (showBudgetRow ? 1 : 0)}
       className={placeholderClassName}
     />,
   );
@@ -694,10 +702,12 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
                 maxWidth: '100%',
               }}
               className={mergeClasses(
-                /* min-w-0 lets the column shrink below its content's
+                /*
+                 * min-w-0 lets the column shrink below its content's
                  * min-content width, matching the Configuration column, so
                  * a long unbreakable field value wraps instead of pushing
-                 * the three-column row past the viewport. */
+                 * the three-column row past the viewport.
+                 */
                 'flex min-h-0 w-full min-w-0 flex-col gap-5 overflow-y-auto border-e px-8 py-6',
                 styles.detailsColumn,
               )}

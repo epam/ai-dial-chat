@@ -58,8 +58,10 @@ export const HeaderCredentialsButton: FC<HeaderCredentialsButtonProps> = ({
 }) => {
   const [isApiKeyOverlayOpen, setIsApiKeyOverlayOpen] = useState(false);
 
-  /* API-key auth resolves to a popover trigger for every state except the
-   * admin's "Manage API keys", which opens the dedicated sub-screen. */
+  /*
+   * API-key auth resolves to a popover trigger for every state except the
+   * admin's "Manage API keys", which opens the dedicated sub-screen.
+   */
   const isApiKeyOverlayTrigger =
     authenticationType === ToolsetAuthenticationType.ApiKey &&
     credentialsUiState !== CredentialsUiState.ManageCredentials;
@@ -81,10 +83,12 @@ export const HeaderCredentialsButton: FC<HeaderCredentialsButtonProps> = ({
       onRequestLogout?.();
       return;
     }
-    /* OAuth "Log in" outside the admin states has no level chooser: a public
+    /*
+     * OAuth "Log in" outside the admin states has no level chooser: a public
      * toolset signs in personally (`USER`), a private one at the owner's own
      * `GLOBAL` level. The org-fallback nudge is conveyed by the banner below
-     * the header, not by the button's wording. */
+     * the header, not by the button's wording.
+     */
     if (item.credentials == null) return;
     onLogin?.(item, { level: getDirectCredentialsLevel(item.credentials) });
   }, [
@@ -162,8 +166,10 @@ export const HeaderCredentialsButton: FC<HeaderCredentialsButtonProps> = ({
       onOpenChange={setIsApiKeyOverlayOpen}
       trigger={[]}
       outsideClosable
-      /* A form panel, not a menu; the kit derives the trigger's
-       * `aria-haspopup="dialog"` from this role. */
+      /*
+       * A form panel, not a menu; the kit derives the trigger's
+       * `aria-haspopup="dialog"` from this role.
+       */
       overlayRole={DropdownOverlayRole.Dialog}
       overlayAriaLabel={texts?.personalApiKeyPanelTitle ?? 'Personal API key'}
       renderOverlay={() => (

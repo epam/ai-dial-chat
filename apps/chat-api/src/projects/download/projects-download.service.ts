@@ -24,18 +24,24 @@ export interface ProjectDownload {
  */
 const PROJECT_DOWNLOAD_HEADERS_TIMEOUT_MS = 60_000;
 
-/* `content-length` is omitted, as in `SkillsDownloadService`: the SDK body
- * may already be transport-decoded. `content-disposition` is built here. */
+/*
+ * `content-length` is omitted, as in `SkillsDownloadService`: the SDK body
+ * may already be transport-decoded. `content-disposition` is built here.
+ */
 const FORWARDED_HEADERS = ['content-type', 'etag'] as const;
 
-/* `openapi-fetch` resolves an empty-bodied error with `error: undefined`, so
- * the status decides. */
+/*
+ * `openapi-fetch` resolves an empty-bodied error with `error: undefined`, so
+ * the status decides.
+ */
 const isFailedResponse = (error: unknown, response: Response): boolean =>
   error != null || response.status >= 400;
 
-/* Quotes, backslashes and non-ASCII characters cannot appear in a plain
+/*
+ * Quotes, backslashes and non-ASCII characters cannot appear in a plain
  * quoted `filename`, so the fallback replaces them; `filename*` carries the
- * exact UTF-8 name for clients that read it. */
+ * exact UTF-8 name for clients that read it.
+ */
 const toAsciiFileName = (fileName: string): string =>
   fileName.replace(/[^\x20-\x7e]|["\\]/g, '_');
 

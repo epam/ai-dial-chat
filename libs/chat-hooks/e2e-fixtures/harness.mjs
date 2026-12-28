@@ -662,9 +662,11 @@ export const writeFixturePackageJson = (
   dependencies['@epam/ai-dial-chat-hooks'] = pathToFileURL(tarballPath).href;
 
   const manifest = { name, private: true, type: 'module', dependencies };
-  /* Explicit dependencies already pin the peer closure. Redundant overrides
+  /*
+   * Explicit dependencies already pin the peer closure. Redundant overrides
    * on those same nodes can make npm reject an otherwise compatible tree;
-   * retain overrides only for optional peers absent from the fixture. */
+   * retain overrides only for optional peers absent from the fixture.
+   */
   const absentPeerOverrides = Object.fromEntries(
     Object.entries(externalPeerOverrides ?? {}).filter(
       ([name]) => !(name in dependencies),
@@ -989,7 +991,9 @@ export const cleanupDir = (dir) => {
   try {
     rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
   } catch {
-    // Leaving a stale .tmp fixture dir behind is harmless; it's re-created (and
-    // its contents overwritten) on the next run.
+    /*
+     * Leaving a stale .tmp fixture dir behind is harmless; it's re-created (and
+     * its contents overwritten) on the next run.
+     */
   }
 };

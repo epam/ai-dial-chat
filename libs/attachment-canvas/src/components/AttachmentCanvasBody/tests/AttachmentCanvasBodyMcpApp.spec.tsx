@@ -4,8 +4,10 @@ import type { AttachmentCanvasContent } from '../../../models/attachment-canvas'
 import { AttachmentContentType } from '../../../types/attachment-canvas';
 import { AttachmentCanvasBody } from '../AttachmentCanvasBody';
 
-/* The factory runs only when the module is first imported, so its counter
- * proves whether `AttachmentCanvasBody` imported the renderer at all. */
+/*
+ * The factory runs only when the module is first imported, so its counter
+ * proves whether `AttachmentCanvasBody` imported the renderer at all.
+ */
 const rendererModule = vi.hoisted(() => ({ importCount: 0 }));
 
 vi.mock('../../McpAppCanvasRenderer/McpAppCanvasRenderer', () => {

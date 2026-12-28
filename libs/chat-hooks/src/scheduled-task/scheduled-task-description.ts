@@ -125,8 +125,10 @@ export const describeScheduledTaskTrigger = (
     'saturday',
     'sunday',
   ];
-  /* A comma list of weekdays (the Custom repeat) is described like Weekly,
-   * one entry per day; ranges and steps keep the raw-expression kind. */
+  /*
+   * A comma list of weekdays (the Custom repeat) is described like Weekly,
+   * one entry per day; ranges and steps keep the raw-expression kind.
+   */
   const weekdays = (rawWeekday?.split(',') ?? []).map((entry) => {
     const namedWeekday = weekdayNames.findIndex(
       (name) =>

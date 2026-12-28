@@ -2,7 +2,7 @@
  * Pure, dependency-free parsing of `OTEL_*` environment variables into a typed
  * exporter-selection result. No SDK, network, or NestJS imports here — this module must be
  * safely unit-testable and callable before Nest's DI container exists (see otel-sdk.ts, which
- * runs at the top of main.ts, ahead of NestFactory.create()).
+ * main.ts starts before it loads bootstrap.ts and NestFactory).
  */
 
 /** Exporter choice for a signal that has at most one exporter (traces, logs). */
@@ -21,9 +21,11 @@ export interface OtelConfig {
   disabled: boolean;
   tracesExporter: SingleSignalExporter;
   logsExporter: SingleSignalExporter;
-  /* Resolved list of active metrics exporters; empty means metrics are effectively disabled
+  /*
+   * Resolved list of active metrics exporters; empty means metrics are effectively disabled
    * (mirrors `@opentelemetry/sdk-node`'s own env-based resolution: a `none` anywhere in the
-   * comma-separated list disables metrics entirely, regardless of what else is listed). */
+   * comma-separated list disables metrics entirely, regardless of what else is listed).
+   */
   metricsExporters: MetricsExporter[];
 }
 

@@ -4,8 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StagesPanel } from '../StagesPanel';
 
-/* jsdom has no layout; report every table as wider than its scroll container
- * so `MarkdownTable` exposes its labelled scroll region. */
+/*
+ * jsdom has no layout; report every table as wider than its scroll container
+ * so `MarkdownTable` exposes its labelled scroll region.
+ */
 const mockOverflowingTables = () => {
   vi.spyOn(HTMLDivElement.prototype, 'scrollWidth', 'get').mockReturnValue(400);
   vi.spyOn(HTMLDivElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
@@ -18,8 +20,10 @@ const mockOverflowingTables = () => {
   );
 };
 
-/* Uses the real kit and shared `MarkdownCodeBlock` (the main spec stubs the
- * kit) so the copied status is the one a screen reader actually hears. */
+/*
+ * Uses the real kit and shared `MarkdownCodeBlock` (the main spec stubs the
+ * kit) so the copied status is the one a screen reader actually hears.
+ */
 describe('StagesPanel — stage content labels', () => {
   it('announces the host copied label after a stage code block is copied', async () => {
     const user = userEvent.setup();

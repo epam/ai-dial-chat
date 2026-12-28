@@ -83,8 +83,10 @@ export const CELEBRATION_INDEX_CACHE_CONTROL =
   'public, max-age=60, must-revalidate';
 export const CELEBRATION_IMMUTABLE_CACHE_CONTROL =
   'public, max-age=31536000, immutable';
-/* Same policy `GET /api/themes/icon` sends for SVG: an SVG opened directly from
- * this origin is an active document, so it may not run scripts or load anything. */
+/*
+ * Same policy `GET /api/themes/icon` sends for SVG: an SVG opened directly from
+ * this origin is an active document, so it may not run scripts or load anything.
+ */
 export const CELEBRATION_SVG_CONTENT_SECURITY_POLICY =
   "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 

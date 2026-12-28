@@ -66,8 +66,10 @@ export const StageMarkdownContent: FC<Props> = memo(
             return (
               <code
                 className={mergeClasses(
-                  /* Inline (not inline-block) so the padding never grows the
-                   line box past the surrounding text's line-height. */
+                  /*
+                   * Inline (not inline-block) so the padding never grows the
+                   * line box past the surrounding text's line-height.
+                   */
                   'px-1 py-0.5',
                   typography?.codeClassName ?? 'dial-tiny-code-text rounded-md',
                   styles.codeInline,
@@ -88,8 +90,10 @@ export const StageMarkdownContent: FC<Props> = memo(
             </StageCodeBlock>
           );
         },
-        /* `cit` isn't a JSX intrinsic element, hence the cast; without a
-           host renderer the shared default prints it as literal text. */
+        /*
+         * `cit` isn't a JSX intrinsic element, hence the cast; without a
+         * host renderer the shared default prints it as literal text.
+         */
         ...(renderCitation != null &&
           ({
             cit: (props: { 'data-id'?: string; children?: ReactNode }) =>

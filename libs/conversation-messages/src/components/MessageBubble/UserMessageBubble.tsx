@@ -84,6 +84,7 @@ export const UserMessageBubble: FC<UserMessageBubbleProps> = ({
     attachmentRetryLabel,
     attachmentOpenInNewTabLabel,
     attachmentImageLoadingLabel,
+    attachmentLabels,
     userMessageAriaLabel = 'User message',
     codeBlockCopyLabel,
     codeBlockCopiedLabel,
@@ -191,6 +192,7 @@ export const UserMessageBubble: FC<UserMessageBubbleProps> = ({
           isAttachmentDownloadable={isAttachmentDownloadable}
           onRetry={onAttachmentRetry}
           labels={{
+            ...attachmentLabels,
             clickLabel: attachmentClickLabel,
             downloadLabel: attachmentDownloadLabel,
             retryLabel: attachmentRetryLabel,

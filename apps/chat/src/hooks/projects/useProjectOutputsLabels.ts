@@ -18,9 +18,15 @@ export const useProjectOutputsLabels = (): ProjectOutputsLabels => {
       title: t(ProjectsI18nKeys.OutputsTitle),
       seeAllLabel: (count) => t(ProjectsI18nKeys.OutputsSeeAll, { count }),
       showLessLabel: t(ButtonsI18nKeys.ShowLess),
-      openOutputLabel: (name) => t(ProjectsI18nKeys.ViewOpenFile, { name }),
+      openOutputLabel: (name, id) =>
+        t(ProjectsI18nKeys.ViewOpenFile, { name: id ?? name }),
+      downloadOutputLabel: (name, id) =>
+        t(ProjectsI18nKeys.CreateContextDownload, { name: id ?? name }),
       errorLabel: t(ProjectsI18nKeys.OutputsError),
       retryLabel: t(ButtonsI18nKeys.Retry),
+      loadingLabel: t(ProjectsI18nKeys.OutputsLoading),
+      emptyTitle: t(ProjectsI18nKeys.OutputsEmpty),
+      emptyDescription: t(ProjectsI18nKeys.OutputsEmptyDescription),
     }),
     [t],
   );

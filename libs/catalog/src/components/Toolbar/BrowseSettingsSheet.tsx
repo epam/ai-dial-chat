@@ -61,8 +61,10 @@ const chevron = (
 );
 
 /** Mobile bottom sheet that drills into View, Sorting and Filtering pages for the catalog browse section. */
-/* View and sort apply on pick and close the sheet; topics apply on toggle and
-   keep the Filtering page open, like the desktop `Filter` dropdown. */
+/*
+ * View and sort apply on pick and close the sheet; topics apply on toggle and
+ * keep the Filtering page open, like the desktop `Filter` dropdown.
+ */
 export const BrowseSettingsSheet: FC<BrowseSettingsSheetProps> = ({
   open,
   onClose,
@@ -129,8 +131,10 @@ export const BrowseSettingsSheet: FC<BrowseSettingsSheetProps> = ({
       backAriaLabel={labels.back}
       closeAriaLabel={labels.close}
       onClose={handleClose}
-      /* The filter page keeps its "Clear all" header pinned while the topics
-         scroll, so the body becomes a column with one scrolling child. */
+      /*
+       * The filter page keeps its "Clear all" header pinned while the topics
+       * scroll, so the body becomes a column with one scrolling child.
+       */
       bodyClassName={mergeClasses(isFiltering && 'flex flex-col')}
     >
       {page === BrowseSettingsPage.Root && (

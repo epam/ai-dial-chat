@@ -70,8 +70,10 @@ describe('ExtensionsSection', () => {
   });
 
   it('renders the decorative warning glyph only when the service is disconnected', () => {
-    /* The glyph is aria-hidden decoration (no semantic query reaches it),
-     * so its presence is asserted at the CSS-class level. */
+    /*
+     * The glyph is aria-hidden decoration (no semantic query reaches it),
+     * so its presence is asserted at the CSS-class level.
+     */
     const { container, rerender } = renderSection();
 
     // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
@@ -84,15 +86,19 @@ describe('ExtensionsSection', () => {
       />,
     );
 
-    /* The glyph is decoration (the row's action carries the state), so its
-     * presence is asserted at the CSS level — no semantic query applies. */
+    /*
+     * The glyph is decoration (the row's action carries the state), so its
+     * presence is asserted at the CSS level — no semantic query applies.
+     */
     // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
     expect(container.querySelector(`.${styles.warningBadge}`)).toBeTruthy();
   });
 
   it('applies the host-pinned avatar colour when one is supplied', () => {
-    /* CSS-level assertion: the pinned palette pair lands on the aria-hidden
-     * avatar badge's classes — no semantic query reaches a colour class. */
+    /*
+     * CSS-level assertion: the pinned palette pair lands on the aria-hidden
+     * avatar badge's classes — no semantic query reaches a colour class.
+     */
 
     const { container } = renderSection([
       makeRow({
@@ -133,14 +139,18 @@ describe('ExtensionsSection', () => {
       }),
     ]);
 
-    /* The badge is not a control. Its explanation must be visible without
-     * hover so sighted keyboard and touch users can read it too. */
+    /*
+     * The badge is not a control. Its explanation must be visible without
+     * hover so sighted keyboard and touch users can read it too.
+     */
     const description = screen.getByText(
       'Contact your administrator for more details.',
     );
     expect(description.className).not.toContain('sr-only');
-    /* ARIA wiring has no semantic query — the badge is matched by walking up
-     * from its label text to the element that carries the attribute. */
+    /*
+     * ARIA wiring has no semantic query — the badge is matched by walking up
+     * from its label text to the element that carries the attribute.
+     */
     /* eslint-disable testing-library/no-node-access */
     const badge = screen
       .getByText('Limited access')

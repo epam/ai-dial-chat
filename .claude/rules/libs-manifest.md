@@ -127,7 +127,7 @@ application carried
 "resolutions": { "@epam/ai-dial-ui-kit": "0.14.0-dev.41" }
 ```
 
-`npm run validate:docs` fails on a split role, so a PR catches it.
+`npm run validate:docs` fails on a split role; run it before opening a PR.
 
 ### Optional peers are for scoping an install, not for hedging
 

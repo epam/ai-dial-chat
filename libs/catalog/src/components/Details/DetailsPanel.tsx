@@ -267,8 +267,10 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
       [CatalogDetailsTab.Api]: texts?.tabConnectLabel ?? 'Connect',
       [CatalogDetailsTab.Tools]: texts?.tabToolsLabel ?? 'Tools',
     };
-    // Which tabs show, and in what order, is the shared rule hosts embedding
-    // the tab components also use (`getCatalogDetailsTabs`).
+    /*
+     * Which tabs show, and in what order, is the shared rule hosts embedding
+     * the tab components also use (`getCatalogDetailsTabs`).
+     */
     return getCatalogDetailsTabs(item).map((id) => ({ id, label: labels[id] }));
   }, [item, texts]);
 
@@ -411,8 +413,10 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
                   }
                   value={selectedUnpublishFolder ?? undefined}
                   onChange={setSelectedUnpublishFolder}
-                  /* Locked in flight so the choice cannot drift away from the
-                   * folder path the request already captured. */
+                  /*
+                   * Locked in flight so the choice cannot drift away from the
+                   * folder path the request already captured.
+                   */
                   disabled={isConfirming}
                   items={publishedFolders.map((folder) => ({
                     value: folder.key,

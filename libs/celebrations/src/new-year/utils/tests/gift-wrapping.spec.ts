@@ -54,8 +54,10 @@ interface PathKeyframe extends Omit<NumericKeyframe, 's' | 'e'> {
   e?: NativePath[];
 }
 
-/* Evaluate native player properties independently of the composition builder so
-   contact assertions include the emitted easing, scale and rotation tracks. */
+/*
+ * Evaluate native player properties independently of the composition builder so
+ * contact assertions include the emitted easing, scale and rotation tracks.
+ */
 const numericAt = (
   property: NativeTransform['p'],
   seconds: number,
@@ -195,8 +197,10 @@ describe('Gift wrapping composition', () => {
   it.each([360, 900, 1280, 1920])(
     'authors bounded native vectors at %ipx in either direction',
     (width) => {
-      /* Loop-invariant: the elves fixture is stringified once per test, not
-         once per direction. */
+      /*
+       * Loop-invariant: the elves fixture is stringified once per test, not
+       * once per direction.
+       */
       expect(JSON.stringify(elves).length).toBeLessThan(80000);
       for (const rtl of [false, true]) {
         const { animationData } = buildGiftWrappingComposition(
@@ -209,10 +213,12 @@ describe('Gift wrapping composition', () => {
         expect(animationData.layers.length).toBeLessThanOrEqual(12);
         expect(animationData.assets).toEqual([]);
         expect(JSON.stringify(animationData).length).toBeLessThan(240000);
-        /* Violations are collected and asserted once per composition: a
-           per-node expect() over every number of a ≤240KB structure is tens
-           of thousands of assertion invocations, which is what timed this
-           test out. */
+        /*
+         * Violations are collected and asserted once per composition: a
+         * per-node expect() over every number of a ≤240KB structure is tens
+         * of thousands of assertion invocations, which is what timed this
+         * test out.
+         */
         const nonFinite: number[] = [];
         const unsortedTimes: number[][] = [];
         const outOfRangeTimes: number[][] = [];
@@ -366,8 +372,10 @@ describe('Gift wrapping composition', () => {
             );
             expect(distance(shoulder, palm)).toBeLessThanOrEqual(37.01);
 
-            /* Use emitted local geometry, before the actor's RTL/facing mirror.
-               Positive bend prevents the elbow flipping to the other side. */
+            /*
+             * Use emitted local geometry, before the actor's RTL/facing mirror.
+             * Positive bend prevents the elbow flipping to the other side.
+             */
             const a = [elbow[0] - shoulder[0], elbow[1] - shoulder[1]];
             const b = [palm[0] - elbow[0], palm[1] - elbow[1]];
             const bend =
@@ -481,8 +489,10 @@ describe('Gift wrapping composition', () => {
       }
       const arm = characterTransforms(helper, 'forearm');
       const reel = characterTransforms(helper, 'reel');
-      /* Include midpoints of the sampled ribbon keys, not only authored frames,
-         so an easing mismatch cannot detach the ribbon between passing poses. */
+      /*
+       * Include midpoints of the sampled ribbon keys, not only authored frames,
+       * so an easing mismatch cannot detach the ribbon between passing poses.
+       */
       const times = new Set([1.8, 5.2, 6.35, 6.65, 7.8, 8.3]);
       for (let index = 0; index < keys.length; index++) {
         times.add(keys[index].t / 60);

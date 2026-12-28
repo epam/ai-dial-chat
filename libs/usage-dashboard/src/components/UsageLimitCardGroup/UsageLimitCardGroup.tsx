@@ -35,12 +35,16 @@ export const UsageLimitCardGroup: FC<UsageLimitCardGroupProps> = ({
   }
 
   return (
-    /* One slot for the skeleton and the cards, so the leaving skeleton fades
-       out over them; it is `relative` and has no padding of its own. */
+    /*
+     * One slot for the skeleton and the cards, so the leaving skeleton fades
+     * out over them; it is `relative` and has no padding of its own.
+     */
     <div className="relative">
       {showPlaceholder && (
-        /* The shimmer clips its overflow; the equal negative margin and padding
-           leave room for the cards' shadow without changing the layout. */
+        /*
+         * The shimmer clips its overflow; the equal negative margin and padding
+         * leave room for the cards' shadow without changing the layout.
+         */
         <SkeletonShimmer
           label={
             showSkeleton

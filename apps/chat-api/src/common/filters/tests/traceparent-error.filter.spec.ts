@@ -10,14 +10,21 @@ import { context, propagation, trace } from '@opentelemetry/api';
 import { AsyncHooksContextManager } from '@opentelemetry/context-async-hooks';
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
 import { BasicTracerProvider } from '@opentelemetry/sdk-trace-base';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { TraceparentErrorFilter } from '../traceparent-error.filter';
+import {
+  NOT_FOUND_MESSAGE,
+  TraceparentErrorFilter,
+} from '../traceparent-error.filter';
 
-const createHost = (response: Response): ArgumentsHost =>
+const createHost = (
+  response: Response,
+  request: Partial<Request> = { method: 'GET', originalUrl: '/' },
+): ArgumentsHost =>
   ({
     switchToHttp: () => ({
       getResponse: () => response,
+      getRequest: () => request,
     }),
   }) as unknown as ArgumentsHost;
 
@@ -25,11 +32,20 @@ const createResponse = (headersSent = false): Response => {
   const res = {
     headersSent,
     status: vi.fn(),
-    json: vi.fn(),
+    set: vi.fn(),
+    send: vi.fn(),
   } as unknown as Response;
   vi.mocked(res.status).mockReturnValue(res);
+  vi.mocked(res.set).mockReturnValue(res);
   return res;
 };
+
+/* The filter sends the body as an HTML-safe JSON string. */
+const sentBody = (response: Response): Record<string, unknown> =>
+  JSON.parse(vi.mocked(response.send).mock.calls[0][0] as string) as Record<
+    string,
+    unknown
+  >;
 
 describe('TraceparentErrorFilter', () => {
   const filter = new TraceparentErrorFilter();
@@ -68,10 +84,7 @@ describe('TraceparentErrorFilter', () => {
     });
 
     expect(response.status).toHaveBeenCalledWith(HttpStatus.NOT_FOUND);
-    const body = vi.mocked(response.json).mock.calls[0][0] as Record<
-      string,
-      unknown
-    >;
+    const body = sentBody(response);
     expect(body.statusCode).toBe(HttpStatus.NOT_FOUND);
     expect(body.message).toBe('Resource not found');
     expect(body.traceparent).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/);
@@ -88,10 +101,7 @@ describe('TraceparentErrorFilter', () => {
     });
 
     expect(response.status).toHaveBeenCalledWith(HttpStatus.BAD_GATEWAY);
-    const body = vi.mocked(response.json).mock.calls[0][0] as Record<
-      string,
-      unknown
-    >;
+    const body = sentBody(response);
     expect(body.message).toBe('DIAL Core returned a server error');
     expect(body.traceparent).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/);
   });
@@ -106,10 +116,7 @@ describe('TraceparentErrorFilter', () => {
     expect(response.status).toHaveBeenCalledWith(
       HttpStatus.INTERNAL_SERVER_ERROR,
     );
-    const body = vi.mocked(response.json).mock.calls[0][0] as Record<
-      string,
-      unknown
-    >;
+    const body = sentBody(response);
     expect(body.statusCode).toBe(HttpStatus.INTERNAL_SERVER_ERROR);
     expect(body.message).toBe('Internal server error');
     expect(body.traceparent).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/);
@@ -194,11 +201,43 @@ describe('TraceparentErrorFilter', () => {
       createHost(response),
     );
 
-    const body = vi.mocked(response.json).mock.calls[0][0] as Record<
-      string,
-      unknown
-    >;
+    const body = sentBody(response);
     expect(body).not.toHaveProperty('traceparent');
+  });
+
+  it("replaces Nest's unmatched-route message, which echoes the path", () => {
+    const response = createResponse();
+    const originalUrl = '/api?"><script>alert(1)</script>';
+
+    filter.catch(
+      new NotFoundException(`Cannot GET ${originalUrl}`),
+      createHost(response, { method: 'GET', originalUrl }),
+    );
+
+    expect(sentBody(response).message).toBe(NOT_FOUND_MESSAGE);
+  });
+
+  it('keeps the message of a 404 a handler throws', () => {
+    const response = createResponse();
+
+    filter.catch(
+      new NotFoundException('Cannot GET /other'),
+      createHost(response, { method: 'GET', originalUrl: '/api/v1/missing' }),
+    );
+
+    expect(sentBody(response).message).toBe('Cannot GET /other');
+  });
+
+  it('escapes markup that a message carries, keeping the parsed text', () => {
+    const response = createResponse();
+    const message = 'Unknown provider: <b>&</b>';
+
+    filter.catch(new NotFoundException(message), createHost(response));
+
+    const raw = vi.mocked(response.send).mock.calls[0][0] as string;
+    expect(raw).not.toMatch(/[<>&]/);
+    expect(raw).toContain('\\u003cb\\u003e\\u0026');
+    expect(sentBody(response).message).toBe(message);
   });
 
   it('does not attempt to write a response once headers have already been sent', () => {
@@ -209,6 +248,6 @@ describe('TraceparentErrorFilter', () => {
     });
 
     expect(response.status).not.toHaveBeenCalled();
-    expect(response.json).not.toHaveBeenCalled();
+    expect(response.send).not.toHaveBeenCalled();
   });
 });

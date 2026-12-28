@@ -152,9 +152,7 @@ export interface UseSkillSelectorOverlayResult {
    * (e.g. next to the input).
    */
   skillCatalogModal: ReactNode;
-  /**
-   * The skill details side panel opened by a row tooltip's "View details".
-   */
+  /** The skill details side panel opened by a row tooltip's "View details". */
   skillDetailsPanel: ReactNode;
   /**
    * The composer's message text after the most recent skill selection, with

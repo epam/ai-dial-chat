@@ -240,8 +240,10 @@ describe('usePromptSelectorOverlay', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Open menu' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Browse' }));
 
-    /* The popover (renderOverlay) is unmounted the moment Browse is clicked — the
-       catalog modal it opened must still be there. */
+    /*
+     * The popover (renderOverlay) is unmounted the moment Browse is clicked — the
+     * catalog modal it opened must still be there.
+     */
     expect(screen.getByRole('button', { name: 'Open menu' })).toBeTruthy();
     expect(screen.getByText('Browse catalog is open')).toBeTruthy();
   });

@@ -555,8 +555,10 @@ describe('Penguin star Lottie lifecycle', () => {
     const view = render(<NewYearPenguinStar />);
     await flush();
     expect(animations[0].play).not.toHaveBeenCalled();
-    /* The engine can set isLoaded before throwing internally in initItems;
-       only the subsequent DOMLoaded event proves that rendering succeeded. */
+    /*
+     * The engine can set isLoaded before throwing internally in initItems;
+     * only the subsequent DOMLoaded event proves that rendering succeeded.
+     */
     animations[0].isLoaded = true;
     act(() => vi.advanceTimersByTime(250));
     expectReleased();
@@ -672,9 +674,11 @@ describe('Penguin star Lottie lifecycle', () => {
     afterEach(() => {
       offsetParent.remove();
     });
-    /* jsdom has no layout: model what a browser reports for the borrowed
-       selector, whose client rect follows its own WAAPI transform while its
-       offset metrics keep the layout box. */
+    /*
+     * jsdom has no layout: model what a browser reports for the borrowed
+     * selector, whose client rect follows its own WAAPI transform while its
+     * offset metrics keep the layout box.
+     */
     const withBorrowedLayout = () => {
       const borrowed = withModelSelector();
       const { selector, animate, cancel } = borrowed;

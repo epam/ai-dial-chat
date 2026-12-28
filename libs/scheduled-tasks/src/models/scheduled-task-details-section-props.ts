@@ -1,4 +1,6 @@
+import type { BudgetOptionLabelColors } from '@epam/ai-dial-chat-shared';
 import type { ReactNode } from 'react';
+import type { ScheduledTaskBudgetDisplay } from './scheduled-task-budget-props';
 
 /** Localized field labels used by the {@link ScheduledTaskDetailsSection} component. */
 interface ScheduledTaskDetailsSectionLabels {
@@ -12,6 +14,8 @@ interface ScheduledTaskDetailsSectionLabels {
   activeWindowLabel: string;
   /** Label for the completed-state field, e.g. "Status". */
   completedFieldLabel: string;
+  /** Label for the budget field. Defaults to `'Budget'`. */
+  budgetLabel?: string;
 }
 
 /** Props for the {@link ScheduledTaskDetailsSection} component. */
@@ -34,6 +38,10 @@ export interface ScheduledTaskDetailsSectionProps {
   activeWindowLabel?: string;
   /** Pre-formatted completed-state value, e.g. "Completed" — for a task that can no longer produce a future run. Omit to hide the field. */
   completedLabel?: string;
+  /** The task's budget, already prepared by the host. Omit to hide the field. */
+  budget?: ScheduledTaskBudgetDisplay;
+  /** Color overrides of the budget value. */
+  budgetColors?: BudgetOptionLabelColors;
   /** CSS class applied to each field label. Defaults to `'dial-tiny-text'`. */
   fieldLabelClassName?: string;
   /** CSS class applied to each field value, including the free-form description. Defaults to `'dial-small-text'` (14px/20px). */

@@ -20,8 +20,10 @@ import {
   snapshotBody,
 } from './managed-runtime.fixtures';
 
-/* The feature comparison runs on features.usageLimitsControl, the managed
- * feature of the real 1.2.0 contract. */
+/*
+ * The feature comparison runs on features.usageLimitsControl, the managed
+ * feature of the real 1.2.0 contract.
+ */
 
 const REQUIRED = {
   DIAL_CORE_URL: 'https://dial-core.example.com',

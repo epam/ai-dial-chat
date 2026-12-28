@@ -1,11 +1,11 @@
 import { Controller, Get, Req, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import { FeatureKey } from '../app-config/feature-flags/feature-key.enum';
 import { FeatureGuard } from '../app-config/feature-flags/feature.guard';
 import { RequireFeature } from '../app-config/feature-flags/require-feature.decorator';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import { type HttpRequest } from '../http';
 import { OrgUnitsResponseDto } from './dto/org-unit.dto';
 import { OrgUnitsService } from './org-units.service';
 
@@ -51,7 +51,7 @@ export class OrgUnitsController {
     status: 503,
     description: 'DIAL Core is unavailable or timed out',
   })
-  listOrgUnits(@Req() req: Request): Promise<OrgUnitsResponseDto> {
+  listOrgUnits(@Req() req: HttpRequest): Promise<OrgUnitsResponseDto> {
     const { sub, at } = req.user as SessionUser;
     return this.orgUnitsService.listOrgUnits(sub, at);
   }

@@ -25,9 +25,11 @@ export const applyValueThroughReact = (
     'value',
   )?.set;
 
-  /* Assigning `textarea.value` directly is swallowed: React's value tracker sees the
-     node already holding the new string and suppresses the change. The prototype
-     setter bypasses the tracker's patched property. */
+  /*
+   * Assigning `textarea.value` directly is swallowed: React's value tracker sees the
+   * node already holding the new string and suppresses the change. The prototype
+   * setter bypasses the tracker's patched property.
+   */
   if (nativeValueSetter) {
     nativeValueSetter.call(textarea, value);
   } else {
@@ -104,9 +106,11 @@ export const useTextInsertion = ({
   const revision = insertion?.revision;
   const textRef = useRef(insertion?.text);
   textRef.current = insertion?.text;
-  /* Seeded with the revision present at mount so the first run is a no-op: an
-     insertion already in flight when the input mounts (or remounts) has landed
-     already, and replaying it would duplicate the text. */
+  /*
+   * Seeded with the revision present at mount so the first run is a no-op: an
+   * insertion already in flight when the input mounts (or remounts) has landed
+   * already, and replaying it would duplicate the text.
+   */
   const lastRevisionRef = useRef(revision);
   const undoSnapshotRef = useRef<UndoSnapshot | null>(null);
   const hasBeenFocusedRef = useRef(false);
@@ -213,8 +217,10 @@ export const useTextInsertion = ({
 
     undoSnapshotRef.current = null;
 
-    /* Edits made after the insertion have given the browser an undo history of
-       its own; undoing those is its job, not ours. */
+    /*
+     * Edits made after the insertion have given the browser an undo history of
+     * its own; undoing those is its job, not ours.
+     */
     if (textarea.value !== snapshot.insertedValue) return false;
 
     event.preventDefault();

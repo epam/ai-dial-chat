@@ -48,9 +48,11 @@ const { mockNotifyOperationSuccess } = vi.hoisted(() => ({
   mockNotifyOperationSuccess: vi.fn(),
 }));
 
-/* The shared mock drops the params, so the page title would read the same key
-   for every kind; this one appends the `type` it is given. A stable `t`, as in
-   `test-setup.ts`. */
+/*
+ * The shared mock drops the params, so the page title would read the same key
+ * for every kind; this one appends the `type` it is given. A stable `t`, as in
+ * `test-setup.ts`.
+ */
 const { mockTranslation } = vi.hoisted(() => {
   const t = (key: string, params?: Record<string, unknown>) =>
     typeof params?.type === 'string' ? `${key}:${params.type}` : key;

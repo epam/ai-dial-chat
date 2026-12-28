@@ -310,9 +310,11 @@ export const DialFileManagerShell: FC<DialFileManagerShellProps> = ({
       selectionMode: GridSelectionMode.MULTIPLE,
       /* Column filters are redundant next to the search bar. */
       filterable: false,
-      /* No vertical header borders in either variant. The standalone page draws
-         a flat table; the attach modal keeps the file manager's own card (rounded,
-         with its shadow) so the file list stands out from the dialog. */
+      /*
+       * No vertical header borders in either variant. The standalone page draws
+       * a flat table; the attach modal keeps the file manager's own card (rounded,
+       * with its shadow) so the file list stands out from the dialog.
+       */
       withoutHeaderBorders: true,
       containerClassName: isAttachVariant
         ? undefined
@@ -609,8 +611,10 @@ export const DialFileManagerShell: FC<DialFileManagerShellProps> = ({
     labels,
   );
 
-  /* Search-mode copy goes through `searchEmptyStateTitle`: in search mode
-     `DialFileManager` ignores `emptyStateTitle` and falls back to "No data". */
+  /*
+   * Search-mode copy goes through `searchEmptyStateTitle`: in search mode
+   * `DialFileManager` ignores `emptyStateTitle` and falls back to "No data".
+   */
   const emptyStateCopy = useMemo((): EmptyStateCopy => {
     const isInSubfolder = path.split('/').filter(Boolean).length > 1;
     if (isInSubfolder) {
@@ -630,8 +634,10 @@ export const DialFileManagerShell: FC<DialFileManagerShellProps> = ({
   return (
     <>
       {error != null ? (
-        /* The kit error section message is an assertive `alert` live region,
-           with Retry in its `action` slot. */
+        /*
+         * The kit error section message is an assertive `alert` live region,
+         * with Retry in its `action` slot.
+         */
         <div className="p-6">
           <ErrorMessageNotification
             message={labels.errorMessage}

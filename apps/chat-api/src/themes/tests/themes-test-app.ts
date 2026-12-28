@@ -79,7 +79,7 @@ export const jsonResponse = (body: unknown, status = 200) =>
 /**
  * Boots the real `ThemesModule` over the production cache store, with URI
  * versioning, the global validation pipe and the global `SessionGuard`, as
- * `main.ts` wires them. `fetch` must already be stubbed.
+ * `bootstrap.ts` wires them. `fetch` must already be stubbed.
  */
 export const createThemesTestApp = async (): Promise<INestApplication> => {
   const moduleFixture = await Test.createTestingModule({

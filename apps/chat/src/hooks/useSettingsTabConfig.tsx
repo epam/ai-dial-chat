@@ -56,7 +56,7 @@ export const useSettingsTabConfig = ({
             {
               item: {
                 id: SettingsTabs.Package,
-                label: t(SettingsI18nKeys.Package),
+                label: t(SettingsI18nKeys.BudgetAssignments),
                 icon: (
                   <IconPackage
                     size={DIAL_ICON_SIZE.MD}

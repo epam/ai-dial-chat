@@ -53,8 +53,10 @@ export const CollapsedGroup: FC<CollapsedGroupProps> = ({
   const { reset: resetExpansion } = expansion;
   const isGrouped = stages.length > 1;
   useEffect(() => {
-    /* The summary unmounts the panel while closed; its disclosures restart
-       collapsed. A single stage has no summary, so its choice survives. */
+    /*
+     * The summary unmounts the panel while closed; its disclosures restart
+     * collapsed. A single stage has no summary, so its choice survives.
+     */
     if (isGrouped && !isOpen) resetExpansion();
   }, [isGrouped, isOpen, resetExpansion]);
   const wasStreamingRef = useRef(isStreaming);
@@ -127,10 +129,12 @@ export const CollapsedGroup: FC<CollapsedGroupProps> = ({
 
   let summary;
   if (isStreaming) {
-    /* No "Step X of Y" counter: agents add stages mid-run, so the total keeps
-       growing and misleads users about how close the run is to finishing
-       ([#9025](https://github.com/epam/ai-dial-chat/issues/9025)). Between one stage settling and the next starting, keep
-       the last stage's name on screen. */
+    /*
+     * No "Step X of Y" counter: agents add stages mid-run, so the total keeps
+     * growing and misleads users about how close the run is to finishing
+     * ([#9025](https://github.com/epam/ai-dial-chat/issues/9025)). Between one stage settling and the next starting, keep
+     * the last stage's name on screen.
+     */
     const liveStage = findLiveStage(stages) ?? stages[stages.length - 1];
     const liveName = cleanStageName(liveStage.name).name;
     summary = (

@@ -108,6 +108,26 @@ export const getCatalogMyAppsEmptyTitle = (
   return t(CatalogI18nKeys.MyAppsEmptyTitle, { entities: t(entityKey) });
 };
 
+const ENTITY_TYPE_KEYS: Record<CatalogEntityType, CatalogI18nKeys> = {
+  [CatalogEntityType.Model]: CatalogI18nKeys.DetailsEntityTypeModel,
+  [CatalogEntityType.Agent]: CatalogI18nKeys.DetailsEntityTypeAgent,
+  [CatalogEntityType.Toolset]: CatalogI18nKeys.DetailsEntityTypeToolset,
+  [CatalogEntityType.Skill]: CatalogI18nKeys.DetailsEntityTypeSkill,
+  [CatalogEntityType.Prompt]: CatalogI18nKeys.DetailsEntityTypePrompt,
+};
+
+/**
+ * Returns the translated entity-type name shown in a details panel header
+ * (the lib falls back to the raw enum value, e.g. `MODEL`), shared by the
+ * Catalog page and the chat route's skill details side panel.
+ */
+export const buildCatalogEntityTypeLabels = (
+  t: TFunction,
+): Record<CatalogEntityType, string> =>
+  Object.fromEntries(
+    Object.entries(ENTITY_TYPE_KEYS).map(([type, key]) => [type, t(key)]),
+  ) as Record<CatalogEntityType, string>;
+
 /**
  * Returns the skill Overview tab's translated section labels, shared by the
  * Catalog page's details pipeline and the chat route's skill details side panel.

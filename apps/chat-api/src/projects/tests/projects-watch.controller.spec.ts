@@ -8,12 +8,12 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import type { Request, Response } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeatureGuard } from '../../app-config/feature-flags/feature.guard';
 import type { SessionUser } from '../../auth/session/session.types';
 import type { EnvironmentVariables } from '../../config/environment.config';
+import type { HttpRequest, HttpResponse } from '../../http';
 import { ProjectArtifactsListService } from '../artifacts/projects-artifacts-list.service';
 import { ProjectsDownloadService } from '../download/projects-download.service';
 import { ProjectWatchAction } from '../dto/project-watch-action.enum';
@@ -110,8 +110,10 @@ describe('ProjectsController watchProjects (integration)', () => {
 
     const res = await request(app.getHttpServer())
       .post('/api/v1/projects/watch')
-      /* The SSE response asks for keep-alive. Without closing the socket, a
-       * suite running in parallel intermittently read stray responses. */
+      /*
+       * The SSE response asks for keep-alive. Without closing the socket, a
+       * suite running in parallel intermittently read stray responses.
+       */
       .set('Connection', 'close')
       .send({ ids: [PROJECT_ID] });
 
@@ -228,8 +230,8 @@ describe('ProjectsController watchProjects (client disconnect)', () => {
     });
 
     const handled = controller.watchProjects(
-      { user: TEST_USER } as unknown as Request,
-      res as unknown as Response,
+      { user: TEST_USER } as unknown as HttpRequest,
+      res as unknown as HttpResponse,
       { ids: [PROJECT_ID] },
     );
     await vi.waitFor(() =>

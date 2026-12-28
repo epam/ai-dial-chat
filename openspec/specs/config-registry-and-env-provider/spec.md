@@ -851,8 +851,8 @@ The dot-path resolver SHALL live in the shared `apps/chat-api/src/auth/utils/cla
 
 | Key | `valueType` | `defaultValue` | `envVar` |
 | --- | --- | --- | --- |
-| `projects.contextFileMaxBytes` | `number` | `1048576` | `PROJECT_CONTEXT_FILE_MAX_BYTES` |
-| `projects.contextTotalMaxBytes` | `number` | `10485760` | `PROJECT_CONTEXT_TOTAL_MAX_BYTES` |
+| `projects.contextFileMaxBytes` | `number` | `5242880` | `PROJECT_CONTEXT_FILE_MAX_BYTES` |
+| `projects.contextTotalMaxBytes` | `number` | `66060288` | `PROJECT_CONTEXT_TOTAL_MAX_BYTES` |
 | `projects.contextAllowedExtensions` | `json` | `['csv', 'pdf', 'xlsx']` | `PROJECT_CONTEXT_ALLOWED_EXTENSIONS` |
 
 The keys reuse the same environment variables that `ProjectsService.createProject` enforces, through the `EnvironmentVariables` fields declared in `project-create-api`. The browser's pre-upload checks and the BFF's enforcement can therefore never diverge.
@@ -880,7 +880,7 @@ Each field has `@ApiProperty` and is always emitted, like every other mapped fie
 #### Scenario: Unset values fall back to defaults
 
 - **WHEN** none of the three variables is set
-- **THEN** the client config response carries `projectContextFileMaxBytes: 1048576`, `projectContextTotalMaxBytes: 10485760` and `projectContextAllowedExtensions: ['csv', 'pdf', 'xlsx']`
+- **THEN** the client config response carries `projectContextFileMaxBytes: 5242880`, `projectContextTotalMaxBytes: 66060288` and `projectContextAllowedExtensions: ['csv', 'pdf', 'xlsx']`
 
 ### Requirement: Registry declares the content.additionalLocales key
 

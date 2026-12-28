@@ -114,9 +114,11 @@ export const validateSkillFileBatch = async (
   const existingPathSet = new Set(existingPaths);
   const existingFolderPathSet = new Set(existingFolderPaths);
 
-  // Count occurrences of each supporting-file path up front, so every
-  // candidate sharing a duplicated path is marked invalid — not just the
-  // second (and later) occurrences.
+  /*
+   * Count occurrences of each supporting-file path up front, so every
+   * candidate sharing a duplicated path is marked invalid — not just the
+   * second (and later) occurrences.
+   */
   const pathOccurrences = new Map<string, number>();
   for (const { path } of candidates) {
     if (path === SKILL_MANIFEST_FILE) continue;

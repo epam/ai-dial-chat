@@ -190,9 +190,11 @@ describe('ConversationInput', () => {
     const { container } = render(
       <ConversationInput inputClassName="border-2 border-info" />,
     );
-    // Pure CSS-level check: the target wrapper has no semantic role/text of
-    // its own, so a class-name query is the only way to identify it (see
-    // .claude/rules/spec.md "Selector priority" container exception).
+    /*
+     * Pure CSS-level check: the target wrapper has no semantic role/text of
+     * its own, so a class-name query is the only way to identify it (see
+     * .claude/rules/spec.md "Selector priority" container exception).
+     */
     // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
     const innerWrapper = container.querySelector('.border-2');
     expect(innerWrapper).toBeTruthy();
@@ -274,6 +276,33 @@ describe('ConversationInput — attachments', () => {
     expect(screen.queryByText(text)).toBeNull();
   });
 
+  it('names, types and lists a pasted attachment with attachmentLabels', () => {
+    render(
+      <ConversationInput
+        pasteTextThreshold={5}
+        attachmentLabels={{
+          ariaLabel: 'Fichiers joints',
+          pastedLabel: 'Collé',
+          pastedTextName: 'Texte collé',
+        }}
+      />,
+    );
+
+    fireEvent.paste(screen.getByRole('textbox'), {
+      clipboardData: {
+        items: [] as unknown as DataTransferItemList,
+        getData: () => 'This text is long enough',
+      },
+    });
+
+    expect(screen.getByRole('list', { name: 'Fichiers joints' })).toBeTruthy();
+    expect(
+      screen.getByText(/^Texte collé \d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2}$/),
+    ).toBeTruthy();
+    expect(screen.getByText('Collé')).toBeTruthy();
+    expect(screen.queryByText('Pasted')).toBeNull();
+  });
+
   it('pasting short text does not create an attachment card', () => {
     render(<ConversationInput pasteTextThreshold={100} />);
     const textarea = screen.getByRole('textbox');
@@ -327,8 +356,10 @@ describe('ConversationInput — model menu styles', () => {
 
     await user.click(screen.getByRole('button', { name: /Select model/ }));
 
-    /* The panel carries no role of its own, so the row is found by role and
-       walked up to it. */
+    /*
+     * The panel carries no role of its own, so the row is found by role and
+     * walked up to it.
+     */
     expect(
       screen
         .getByRole('menuitemradio', { name: 'GPT-4o' })

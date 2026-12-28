@@ -1,0 +1,24 @@
+.title {
+  color: var(--sp-task-budget-title, var(--text-primary, #161b2d));
+}
+
+/* The hex is darker than the kit's secondary fallback so it keeps the 7:1 contrast of WCAG AAA. */
+.counter {
+  color: var(--sp-task-budget-counter, var(--text-secondary, #434f63));
+}
+
+.taskName {
+  color: var(--sp-task-budget-name, var(--text-primary, #161b2d));
+}
+
+.row {
+  border-bottom-color: var(
+    --sp-task-budget-divider,
+    var(--stroke-tertiary, #e0e6f0)
+  );
+
+  &:hover,
+  &:focus-within {
+    background: var(--sp-task-budget-row-hover, var(--bg-layer-base, #f5f7fa));
+  }
+}

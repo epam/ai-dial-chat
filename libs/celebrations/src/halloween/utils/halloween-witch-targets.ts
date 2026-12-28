@@ -118,8 +118,10 @@ export const getWitchTargets = (
   }
   const buttons: CelebrationSnapshotTarget[] = [];
   for (const element of candidates) {
-    /* Stop counting as soon as the copy budget is exceeded; large custom
-       button subtrees must not turn eligibility into an unbounded walk. */
+    /*
+     * Stop counting as soon as the copy budget is exceeded; large custom
+     * button subtrees must not turn eligibility into an unbounded walk.
+     */
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_ELEMENT);
     let descendants = 0;
     while (descendants <= WITCH_NODE_LIMIT && walker.nextNode()) descendants++;

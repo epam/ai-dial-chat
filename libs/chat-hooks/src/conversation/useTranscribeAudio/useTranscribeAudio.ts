@@ -100,9 +100,11 @@ export const useTranscribeAudio = ({
           { signal },
         );
         signal.throwIfAborted();
-        /* MediaRecorder reports codec parameters (`audio/webm;codecs=opus`),
+        /*
+         * MediaRecorder reports codec parameters (`audio/webm;codecs=opus`),
          * and DIAL Core rejects them against a deployment's `audio/*` filter,
-         * so send the base MIME type. */
+         * so send the base MIME type.
+         */
         const mimeType = normalizeMimeType(file.type);
         if (asrModelId) {
           if (!transcriptionApi) {

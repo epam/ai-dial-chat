@@ -27,9 +27,11 @@ import { ToolsetEditor } from '../ToolsetEditor';
 vi.mock('@epam/ai-dial-builder-form', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@epam/ai-dial-builder-form')>();
-  /* The real shell renders its actions twice (header + mobile bar); the stub
-     renders them once and stamps the section classes it is handed, so class
-     assertions still prove what ToolsetEditor passes in. */
+  /*
+   * The real shell renders its actions twice (header + mobile bar); the stub
+   * renders them once and stamps the section classes it is handed, so class
+   * assertions still prove what ToolsetEditor passes in.
+   */
   return {
     ...actual,
     EntityEditor: ({

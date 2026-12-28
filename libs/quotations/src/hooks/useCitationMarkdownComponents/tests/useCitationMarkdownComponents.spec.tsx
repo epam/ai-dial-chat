@@ -156,8 +156,10 @@ describe('useCitationMarkdownComponents', () => {
     const group = makeGroup();
     const callbacks = makeCallbacks();
 
-    /* The literal "⟦C5⟧" is adversarial/malformed content already present in the
-       raw markdown — index 5 has no entry in this single-group array. */
+    /*
+     * The literal "⟦C5⟧" is adversarial/malformed content already present in the
+     * raw markdown — index 5 has no entry in this single-group array.
+     */
     expect(() =>
       render(
         <Host
@@ -457,9 +459,11 @@ describe('useCitationMarkdownComponents — cit element rendering', () => {
 
     await userEvent.click(markers[0]);
 
-    /* F1, fixed: each occurrence owns its popup by its own `useId()` key
-       rather than the shared `group.groupKey`, so activating one occurrence
-       opens exactly one dialog instead of both. */
+    /*
+     * F1, fixed: each occurrence owns its popup by its own `useId()` key
+     * rather than the shared `group.groupKey`, so activating one occurrence
+     * opens exactly one dialog instead of both.
+     */
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
   });
 
@@ -590,10 +594,12 @@ describe('useCitationMarkdownComponents — cit element rendering', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText('B')).toBeTruthy();
 
-    /* Same `groups` (and `content`) reference, simulating an unrelated
-       rerender of the host message component — `markdownComponents` must not
-       recompute (D2), so the second occurrence's `useId` value survives and
-       its card stays open at the same switcher index. */
+    /*
+     * Same `groups` (and `content`) reference, simulating an unrelated
+     * rerender of the host message component — `markdownComponents` must not
+     * recompute (D2), so the second occurrence's `useId` value survives and
+     * its card stays open at the same switcher index.
+     */
     rerender(
       <Host
         content={content}

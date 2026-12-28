@@ -25,8 +25,10 @@ export const useCatalogCreationDecision = ({
     return CatalogCreationDecision.Pending;
   }
   if (type === CatalogCreationType.SchemaApp) {
-    /* A schema app is created from one exact schema; none means nothing to
-     * check against, which must never fall back to "allowed". */
+    /*
+     * A schema app is created from one exact schema; none means nothing to
+     * check against, which must never fall back to "allowed".
+     */
     if (!schemaId) {
       return CatalogCreationDecision.Unavailable;
     }

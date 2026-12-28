@@ -9,14 +9,17 @@ import {
   Res,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import {
   ApiBudgetHeader,
   assertValidOptionalBudget,
   BUDGET_HEADER,
 } from '../common/utils/budget-header';
-import { createDisconnectSignal } from '../common/utils/request-abort';
+import {
+  watchResponseDisconnect,
+  type HttpRequest,
+  type HttpResponse,
+} from '../http';
 import {
   RefineTextRequestDto,
   RefineTextResponseDto,
@@ -67,16 +70,16 @@ export class TextRefinementController {
   @ApiResponse({
     status: 503,
     description:
-      'Model unconfigured, network unavailable or 30-second deadline exceeded',
+      'Model unconfigured, network unavailable or deadline exceeded (120 seconds for project instructions, 30 seconds otherwise)',
   })
   async refineText(
     @Body() dto: RefineTextRequestDto,
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: HttpResponse,
     @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<RefineTextResponseDto> {
     const budget = assertValidOptionalBudget(budgetHeader);
-    const { signal, dispose } = createDisconnectSignal(req, res);
+    const { signal, dispose } = watchResponseDisconnect(req, res);
     try {
       return await this.service.refineText(
         dto,

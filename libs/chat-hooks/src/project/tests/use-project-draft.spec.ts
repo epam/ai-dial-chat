@@ -119,6 +119,52 @@ describe('useProjectDraft — create', () => {
       context: 'too many',
     });
   });
+
+  it('clears a context error and the file it names when the context files change', () => {
+    const { result } = renderDraft(create());
+    act(() =>
+      result.current.setErrors({
+        name: 'taken',
+        context: 'bad.pdf: broken',
+        contextFileName: 'bad.pdf',
+      }),
+    );
+
+    act(() => result.current.onContextFilesChange([]));
+
+    expect(result.current.errors).toEqual({
+      name: 'taken',
+      context: undefined,
+      contextFileName: undefined,
+    });
+  });
+
+  it('keeps a context error while the file it names stays in the list', () => {
+    const { result } = renderDraft(create());
+    act(() =>
+      result.current.onContextFilesChange([
+        newFile('ok.csv'),
+        newFile('bad.pdf'),
+      ]),
+    );
+    act(() =>
+      result.current.setErrors({
+        context: 'bad.pdf: broken',
+        contextFileName: 'bad.pdf',
+      }),
+    );
+
+    act(() => result.current.onContextFilesChange([newFile('bad.pdf')]));
+
+    expect(result.current.errors).toEqual({
+      context: 'bad.pdf: broken',
+      contextFileName: 'bad.pdf',
+    });
+
+    act(() => result.current.onContextFilesChange([]));
+
+    expect(result.current.errors.context).toBeUndefined();
+  });
 });
 
 describe('useProjectDraft — edit', () => {

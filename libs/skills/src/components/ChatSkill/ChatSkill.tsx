@@ -80,8 +80,10 @@ export const ChatSkill: FC<ChatSkillProps> = ({
     };
     measure();
 
-    /* A label that inherits its font (the composer's) changes size with no
-     * `labelClassName` change, e.g. when the input switches breakpoint. */
+    /*
+     * A label that inherits its font (the composer's) changes size with no
+     * `labelClassName` change, e.g. when the input switches breakpoint.
+     */
     if (typeof ResizeObserver === 'undefined') return;
     const resizeObserver = new ResizeObserver(measure);
     resizeObserver.observe(slash);
@@ -89,7 +91,7 @@ export const ChatSkill: FC<ChatSkillProps> = ({
   }, [slash, labelClassName]);
 
   /*
-   * Branch order matches `openspec/changes/archive/2026-09-29-add-unresolved-skill-indicator/design.md` Decision 1: an unresolved url takes
+   * Branch order: an unresolved url takes
    * precedence over the unsupported-model state, which takes precedence
    * over the normal description + "View details" content.
    */

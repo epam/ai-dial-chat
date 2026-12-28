@@ -14,15 +14,8 @@ export const AttachmentTray: FC<AttachmentTrayProps> = ({
   labels,
   styles,
 }) => {
-  const {
-    ariaLabel = 'Attached files',
-    removeLabel,
-    retryLabel,
-    clickLabel,
-    expandLabel,
-    uploadingLabel,
-    loadingLabel,
-  } = labels ?? {};
+  /* Everything but the tray's own region name is a card text, forwarded as is. */
+  const { ariaLabel = 'Attached files', ...cardLabels } = labels ?? {};
   const { className, card } = styles ?? {};
 
   if (attachments.length === 0) return null;
@@ -48,14 +41,7 @@ export const AttachmentTray: FC<AttachmentTrayProps> = ({
             onRemove={onRemove}
             onRetry={onRetry}
             onExpand={onExpand}
-            labels={{
-              removeLabel,
-              retryLabel,
-              clickLabel,
-              expandLabel,
-              uploadingLabel,
-              loadingLabel,
-            }}
+            labels={cardLabels}
             styles={card}
             onClick={onAttachmentClick}
           />

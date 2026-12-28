@@ -3,9 +3,9 @@ import type { VisualizerColorScheme } from '../types/custom-visualizer';
 /**
  * A single MIME → visualizer mapping from the `CUSTOM_VISUALIZERS` registry.
  * Field semantics are fixed by already-deployed visualizer applications and
- * operator configurations — see `openspec/changes/archive/2026-07-30-add-custom-visualizers/design.md` D9/D10 in the
- * `add-custom-visualizers` change for why `title` is required and
- * `contentType` accepts a comma-separated list.
+ * operator configurations: `title` is required because it is the
+ * postMessage namespace both host and iframe use, and `contentType` accepts
+ * a comma-separated list because live configuration already uses one.
  */
 export interface CustomVisualizer {
   /**

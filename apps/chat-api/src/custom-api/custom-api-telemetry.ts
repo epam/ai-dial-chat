@@ -40,9 +40,11 @@ export enum CustomApiResultCategory {
   InternalError = 'internal_error',
 }
 
-/* Matches the `dial.chat.auth.*` family's explicit bucket boundaries up to
+/*
+ * Matches the `dial.chat.auth.*` family's explicit bucket boundaries up to
  * the 10 s default deadline; the buckets above it cover operations that opt
- * in to a longer deadline (at most 300 s). */
+ * in to a longer deadline (at most 300 s).
+ */
 export const CUSTOM_API_DURATION_BOUNDARIES = [
   0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 10, 30, 60, 120, 300,
 ];

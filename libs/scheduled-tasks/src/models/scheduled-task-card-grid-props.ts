@@ -29,12 +29,13 @@ export interface ScheduledTaskCardGridProps {
 export interface ScheduledTaskCardGridLayout {
   /** Maximum column count. Defaults to 3; fewer columns fit narrower containers. */
   maxColumns?: 1 | 2 | 3;
-  /** Maximum grid width. Defaults to `SCHEDULED_TASKS_GRID_DEFAULT_MAX_WIDTH`. */
+  /** Maximum width of the grid and of the page column around it. Defaults to `SCHEDULED_TASKS_GRID_DEFAULT_MAX_WIDTH` (`1600px`). */
   maxWidth?: string;
+  /** Minimum card width; as many columns as fit, up to `maxColumns`, and one full-width column below it. Defaults to `372px`. */
   minCardWidth?: string;
   gap?: string;
   cardHeight?: string;
 }
 
-/** Default `layout.maxWidth` of the card grid; the banner slot falls back to the same width so the banner stays aligned with the cards. */
-export const SCHEDULED_TASKS_GRID_DEFAULT_MAX_WIDTH = '1180px';
+/** Default `layout.maxWidth` of the card grid and of the page column around the heading, toolbar, banner and cards. */
+export const SCHEDULED_TASKS_GRID_DEFAULT_MAX_WIDTH = '1600px';

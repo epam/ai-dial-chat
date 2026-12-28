@@ -1,3 +1,4 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   context,
   metrics,
@@ -5,15 +6,14 @@ import {
   SpanStatusCode,
   trace,
 } from '@opentelemetry/api';
-import type { RequestHandler } from 'express';
 import packageJson from '../../package.json';
+import { resolveRouteTemplate } from '../http';
 import { isExcludedFromTelemetry } from './excluded-paths';
 import {
   HttpLifecycleOutcome,
   resolveHttpMethod,
   resolveTransportKind,
 } from './http-lifecycle-metrics';
-import { resolveRouteTemplate } from './http-metrics';
 import { parseOtelConfig, SingleSignalExporter } from './otel-config';
 import {
   RequestTimingPhase,
@@ -47,7 +47,7 @@ const requestPhaseDuration = meter.createHistogram(
  */
 export const createRequestTimingMiddleware = (
   env: NodeJS.ProcessEnv = process.env,
-): RequestHandler => {
+): ((req: IncomingMessage, res: ServerResponse, next: () => void) => void) => {
   const config = parseOtelConfig(env);
   if (
     config.disabled ||

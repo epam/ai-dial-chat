@@ -73,9 +73,11 @@ export const VoiceBar: FC<VoiceBarProps> = ({
   const isRecording = state === VoiceRecorderState.Recording;
   const isProcessing = state === VoiceRecorderState.Processing;
 
-  /* Draw the ring buffer as a scrolling bar histogram spanning the full canvas width.
+  /*
+   * Draw the ring buffer as a scrolling bar histogram spanning the full canvas width.
    * Uses scrollPxRef for sub-bar-width translation so bars slide at 1 px/frame rather
-   * than jumping by a full bar width every BAR_STEP frames. */
+   * than jumping by a full bar width every BAR_STEP frames.
+   */
   const drawCanvas = useCallback((canvas: HTMLCanvasElement) => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -104,10 +106,12 @@ export const VoiceBar: FC<VoiceBarProps> = ({
     ctx.clip();
     ctx.translate(-offset, 0);
 
-    /* Draw barCount + 1 bars: the extra bar fills the gap revealed by translation.
+    /*
+     * Draw barCount + 1 bars: the extra bar fills the gap revealed by translation.
      * Formula: bar i maps to ring-buffer slot (writeIndex - barCount + i) mod RING_SIZE.
      * This guarantees that when writeIndex advances and offset resets, old bar(i+1)
-     * shows the same slot as new bar(i) — visual continuity across the wrap boundary. */
+     * shows the same slot as new bar(i) — visual continuity across the wrap boundary.
+     */
     for (let i = 0; i <= barCount; i++) {
       const sampleIdx =
         (((writeIndex - barCount + i) % RING_SIZE) + RING_SIZE) % RING_SIZE;

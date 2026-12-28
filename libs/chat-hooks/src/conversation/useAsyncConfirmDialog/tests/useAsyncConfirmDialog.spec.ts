@@ -120,9 +120,11 @@ describe('useAsyncConfirmDialog', () => {
         ),
       );
 
-    /* Keyed children, and the same element shape on rerender, so React removes
+    /*
+     * Keyed children, and the same element shape on rerender, so React removes
      * only the button that disappeared instead of remounting the whole tree —
-     * the surviving node has to be the very node the hook captured. */
+     * the surviving node has to be the very node the hook captured.
+     */
     const mountTriggers = (labels: string[]) => {
       const view = render(triggers(labels));
       return (next: string[]) => view.rerender(triggers(next));
@@ -144,8 +146,10 @@ describe('useAsyncConfirmDialog', () => {
     });
 
     it('prefers an explicitly named return target over the focused element', () => {
-      /* The kebab renders first so the rerender below removes only the menu
-       * item, leaving the captured trigger node itself untouched. */
+      /*
+       * The kebab renders first so the rerender below removes only the menu
+       * item, leaving the captured trigger node itself untouched.
+       */
       const remountTriggers = mountTriggers([
         'Conversation actions',
         'Revoke access',

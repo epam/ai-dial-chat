@@ -16,15 +16,15 @@ import {
   SESSION_DAY_BOUNDS_LIMIT,
   SESSION_DAY_BOUNDS_MAX_RANGES,
   SESSION_ID_ALIAS,
-  SESSION_MCP_LIMIT,
-  SESSION_PAGE_LIMIT,
   SESSION_PAGE_SIZE,
   SESSION_SOURCE_ALIAS,
   SESSION_TOTALS_LIMIT,
   SESSIONS_ALIAS,
+  SPEND_ALIAS,
   TURNS_ALIAS,
   type UsageBudgetRequest,
 } from './queries/usage-history.queries';
+import { UsageSessionsSort } from './types/usage-sessions-sort';
 import type { UsageSessionsSpan } from './types/usage-sessions-span';
 import type { StructuredQueryResultDto } from './usage-analytics';
 import {
@@ -64,13 +64,31 @@ export interface SessionRow {
   /** Present only when S1 was sent with the token sums. */
   promptTokens?: number;
   cachedPromptTokens?: number;
+  /**
+   * The exact cell texts of the latest request and of the spend (`0` for a
+   * NULL sum), as a later page compares them
+   * (openspec/changes/archive/2026-12-22-add-usage-sessions-paging/design.md, D1).
+   */
+  latestKey: string;
+  spendKey: string;
 }
 
-/** S1, read: at most a page of sessions, latest first, and whether more exist. */
+/** S1, read: at most a page of sessions in the request's sort, and whether more exist. */
 export interface SessionPage {
   sessions: SessionRow[];
   truncated: boolean;
 }
+
+/** The sort and size a page was read with; the defaults are those of a request without them. */
+export interface SessionPageShape {
+  sort: UsageSessionsSort;
+  limit: number;
+}
+
+const DEFAULT_PAGE_SHAPE: SessionPageShape = {
+  sort: UsageSessionsSort.LatestDesc,
+  limit: SESSION_PAGE_SIZE,
+};
 
 /** S2, read: the totals of every session, and the counted rows without a session id. */
 export interface SessionTotals {
@@ -116,29 +134,83 @@ const parseSessionRow = (
       promptTokens: parseTokenCount(row[PROMPT_TOKENS_ALIAS]),
       cachedPromptTokens: parseTokenCount(row[CACHED_TOKENS_ALIAS]),
     }),
+    /* parseRequestTime and parseUsage have checked both cells. */
+    latestKey: String(row[LATEST_REQUEST_ALIAS]),
+    spendKey: row[SPEND_ALIAS] == null ? '0' : String(row[SPEND_ALIAS]),
   };
 };
 
-/* Latest first, then by id in code-unit order, as ADAS sorts the page. */
-const byLatestThenId = (a: SessionRow, b: SessionRow): number => {
-  const latest = b.lastRequestAt.getTime() - a.lastRequestAt.getTime();
-  if (latest !== 0) return latest;
-  if (a.id === b.id) return 0;
-  return a.id < b.id ? -1 : 1;
+/*
+ * ClickHouse compares strings byte by byte in UTF-8, which is not JavaScript's
+ * UTF-16 code-unit order once an id mixes a character above U+FFFF with one
+ * from U+E000 to U+FFFF. A later page's `having` keeps the ids after the
+ * cursor's in ADAS's order, so the page must be cut in that order too, or a
+ * tied session on the boundary is never listed.
+ */
+const compareIds = (a: SessionRow, b: SessionRow): number =>
+  Buffer.compare(Buffer.from(a.id, 'utf8'), Buffer.from(b.id, 'utf8'));
+
+const compareValues = <T extends string | number | bigint>(
+  a: T,
+  b: T,
+): number => {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
 };
+
+/*
+ * The ascending order of each sort's key, by the exact value a later page
+ * compares: the latest request's text, the picodollar spend and the call
+ * count (design D1). parseRequestTime fixes the width of the date and the
+ * time of day, so the text sorts as the instant whatever its fraction length.
+ */
+const compareKeys = (
+  sort: UsageSessionsSort,
+  a: SessionRow,
+  b: SessionRow,
+): number => {
+  switch (sort) {
+    case UsageSessionsSort.LatestDesc:
+    case UsageSessionsSort.LatestAsc:
+      return compareValues(a.latestKey, b.latestKey);
+    case UsageSessionsSort.SpendDesc:
+    case UsageSessionsSort.SpendAsc:
+      return compareValues(a.spend, b.spend);
+    case UsageSessionsSort.RequestsDesc:
+    case UsageSessionsSort.RequestsAsc:
+      return compareValues(a.requests, b.requests);
+  }
+};
+
+const isDescending = (sort: UsageSessionsSort): boolean =>
+  sort === UsageSessionsSort.LatestDesc ||
+  sort === UsageSessionsSort.SpendDesc ||
+  sort === UsageSessionsSort.RequestsDesc;
+
+/** The order of the sort: its key in its direction, then the id ascending in UTF-8 bytes, as ADAS sorts the page. */
+export const sessionOrder =
+  (sort: UsageSessionsSort) =>
+  (a: SessionRow, b: SessionRow): number => {
+    const key = compareKeys(sort, a, b);
+    if (key !== 0) return isDescending(sort) ? -key : key;
+    return compareIds(a, b);
+  };
 
 /**
  * S1 rows → the page. ADAS sends one row more than the page to say that more
- * sessions exist; the rows are re-sorted defensively before the page is cut.
+ * sessions exist; the rows are re-sorted defensively by the request's order
+ * before the page is cut.
  * @param hasTokens whether S1 was sent with the token sums; a NULL sum is 0.
+ * @param shape the sort and size the page was read with.
  */
 export const mapSessionPage = (
   body: StructuredQueryResultDto,
   window: UsageInterval,
   hasTokens: boolean,
+  { sort, limit }: SessionPageShape = DEFAULT_PAGE_SHAPE,
 ): SessionPage => {
   const rows = readRows(body);
-  if (rows.length > SESSION_PAGE_LIMIT) {
+  if (rows.length > limit + 1) {
     throw new UsageHistoryMappingError(
       'The session page returned more rows than it asked for',
     );
@@ -153,8 +225,8 @@ export const mapSessionPage = (
     return session;
   });
   return {
-    sessions: sessions.sort(byLatestThenId).slice(0, SESSION_PAGE_SIZE),
-    truncated: rows.length > SESSION_PAGE_SIZE,
+    sessions: sessions.sort(sessionOrder(sort)).slice(0, limit),
+    truncated: rows.length > limit,
   };
 };
 
@@ -316,27 +388,24 @@ export interface SessionDayBoundsRead {
 /* The UTC date of an instant, as `YYYY-MM-DD`. */
 const utcDateOf = (instant: Date): string => instant.toISOString().slice(0, 10);
 
-/**
- * S5 reads → the time in sessions of each date: for every (date, session)
- * pair, the milliseconds from its first to its last counted request on that
- * date, summed per date. A full page, a date outside its range, an instant
- * off its row's date or outside the range, a first instant after the last, an
- * empty session id or a pair listed twice is an unexpected response.
+/* The (date, session) pairs of the reads, per date: how many and their summed spans. */
+interface DayBoundsTotals {
+  sessions: number;
+  durationMs: number;
+}
+
+/*
+ * Reads every (date, session) row of the reads with the checks of
+ * mapSessionDayBounds; a full page is left to the caller.
  */
-export const mapSessionDayBounds = (
+const readDayBounds = (
   reads: readonly SessionDayBoundsRead[],
-): Map<string, number> => {
-  const durations = new Map<string, number>();
+): Map<string, DayBoundsTotals> => {
+  const totals = new Map<string, DayBoundsTotals>();
   const seen = new Set<string>();
   for (const { range, body } of reads) {
-    const rows = readRows(body);
-    if (rows.length >= SESSION_DAY_BOUNDS_LIMIT) {
-      throw new UsageHistoryMappingError(
-        'A day-bounds range holds more (day, session) pairs than the daily series counted',
-      );
-    }
     const dates = new Set(range.dates);
-    for (const row of rows) {
+    for (const row of readRows(body)) {
       const date = parseDay(row[DAY_ALIAS], dates);
       const id = parseName(row[SESSION_ID_ALIAS], 'session id');
       const first = parseWindowInstant(row[FIRST_REQUEST_ALIAS], range);
@@ -358,13 +427,68 @@ export const mapSessionDayBounds = (
         );
       }
       seen.add(key);
-      durations.set(
-        date,
-        (durations.get(date) ?? 0) + (last.getTime() - first.getTime()),
+      const day = totals.get(date) ?? { sessions: 0, durationMs: 0 };
+      totals.set(date, {
+        sessions: day.sessions + 1,
+        durationMs: day.durationMs + (last.getTime() - first.getTime()),
+      });
+    }
+  }
+  return totals;
+};
+
+/**
+ * S5 reads → the time in sessions of each date: for every (date, session)
+ * pair, the milliseconds from its first to its last counted request on that
+ * date, summed per date. A full page, a date outside its range, an instant
+ * off its row's date or outside the range, a first instant after the last, an
+ * empty session id or a pair listed twice is an unexpected response.
+ */
+export const mapSessionDayBounds = (
+  reads: readonly SessionDayBoundsRead[],
+): Map<string, number> => {
+  for (const { body } of reads) {
+    if (readRows(body).length >= SESSION_DAY_BOUNDS_LIMIT) {
+      throw new UsageHistoryMappingError(
+        'A day-bounds range holds more (day, session) pairs than the daily series counted',
       );
     }
   }
-  return durations;
+  return new Map(
+    [...readDayBounds(reads)].map(([date, { durationMs }]) => [
+      date,
+      durationMs,
+    ]),
+  );
+};
+
+/** The daily series and the time in sessions per date, from one read of the whole window. */
+export interface SessionDays {
+  daily: SessionDayCount[];
+  durations: Map<string, number>;
+}
+
+/**
+ * The rollup's (day, session) bounds over the whole window (R3) → the daily
+ * series and the time in sessions per date, by the checks of
+ * mapSessionDayBounds; undefined when the read filled its page, which is then
+ * not used (openspec/changes/archive/2026-12-18-read-sessions-from-daily-rollup/design.md, D3).
+ */
+export const mapSessionDays = (
+  body: StructuredQueryResultDto,
+  window: UsageWindow,
+): SessionDays | undefined => {
+  if (readRows(body).length >= SESSION_DAY_BOUNDS_LIMIT) return undefined;
+  const totals = readDayBounds([{ range: window, body }]);
+  return {
+    daily: window.dates.map((date) => ({
+      date,
+      sessions: totals.get(date)?.sessions ?? 0,
+    })),
+    durations: new Map(
+      [...totals].map(([date, { durationMs }]) => [date, durationMs]),
+    ),
+  };
 };
 
 /**
@@ -377,7 +501,7 @@ export const mapMcpCalls = (
   sessionIds: readonly string[],
 ): Map<string, number> => {
   const rows = readRows(body);
-  if (rows.length > SESSION_MCP_LIMIT) {
+  if (rows.length > sessionIds.length) {
     throw new UsageHistoryMappingError(
       'The MCP call count returned more rows than it asked for',
     );
@@ -409,7 +533,33 @@ export interface UsageSessionsSources {
   durations: ReadonlyMap<string, number>;
   /** The MCP tool calls per listed session, when they were read. */
   mcpCalls?: ReadonlyMap<string, number>;
+  /** The cursor of the page after this one, present exactly when the page is truncated. */
+  nextCursor?: string;
 }
+
+/** What a later page's body is built from: no totals, no daily series. */
+export type LaterSessionsPageSources = Pick<
+  UsageSessionsSources,
+  'span' | 'window' | 'budget' | 'page' | 'mcpCalls' | 'nextCursor'
+>;
+
+/** The sort key of a listed session as a later page compares it (design D1). */
+export const sessionSortKey = (
+  sort: UsageSessionsSort,
+  session: SessionRow,
+): string => {
+  switch (sort) {
+    case UsageSessionsSort.LatestDesc:
+    case UsageSessionsSort.LatestAsc:
+      return session.latestKey;
+    case UsageSessionsSort.SpendDesc:
+    case UsageSessionsSort.SpendAsc:
+      return session.spendKey;
+    case UsageSessionsSort.RequestsDesc:
+    case UsageSessionsSort.RequestsAsc:
+      return String(session.requests);
+  }
+};
 
 const toSessionEntry = (
   session: SessionRow,
@@ -432,22 +582,52 @@ const toSessionEntry = (
   ...(mcpCalls && { mcpCalls: mcpCalls.get(session.id) ?? 0 }),
 });
 
-/** Builds the `available: true` sessions response from the mapped figures. */
+/* The fields every available body starts with: the window, the budget and the currency. */
+const availableHead = ({
+  span,
+  window,
+  budget,
+}: Pick<UsageSessionsSources, 'span' | 'window' | 'budget'>) => ({
+  available: true,
+  period: {
+    ...('date' in span ? { date: span.date } : { name: span.period }),
+    from: window.from.toISOString(),
+    to: window.to.toISOString(),
+  },
+  ...(budget && { budget }),
+  currency: USAGE_CURRENCY,
+});
+
+/* The fields every available body ends with: the page, whether it is partial, and its cursor. */
+const availableTail = ({
+  page,
+  mcpCalls,
+  nextCursor,
+}: Pick<UsageSessionsSources, 'page' | 'mcpCalls' | 'nextCursor'>) => ({
+  sessions: page.sessions.map((session) => toSessionEntry(session, mcpCalls)),
+  truncated: page.truncated,
+  ...(nextCursor !== undefined && { nextCursor }),
+});
+
+/**
+ * Builds the `available: true` body of a later page: the window, the budget,
+ * the page and its cursor, without the window figures, which the first page
+ * returned (openspec/changes/archive/2026-12-22-add-usage-sessions-paging/design.md, D4).
+ */
+export const buildLaterSessionsPage = (
+  sources: LaterSessionsPageSources,
+): UserUsageSessionsResponseDto => ({
+  ...availableHead(sources),
+  ...availableTail(sources),
+});
+
+/** Builds the `available: true` sessions response of a first page from the mapped figures. */
 export const buildAvailableSessions = (
   sources: UsageSessionsSources,
 ): UserUsageSessionsResponseDto => {
-  const { window, budget, page, totals, mcpCalls } = sources;
+  const { totals } = sources;
   return {
-    available: true,
-    period: {
-      ...('date' in sources.span
-        ? { date: sources.span.date }
-        : { name: sources.span.period }),
-      from: window.from.toISOString(),
-      to: window.to.toISOString(),
-    },
-    ...(budget && { budget }),
-    currency: USAGE_CURRENCY,
+    ...availableHead(sources),
     totals: {
       sessions: totals.sessions,
       turns: totals.turns,
@@ -465,7 +645,6 @@ export const buildAvailableSessions = (
         durationMs: sources.durations.get(date) ?? 0,
       }),
     ),
-    sessions: page.sessions.map((session) => toSessionEntry(session, mcpCalls)),
-    truncated: page.truncated,
+    ...availableTail(sources),
   };
 };

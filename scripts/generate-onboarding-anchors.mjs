@@ -1,17 +1,18 @@
 #!/usr/bin/env node
-//
-// Generates docs/onboarding-anchors.md — the catalog of elements an
-// ONBOARDING_HINTS entry can point at through its `target`.
-//
-// The catalog data lives in
-// apps/chat/src/components/OnboardingHints/onboarding-anchors.json, next to the
-// resolvers that find each element. A unit test keeps that file in step with
-// the OnboardingHintTarget enum chat-api accepts; `--check` keeps this document
-// in step with the file.
-//
-// Usage:
-//   node scripts/generate-onboarding-anchors.mjs          # write the doc
-//   node scripts/generate-onboarding-anchors.mjs --check  # fail if it is stale
+/*
+ * Generates docs/onboarding-anchors.md — the catalog of elements an
+ * ONBOARDING_HINTS entry can point at through its `target`.
+ *
+ * The catalog data lives in
+ * apps/chat/src/components/OnboardingHints/onboarding-anchors.json, next to the
+ * resolvers that find each element. A unit test keeps that file in step with
+ * the OnboardingHintTarget enum chat-api accepts; `--check` keeps this document
+ * in step with the file.
+ *
+ * Usage:
+ *   node scripts/generate-onboarding-anchors.mjs          # write the doc
+ *   node scripts/generate-onboarding-anchors.mjs --check  # fail if it is stale
+ */
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import prettier from 'prettier';
@@ -27,8 +28,10 @@ const render = () => {
     ({ target, page, element, lookup }) =>
       `| \`${target}\` | ${escapeCell(page)} | ${escapeCell(element)} | ${escapeCell(lookup)} |`,
   );
-  /* One hint per anchor, so an operator can paste the whole catalog into
-   * .env and walk every anchor; titles reuse the catalog's element column. */
+  /*
+   * One hint per anchor, so an operator can paste the whole catalog into
+   * .env and walk every anchor; titles reuse the catalog's element column.
+   */
   const hints = anchors.map(({ target, page, element }) => ({
     id: target,
     target,

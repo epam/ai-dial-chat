@@ -47,16 +47,20 @@ export const SkillSelectorField: FC<SkillSelectorFieldProps> = ({
   );
   const canAdd = isSkillsSupported && !isDisabled;
   const open = isOpen && canAdd;
-  /* The unsupported reason exists only while a selection is present; with no
+  /*
+   * The unsupported reason exists only while a selection is present; with no
    * selection and no support the field is simply disabled, without a
-   * tooltip or caption. */
+   * tooltip or caption.
+   */
   const unsupportedReason =
     value.length > 0 ? labels.unsupportedTooltipLabel : undefined;
   const isUnavailableHintShown = !isSkillsSupported && value.length === 0;
-  /* The design shows no visible tooltip or caption for the disabled empty
+  /*
+   * The design shows no visible tooltip or caption for the disabled empty
    * field, so the reason reaches assistive tech through the screen-reader-only
    * description alone. A host validation error is passed to Select as the
-   * error, never aliased into this description. */
+   * error, never aliased into this description.
+   */
   const description = isUnavailableHintShown
     ? (labels.unavailableHintLabel ?? DEFAULT_UNAVAILABLE_HINT_LABEL)
     : undefined;

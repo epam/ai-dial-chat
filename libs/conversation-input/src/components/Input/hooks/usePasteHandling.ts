@@ -1,4 +1,7 @@
-import { useClipboardPaste } from '@epam/ai-dial-attachment-input';
+import {
+  type UseClipboardPasteLabels,
+  useClipboardPaste,
+} from '@epam/ai-dial-attachment-input';
 import { type ClipboardEvent, useCallback } from 'react';
 import type { useAttachments } from '../../../hooks/useAttachments';
 import type { InputProps } from '../../../models/Input';
@@ -11,6 +14,8 @@ interface UsePasteHandlingParams {
   maxMessageLength: number;
   onMessageTooLong: InputProps['onMessageTooLong'];
   commandMenu: InputProps['commandMenu'];
+  /** File names given to a pasted screenshot or long text. */
+  clipboardLabels?: UseClipboardPasteLabels;
 }
 
 /**
@@ -27,6 +32,7 @@ export const usePasteHandling = ({
   maxMessageLength,
   onMessageTooLong,
   commandMenu,
+  clipboardLabels,
 }: UsePasteHandlingParams) => {
   /*
    * A long plain-text paste becomes a `text/plain` attachment only when the
@@ -41,6 +47,10 @@ export const usePasteHandling = ({
   const { handlePaste: handleClipboardPaste } = useClipboardPaste(
     addAttachments,
     isPasteAsAttachmentEnabled ? pasteTextThreshold : Infinity,
+    {
+      screenshotName: clipboardLabels?.screenshotName,
+      pastedTextName: clipboardLabels?.pastedTextName,
+    },
   );
 
   const handlePaste = useCallback(

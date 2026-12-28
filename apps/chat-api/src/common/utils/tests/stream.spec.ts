@@ -1,7 +1,7 @@
 import { PassThrough } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { describe, expect, it, vi } from 'vitest';
-import { pipeWebBody, readableFromWeb } from '../stream';
+import { describe, expect, it } from 'vitest';
+import { readableFromWeb } from '../stream';
 
 /*
  * A web body that never produces data and errors when the signal aborts —
@@ -93,57 +93,5 @@ describe('readableFromWeb', () => {
     abortController.abort(new DOMException('timeout', 'TimeoutError'));
 
     await expect(piping).rejects.toMatchObject({ name: 'TimeoutError' });
-  });
-});
-
-describe('pipeWebBody', () => {
-  it('streams the web body to the destination', async () => {
-    const sink = new PassThrough();
-    const chunks = collect(sink);
-
-    await pipeWebBody(createTextBody('binary-content'), sink);
-
-    expect(Buffer.concat(chunks).toString()).toBe('binary-content');
-  });
-
-  it('cancels the web body at once when the destination is already closed', async () => {
-    const abortController = new AbortController();
-    const onCancel = vi.fn();
-
-    await pipeWebBody(
-      createAbortableBody(abortController.signal, onCancel),
-      createClosedDestination(),
-    );
-
-    expect(onCancel).toHaveBeenCalledOnce();
-  });
-
-  it('keeps a late abort from crashing after the destination was already closed', async () => {
-    const abortController = new AbortController();
-
-    const uncaught = await captureUncaught(async () => {
-      await pipeWebBody(
-        createAbortableBody(abortController.signal),
-        createClosedDestination(),
-      );
-      abortController.abort(new DOMException('timeout', 'TimeoutError'));
-    });
-
-    expect(uncaught).toBeNull();
-  });
-
-  it('destroys the destination and resolves when the web body errors', async () => {
-    const abortController = new AbortController();
-    const sink = new PassThrough();
-    sink.resume();
-
-    const piping = pipeWebBody(
-      createAbortableBody(abortController.signal),
-      sink,
-    );
-    abortController.abort(new DOMException('timeout', 'TimeoutError'));
-
-    await expect(piping).resolves.toBeUndefined();
-    expect(sink.destroyed).toBe(true);
   });
 });

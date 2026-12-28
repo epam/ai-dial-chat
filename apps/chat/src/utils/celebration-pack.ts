@@ -39,8 +39,10 @@ import { ColorScheme } from '@epam/ai-dial-chat-hooks/utils';
 import type { CelebrationPackPlan } from '../models/celebration-pack';
 import { CelebrationPackTarget } from '../types/celebration-pack';
 
-/* The generated DTO enums and the library enums share their wire values; these
-   tables make the compiler check that every DTO value has a library member. */
+/*
+ * The generated DTO enums and the library enums share their wire values; these
+ * tables make the compiler check that every DTO value has a library member.
+ */
 const STAGE_FIT: Record<CelebrationStageFitDto, CelebrationStageFit> = {
   contain: CelebrationStageFit.Contain,
   cover: CelebrationStageFit.Cover,

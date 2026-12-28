@@ -149,8 +149,10 @@ describe('useCloseSourcesSidebarOnSubjectChange', () => {
     expect(mockHandleClose).not.toHaveBeenCalled();
     mockHandleClose.mockClear();
 
-    /* Then the switch to another run of the same task re-resolves the
-       scheduleId only on the new conversation. */
+    /*
+     * Then the switch to another run of the same task re-resolves the
+     * scheduleId only on the new conversation.
+     */
     rerenderWith(
       rerender,
       'conversations/bucket/.scheduler/schedule-1/run-2',
@@ -161,8 +163,10 @@ describe('useCloseSourcesSidebarOnSubjectChange', () => {
   });
 
   it('keeps the sidebar open on a same-task switch after a blip even when no history loaded', () => {
-    /* The previous run never reached the run history, so only the kept
-       scheduleId can carry the subject across the blip. */
+    /*
+     * The previous run never reached the run history, so only the kept
+     * scheduleId can carry the subject across the blip.
+     */
     const { rerender } = renderHook(() =>
       useCloseSourcesSidebarOnSubjectChange(),
     );

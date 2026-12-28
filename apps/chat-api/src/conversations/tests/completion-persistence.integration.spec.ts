@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import type { NextFunction, Request, Response } from 'express';
+import type { NextFunction, Response } from 'express';
 import request from 'supertest';
 import {
   afterAll,
@@ -25,6 +25,7 @@ import type { SessionPayload } from '../../auth/session/session.types';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import type { DeploymentsService } from '../../deployments/deployments.service';
 import { DialClientService } from '../../dial/dial-client.service';
+import type { HttpRequest } from '../../http';
 import type { ConversationResponseDto } from '../../openapi/openapi-response.dto';
 import { ConversationGenerationController } from '../conversation-generation.controller';
 import { ConversationController } from '../conversation.controller';
@@ -307,7 +308,7 @@ describe('completion persistence over HTTP', () => {
     }).compile();
     app = module.createNestApplication();
     const credentials = module.get(GenerationCredentialsService);
-    app.use((req: Request, _res: Response, next: NextFunction) => {
+    app.use((req: HttpRequest, _res: Response, next: NextFunction) => {
       req.user = {
         sid: sessionId,
         sub: 'user',

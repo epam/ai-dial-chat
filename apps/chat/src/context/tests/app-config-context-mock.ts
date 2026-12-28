@@ -27,8 +27,10 @@ export const useFeatureFlag = vi.fn((_key?: string): boolean => false);
 /* Defaults to `false`, like the real hook while the config is not ready. */
 export const usePublishAccessRulesEnabled = vi.fn((): boolean => false);
 
-/* Renders children through, the way specs that mount the (mocked) provider
- * in their harness expect; specs that never render it are unaffected. */
+/*
+ * Renders children through, the way specs that mount the (mocked) provider
+ * in their harness expect; specs that never render it are unaffected.
+ */
 const AppConfigProviderMock = vi.fn(
   ({ children }: { children?: ReactNode }) => children ?? null,
 );

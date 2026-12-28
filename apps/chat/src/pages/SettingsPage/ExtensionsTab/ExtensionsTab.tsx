@@ -111,21 +111,27 @@ const ExtensionsTab: FC = () => {
       schedulerServiceConsent,
     });
 
-  /* The row is the fixed Dial native service — its name is the localized
+  /*
+   * The row is the fixed Dial native service — its name is the localized
    * default, never derived from the OAuth client id Core happens to report
-   * for the connected grant. */
+   * for the connected grant.
+   */
   const serviceDisplayName = t(ExtensionsI18nKeys.ServiceDefaultName);
 
-  /* The presentational table shell (header row, column grid, dividers) is
+  /*
+   * The presentational table shell (header row, column grid, dividers) is
    * `ExtensionsSection` from `@epam/ai-dial-settings-panel`; this tab owns
-   * only the state that decides which row and which action render. */
+   * only the state that decides which row and which action render.
+   */
   const serviceRows: ExtensionServiceItem[] = isRowVisible
     ? [
         {
           id: 'dial-native',
           displayName: serviceDisplayName,
-          /* Pinned per the design reference so the fixed Dial native service
-           * keeps one colour regardless of the localized display name. */
+          /*
+           * Pinned per the design reference so the fixed Dial native service
+           * keeps one colour regardless of the localized display name.
+           */
           avatarColor: AVATAR_PALETTE[AvatarColor.Violet1],
           description: t(ExtensionsI18nKeys.ServiceDescription),
           isWarningVisible,
@@ -138,8 +144,10 @@ const ExtensionsTab: FC = () => {
           limitedAccessTooltipDescription: isLimitedAccess
             ? t(ExtensionsI18nKeys.ServiceLimitedAccessTooltipDescription)
             : undefined,
-          /* While the consent is missing the row renders the red
-           * limited-access badge and the resolver reports no action. */
+          /*
+           * While the consent is missing the row renders the red
+           * limited-access badge and the resolver reports no action.
+           */
           action: (
             <ExtensionServiceAction
               kind={action}
@@ -199,11 +207,13 @@ const ExtensionsTab: FC = () => {
         open={isLogoutDialogOpen}
         header={t(ScheduledTasksI18nKeys.DisconnectConfirmTitle)}
         description={
-          /* Two stacked paragraphs with the design's 8px gap, each at the
+          /*
+           * Two stacked paragraphs with the design's 8px gap, each at the
            * 16px `dial-body-paragraph-text` step — on the content itself,
            * because the popup's description container carries the 14px
            * `dial-small-paragraph-text` base whose stylesheet rule wins over
-           * a body class merged onto the container. */
+           * a body class merged onto the container.
+           */
           isLogoutFailed ? (
             <p className="dial-body-paragraph-text">
               {t(ScheduledTasksI18nKeys.DisconnectFailedMessage)}

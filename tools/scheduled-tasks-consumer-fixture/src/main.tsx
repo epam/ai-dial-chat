@@ -68,9 +68,11 @@ if (
   removed.body.skillUrls?.length !== 0
 )
   throw new Error('Packed skill preparation failed');
+/* A create body's `properties.dial` is optional, a response's is required, so the body's properties are not reused. */
+const { properties: _bodyProperties, ...skillCreateBody } = skillPrepared.body;
 const hydrated = mapScheduledTaskDtoToFormValues({
   id: 'task',
-  ...skillPrepared.body,
+  ...skillCreateBody,
   skillUrls: skillDraft.skillUrls,
 });
 if (

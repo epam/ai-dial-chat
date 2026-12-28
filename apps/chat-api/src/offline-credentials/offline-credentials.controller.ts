@@ -9,12 +9,12 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import { FeatureKey } from '../app-config/feature-flags/feature-key.enum';
 import { FeatureGuard } from '../app-config/feature-flags/feature.guard';
 import { RequireFeature } from '../app-config/feature-flags/require-feature.decorator';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import { type HttpRequest } from '../http';
 import {
   GetOfflineCredentialsResponseDto,
   OfflineCredentialsAuthResultDto,
@@ -77,7 +77,7 @@ export class OfflineCredentialsController {
   })
   @ApiResponse({ status: 503, description: 'DIAL Core is unreachable' })
   getOfflineCredentials(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<GetOfflineCredentialsResponseDto> {
     const { at } = req.user as SessionUser;
     return this.offlineCredentialsService.getOfflineCredentialsStatus(at);
@@ -125,7 +125,7 @@ export class OfflineCredentialsController {
   })
   @ApiResponse({ status: 503, description: 'DIAL Core is unreachable' })
   async signIn(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Body() body: OfflineCredentialsSigninBodyDto,
   ): Promise<OfflineCredentialsAuthResultDto> {
     const { at } = req.user as SessionUser;
@@ -170,7 +170,9 @@ export class OfflineCredentialsController {
     description: 'DIAL Core returned an error response',
   })
   @ApiResponse({ status: 503, description: 'DIAL Core is unreachable' })
-  async signOut(@Req() req: Request): Promise<OfflineCredentialsAuthResultDto> {
+  async signOut(
+    @Req() req: HttpRequest,
+  ): Promise<OfflineCredentialsAuthResultDto> {
     const { at } = req.user as SessionUser;
     await this.offlineCredentialsService.signOut(at);
     return { success: true };

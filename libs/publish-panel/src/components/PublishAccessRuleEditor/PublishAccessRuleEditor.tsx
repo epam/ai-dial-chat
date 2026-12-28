@@ -110,12 +110,14 @@ export const PublishAccessRuleEditor: FC<PublishAccessRuleEditorProps> = ({
   const [isFunctionOpen, setIsFunctionOpen] = useState(false);
   const [hasAttemptedSave, setHasAttemptedSave] = useState(false);
 
-  /* Mirrors the Catalog "From" filter's default/focused/open border states
+  /*
+   * Mirrors the Catalog "From" filter's default/focused/open border states
    * (see `libs/catalog/src/components/Filter/Filter.module.scss`) onto the
    * kit's own field styling; `:focus-within` in the module covers the
    * focused state via pure CSS. Picking a value closes the dropdown and
    * returns the field to its default border — there is no persistent
-   * "has a value" state. */
+   * "has a value" state.
+   */
   const sourceFieldClassName = mergeClasses(
     styles.selectField,
     isSourceOpen && styles.selectFieldOpen,

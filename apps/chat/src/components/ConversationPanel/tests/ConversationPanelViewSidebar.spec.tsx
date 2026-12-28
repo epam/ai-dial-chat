@@ -20,16 +20,20 @@ vi.mock('../../../hooks/catalog/useResolveCatalogIconUrl', async () => {
   return { useResolveCatalogIconUrl: () => resolveCatalogIconUrl };
 });
 
-/* The lib list and its header are replaced by stubs that expose the props the
-   view hands them, so the tests assert the wiring, not the lib's own rendering. */
+/*
+ * The lib list and its header are replaced by stubs that expose the props the
+ * view hands them, so the tests assert the wiring, not the lib's own rendering.
+ */
 const sectionProps = vi.hoisted(
   (): { current: Record<string, unknown> | undefined } => ({
     current: undefined,
   }),
 );
 
-/* The section's own behaviour (search, collapse, filter state) is covered in
-   its lib spec; here it only records what the app wires into it. */
+/*
+ * The section's own behaviour (search, collapse, filter state) is covered in
+ * its lib spec; here it only records what the app wires into it.
+ */
 vi.mock('@epam/ai-dial-conversation-panel', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@epam/ai-dial-conversation-panel')>();
@@ -462,9 +466,11 @@ const mockDismissImportJob = vi.fn();
 const mockRetryImportJob = vi.fn();
 const mockGenerateConversationTitle = vi.fn().mockResolvedValue('AI title');
 
-/* The import file input is `aria-hidden` and `sr-only` by design (it is only
-   ever triggered programmatically via the Import button), so it has no
-   accessible role, label, or text a Testing Library query could target. */
+/*
+ * The import file input is `aria-hidden` and `sr-only` by design (it is only
+ * ever triggered programmatically via the Import button), so it has no
+ * accessible role, label, or text a Testing Library query could target.
+ */
 const getImportFileInput = () =>
   // eslint-disable-next-line testing-library/no-node-access
   document.querySelector('input[type="file"]') as HTMLInputElement;
@@ -639,8 +645,10 @@ describe('ConversationPanelView', () => {
   });
 
   it('hides the filter under hide-conversations-filter', () => {
-    /* The default posture of this file's mock turns every other key on,
-       `hide-conversations-filter` included. */
+    /*
+     * The default posture of this file's mock turns every other key on,
+     * `hide-conversations-filter` included.
+     */
     enableAllExcept(
       OverlayFeature.HideConversationExport,
       OverlayFeature.HideConversationImport,
@@ -675,8 +683,10 @@ describe('ConversationPanelView', () => {
   });
 
   it('portals the import input out of the sidebar', () => {
-    /* The input is sr-only and has no role, so where it is mounted can only
-       be checked against the render container. */
+    /*
+     * The input is sr-only and has no role, so where it is mounted can only
+     * be checked against the render container.
+     */
     /* eslint-disable testing-library/no-container */
     const { container } = renderSidebar();
 
@@ -692,12 +702,10 @@ describe('ConversationPanelView', () => {
           id: 'projects/bucket/support',
           name: 'Support',
           conversations: [],
-          hasMore: false,
         },
       ],
       onSelectProject: vi.fn(),
       onSelectConversation: vi.fn(),
-      onSeeAll: vi.fn(),
     };
 
     it('hands the adapter the route opener and the section its trees', () => {
@@ -727,17 +735,24 @@ describe('ConversationPanelView', () => {
       );
     });
 
-    it('translates the See all labels', () => {
+    it('translates the Show more labels', () => {
       renderSidebar();
 
       const labels = sectionProps.current?.labels as {
-        seeAllLabel: string;
-        seeAllAriaLabel: (name: string) => string;
+        showMoreLabel: string;
+        showLessLabel: string;
       };
-      expect(labels.seeAllLabel).toBe('conversationPanel.seeAll');
-      expect(labels.seeAllAriaLabel('Support')).toContain(
-        'conversationPanel.seeAllProjectChats',
-      );
+      expect(labels.showMoreLabel).toBe('buttons.showMore');
+      expect(labels.showLessLabel).toBe('buttons.showLess');
+    });
+
+    it('translates the Show more and Show less toggle of a limited section', () => {
+      renderSidebar();
+
+      expect(sectionProps.current?.labels).toMatchObject({
+        showMoreLabel: 'buttons.showMore',
+        showLessLabel: 'buttons.showLess',
+      });
     });
 
     it('translates the project toggle labels', () => {

@@ -1,5 +1,5 @@
 import { FilterTab } from '@epam/ai-dial-chat-shared';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -809,8 +809,6 @@ describe('ConversationPanel — navigation re-renders', () => {
 });
 
 describe('ConversationPanel — pinned projects', () => {
-  const seeAllAriaLabel = (name: string) => `All chats of ${name}`;
-
   const makePinnedProjects = (
     overrides: Partial<PinnedProjects> = {},
   ): PinnedProjects => ({
@@ -822,13 +820,13 @@ describe('ConversationPanel — pinned projects', () => {
         conversations: [
           { id: 'n1', title: 'Weekly summary', href: '/projects/p1/n1' },
           { id: 'n2', title: 'Billing reply', href: '/projects/p1/n2' },
+          { id: 'n3', title: 'Older chat', href: '/projects/p1/n3' },
         ],
-        hasMore: true,
+        groupLimit: { limit: 2, isLimited: true, onToggle: vi.fn() },
       },
     ],
     onSelectProject: vi.fn(),
     onSelectConversation: vi.fn(),
-    onSeeAll: vi.fn(),
     ...overrides,
   });
 
@@ -845,15 +843,13 @@ describe('ConversationPanel — pinned projects', () => {
       />,
     );
 
-  it('renders a pinned project with its chats and a See all row', () => {
+  it('renders a pinned project with its chats and a Show more row', () => {
     renderPanel(makePinnedProjects());
 
     expect(screen.getByText('Support')).toBeTruthy();
     expect(screen.getByText('Weekly summary')).toBeTruthy();
     expect(screen.getByText('Billing reply')).toBeTruthy();
-    expect(
-      screen.getByRole('link', { name: 'See all chats in Support' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show more' })).toBeTruthy();
     expect(screen.getByText('Pinned chat')).toBeTruthy();
   });
 
@@ -864,20 +860,20 @@ describe('ConversationPanel — pinned projects', () => {
 
     await userEvent.click(screen.getByRole('link', { name: 'Support' }));
     await userEvent.click(screen.getByRole('link', { name: 'Weekly summary' }));
-    await userEvent.click(
-      screen.getByRole('link', { name: 'See all chats in Support' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
 
     expect(pinnedProjects.onSelectProject).toHaveBeenCalledWith('p1');
     expect(pinnedProjects.onSelectConversation).toHaveBeenCalledWith(
       'n1',
       'p1',
     );
-    expect(pinnedProjects.onSeeAll).toHaveBeenCalledWith('p1');
+    expect(
+      pinnedProjects.projects[0].groupLimit?.onToggle,
+    ).toHaveBeenCalledOnce();
     expect(onSelectConversation).not.toHaveBeenCalled();
   });
 
-  it('filters the project chats by the panel search text and drops See all', async () => {
+  it('filters the project chats by the panel search text and drops Show more', async () => {
     renderPanel(makePinnedProjects());
 
     await userEvent.type(screen.getByRole('searchbox'), 'billing');
@@ -885,7 +881,7 @@ describe('ConversationPanel — pinned projects', () => {
     expect(screen.getByText('Support')).toBeTruthy();
     expect(screen.getByText('Billing reply')).toBeTruthy();
     expect(screen.queryByText('Weekly summary')).toBeNull();
-    expect(screen.queryByRole('link', { name: /See all/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Show more/ })).toBeNull();
   });
 
   it('hides a project whose source does not match the selected filter chip', async () => {
@@ -908,19 +904,6 @@ describe('ConversationPanel — pinned projects', () => {
     expect(screen.queryByText('Support')).toBeNull();
   });
 
-  it('uses the See all labels passed through the panel labels', () => {
-    renderPanel(makePinnedProjects(), {
-      labels: {
-        ...BASE_PROPS.labels,
-        seeAllLabel: 'Show all',
-        seeAllAriaLabel,
-      },
-    });
-
-    const link = screen.getByRole('link', { name: 'All chats of Support' });
-    expect(within(link).getByText('Show all')).toBeTruthy();
-  });
-
   it('collapses a project through the panel and reports its toggle', async () => {
     const onToggleProject = vi.fn();
     const pinnedProjects = makePinnedProjects({ onToggleProject });
@@ -928,7 +911,7 @@ describe('ConversationPanel — pinned projects', () => {
     renderPanel(pinnedProjects);
 
     expect(screen.queryByText('Weekly summary')).toBeNull();
-    expect(screen.queryByRole('link', { name: /See all/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Show more/ })).toBeNull();
 
     await userEvent.click(
       screen.getByRole('button', { name: 'Expand project' }),
@@ -951,13 +934,6 @@ describe('ConversationPanel — pinned projects', () => {
     ).toBeTruthy();
   });
 
-  it('falls back to the default See all labels', () => {
-    renderPanel(makePinnedProjects());
-
-    const link = screen.getByRole('link', { name: 'See all chats in Support' });
-    expect(within(link).getByText('See all')).toBeTruthy();
-  });
-
   it('renders no project rows without pinnedProjects', () => {
     renderPanel(undefined);
 
@@ -972,8 +948,7 @@ describe('ConversationPanel — pinned projects', () => {
       getActions,
       labels: {
         ...BASE_PROPS.labels,
-        seeAllLabel: 'Show all',
-        seeAllAriaLabel,
+        showMoreLabel: 'Show all',
       },
     });
     rowRenderLog.length = 0;
@@ -987,8 +962,7 @@ describe('ConversationPanel — pinned projects', () => {
         getActions={getActions}
         labels={{
           ...BASE_PROPS.labels,
-          seeAllLabel: 'Show all',
-          seeAllAriaLabel,
+          showMoreLabel: 'Show all',
         }}
       />,
     );

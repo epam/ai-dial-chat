@@ -10,9 +10,11 @@
 
 import path from 'path';
 
-// Throws rather than exiting the process, so this pure transformation stays
-// unit-testable (per this file's own docstring); `publish-lib.mjs`'s caller
-// catches the thrown error, prints it, and exits.
+/*
+ * Throws rather than exiting the process, so this pure transformation stays
+ * unit-testable (per this file's own docstring); `publish-lib.mjs`'s caller
+ * catches the thrown error, prints it, and exits.
+ */
 function invariant(condition, message) {
   if (!condition) {
     throw new Error(message);
@@ -22,15 +24,19 @@ function invariant(condition, message) {
 // Accept #.#.#, #.#.#-pre.N, or the special token "dev".
 const VALID_VERSION = /^\d+\.\d+\.\d+(-[\w.]+)?$/;
 
-// Strip "./dist/" prefix from entry-point paths so they resolve correctly
-// when npm publish runs from inside the dist/ directory.
+/*
+ * Strip "./dist/" prefix from entry-point paths so they resolve correctly
+ * when npm publish runs from inside the dist/ directory.
+ */
 export const stripDistPrefix = (p) =>
   typeof p === 'string' && p.startsWith('./dist/') ? './' + p.slice(7) : p;
 
-// Counts how many times a top-level key literal appears in the *raw* JSON
-// text. `JSON.parse` silently keeps only the last of any duplicate key, so a
-// duplicate is invisible once the manifest has been parsed into an object —
-// this must run against the source text before parsing to catch it at all.
+/*
+ * Counts how many times a top-level key literal appears in the *raw* JSON
+ * text. `JSON.parse` silently keeps only the last of any duplicate key, so a
+ * duplicate is invisible once the manifest has been parsed into an object —
+ * this must run against the source text before parsing to catch it at all.
+ */
 export const countRawJsonKeyOccurrences = (rawSource, key) => {
   const tokens = rawSource.match(/"(?:\\.|[^"\\])*"|[{}\[\]:]/g) ?? [];
   let depth = 0;
@@ -49,8 +55,10 @@ export const countRawJsonKeyOccurrences = (rawSource, key) => {
   return count;
 };
 
-// Recursively rewrite all string values inside an exports map, and drop the
-// "@epam/source" condition (an internal monorepo-only resolution hint).
+/*
+ * Recursively rewrite all string values inside an exports map, and drop the
+ * "@epam/source" condition (an internal monorepo-only resolution hint).
+ */
 export const rewriteExportsObj = (obj) => {
   if (typeof obj === 'string') return stripDistPrefix(obj);
   if (Array.isArray(obj)) return obj.map(rewriteExportsObj);
@@ -116,17 +124,18 @@ export const preparePublishPackageJson = (
     );
   }
 
-  // Set publish version
   json.version = version;
 
   // Remove "private" so npm allows publishing
   delete json.private;
 
-  // npm's automatic provenance (enabled by the release workflow's
-  // "id-token: write" permission) validates "repository.url" against the
-  // "repository" claim in the OIDC token, which reflects the actual
-  // publishing repo (e.g. a fork) — publish fails with E422 if it's missing
-  // or wrong, so derive it from the CI env instead of hardcoding it.
+  /*
+   * npm's automatic provenance (enabled by the release workflow's
+   * "id-token: write" permission) validates "repository.url" against the
+   * "repository" claim in the OIDC token, which reflects the actual
+   * publishing repo (e.g. a fork) — publish fails with E422 if it's missing
+   * or wrong, so derive it from the CI env instead of hardcoding it.
+   */
   const repoUrl =
     process.env.GITHUB_SERVER_URL && process.env.GITHUB_REPOSITORY
       ? `git+${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}.git`

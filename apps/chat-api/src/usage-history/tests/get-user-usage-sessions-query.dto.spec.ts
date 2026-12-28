@@ -2,6 +2,9 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GetUserUsageSessionsQueryDto } from '../dto/get-user-usage-sessions-query.dto';
+import { UsageSessionsModelCall } from '../types/usage-sessions-model-call';
+import { UsageSessionsSource } from '../types/usage-sessions-source';
+import { encodeSessionsCursor } from '../usage-sessions-cursor';
 
 const BUDGET = { costObject: 'engineering', policy: 'policies/company/pro' };
 const INSTANCE = { budget: 'engineering/alice' };
@@ -46,6 +49,13 @@ describe('GetUserUsageSessionsQueryDto', () => {
       [
         'a budget instance of 1024 characters',
         { period: 'month', budget: 'b'.repeat(1024) },
+      ],
+      ['the smallest limit', { period: 'week', limit: '1' }],
+      ['the largest limit', { period: 'week', limit: '200' }],
+      ['a sort', { period: 'month', sort: 'spend_desc' }],
+      [
+        'every paging parameter with a date and a budget',
+        { date: '2026-12-08', ...INSTANCE, limit: '50', sort: 'requests_asc' },
       ],
     ])('%s', async (_label, plain) => {
       expect(await invalidProperties(plain)).toEqual([]);
@@ -95,9 +105,95 @@ describe('GetUserUsageSessionsQueryDto', () => {
         { period: 'week', ...INSTANCE, policy: 'p' },
         ['costObject', 'budget'],
       ],
+      ['a limit of zero', { period: 'week', limit: '0' }, ['limit']],
+      [
+        'a limit above the largest',
+        { period: 'week', limit: '201' },
+        ['limit'],
+      ],
+      ['a fractional limit', { period: 'week', limit: '1.5' }, ['limit']],
+      [
+        'a limit that is not a number',
+        { period: 'week', limit: 'abc' },
+        ['limit'],
+      ],
+      ['an empty limit', { period: 'week', limit: '' }, ['limit']],
+      ['a negative limit', { period: 'week', limit: '-5' }, ['limit']],
+      ['a repeated limit', { period: 'week', limit: ['10', '20'] }, ['limit']],
+      ['an unknown sort', { period: 'week', sort: 'title_asc' }, ['sort']],
+      ['a duration sort', { period: 'week', sort: 'duration_desc' }, ['sort']],
+      ['an empty sort', { period: 'week', sort: '' }, ['sort']],
+      [
+        'a repeated sort',
+        { period: 'week', sort: ['latest_desc', 'spend_desc'] },
+        ['sort'],
+      ],
     ])('%s', async (_label, plain, properties) => {
       expect(await invalidProperties(plain)).toEqual(properties);
     });
+  });
+
+  describe('cursor', () => {
+    const cursor = encodeSessionsCursor({
+      scope: 'A'.repeat(22),
+      to: 1,
+      source: UsageSessionsSource.Log,
+      tokens: false,
+      mcp: false,
+      modelCall: UsageSessionsModelCall.Full,
+      key: '7',
+      id: 'session-a',
+    });
+
+    it('accepts a cursor this route encoded, with any sort or limit', async () => {
+      expect(
+        await invalidProperties({ period: 'week', cursor, limit: '20' }),
+      ).toEqual([]);
+    });
+
+    it.each([
+      ['an empty cursor', ''],
+      ['a cursor with other characters', 'abc.def'],
+      ['a cursor that does not decode', 'abcdef'],
+      ['a cursor over 8192 characters', 'a'.repeat(8193)],
+      ['a repeated cursor', [cursor, cursor]],
+    ])('rejects %s with one message', async (_label, value) => {
+      expect(await messagesOf({ period: 'week', cursor: value })).toEqual([
+        'cursor must be a value of nextCursor from this route',
+      ]);
+    });
+  });
+
+  it('reads a limit as a number', () => {
+    expect(
+      plainToInstance(GetUserUsageSessionsQueryDto, {
+        period: 'week',
+        limit: '50',
+      }).limit,
+    ).toBe(50);
+  });
+
+  it.each(['0', '201', '1.5', 'abc', '', '-5', ['10', '20']])(
+    'answers one message for a limit of %j',
+    async (limit) => {
+      expect(await messagesOf({ period: 'week', limit })).toEqual([
+        'limit must be an integer from 1 to 200',
+      ]);
+    },
+  );
+
+  it('names the range of limit', async () => {
+    expect(await messagesOf({ period: 'week', limit: '201' })).toEqual([
+      'limit must be an integer from 1 to 200',
+    ]);
+  });
+
+  it('names the allowed sorts', async () => {
+    expect(await messagesOf({ period: 'week', sort: 'duration_desc' })).toEqual(
+      [
+        'sort must be one of the following values: latest_desc, latest_asc, spend_desc, spend_asc, requests_desc, requests_asc',
+      ],
+    );
   });
 
   it('names the bounds when a date is out of range', async () => {

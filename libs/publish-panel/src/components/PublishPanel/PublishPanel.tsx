@@ -347,8 +347,10 @@ export const PublishPanel: FC<PublishPanelProps> = ({
     ...stylesProp.cssVars,
   };
 
-  /* Border and background belong to `ResourceSummary`'s own row, so they are
-     forwarded as colors instead of being set as vars on an ancestor. */
+  /*
+   * Border and background belong to `ResourceSummary`'s own row, so they are
+   * forwarded as colors instead of being set as vars on an ancestor.
+   */
   const summaryColors = {
     border: colors?.summaryBorder,
     background: colors?.summaryBackground,

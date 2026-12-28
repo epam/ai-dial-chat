@@ -4,15 +4,20 @@ import {
 } from '@epam/ai-dial-scheduled-tasks';
 import { describe, expect, it } from 'vitest';
 import { ScheduledTasksI18nKeys } from '../../constants/translation-keys';
-import { validateScheduledTaskForm } from '../scheduled-task-form-validation';
+import {
+  mapScheduledTaskApiError,
+  validateScheduledTaskForm,
+} from '../scheduled-task-form-validation';
 
 const t = ((key: string) => key) as Parameters<
   typeof validateScheduledTaskForm
 >[1];
 
-/* `validateScheduledTaskForm` reads the real clock, so window boundaries are
-   built runtime-relative — a hardcoded date becomes a past date the day after
-   it is written. */
+/*
+ * `validateScheduledTaskForm` reads the real clock, so window boundaries are
+ * built runtime-relative — a hardcoded date becomes a past date the day after
+ * it is written.
+ */
 const localDateOnly = (offsetDays: number): string => {
   const date = new Date();
   date.setDate(date.getDate() + offsetDays);
@@ -266,5 +271,18 @@ describe('validateScheduledTaskForm', () => {
       t,
     );
     expect(errors).toEqual({});
+  });
+});
+
+describe('mapScheduledTaskApiError', () => {
+  it('maps a refused budget to the localized budget field error', () => {
+    expect(mapScheduledTaskApiError('budgetNotHeld', t)).toEqual({
+      budget: ScheduledTasksI18nKeys.FormBudgetNotHeld,
+    });
+  });
+
+  it('leaves unknown codes to the generic handling', () => {
+    expect(mapScheduledTaskApiError('somethingElse', t)).toBeUndefined();
+    expect(mapScheduledTaskApiError(undefined, t)).toBeUndefined();
   });
 });

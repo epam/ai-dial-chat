@@ -9,6 +9,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ScheduleTriggerDto } from './schedule-trigger.dto';
+import { ScheduledTaskPropertiesDto } from './scheduled-task-properties.dto';
 
 export enum ScheduleTriggerType {
   Cron = 'cron',
@@ -111,4 +112,23 @@ export class ScheduledTaskDto {
   })
   @IsOptional()
   skillUrls?: string[];
+
+  @ApiPropertyOptional({
+    type: ScheduledTaskPropertiesDto,
+    description:
+      "The task's schedule properties: `dial.budget` is the task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.",
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ScheduledTaskPropertiesDto)
+  properties?: ScheduledTaskPropertiesDto;
+
+  @ApiPropertyOptional({
+    example: true,
+    description:
+      'Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  repauseFailed?: boolean;
 }

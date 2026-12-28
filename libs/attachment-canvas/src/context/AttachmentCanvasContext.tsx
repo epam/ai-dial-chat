@@ -145,9 +145,11 @@ export const AttachmentCanvasProvider = ({
     setIsFullWidth(false);
   }, []);
 
-  /* Revokes the outgoing content's object URL whenever it is replaced by new
+  /*
+   * Revokes the outgoing content's object URL whenever it is replaced by new
    * content, and on unmount — otherwise every opened image/PDF blob URL leaks
-   * for the lifetime of the page. */
+   * for the lifetime of the page.
+   */
   useEffect(() => {
     return () => {
       const url = getRevocableObjectUrl(content);

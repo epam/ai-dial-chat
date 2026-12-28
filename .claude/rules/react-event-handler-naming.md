@@ -3,7 +3,7 @@ description: React event callback and handler naming convention
 paths:
   - 'apps/**/*.tsx'
   - 'libs/**/*.tsx'
-applyTo: '{apps,libs}/**/*.tsx'
+applyTo: 'apps/**/*.tsx,libs/**/*.tsx'
 ---
 
 # React Event Handler Naming

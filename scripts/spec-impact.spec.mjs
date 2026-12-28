@@ -2,7 +2,7 @@
  * Unit tests for the pure parts of scripts/spec-impact.mjs: glob matching,
  * the too-broad / hub reference filters, spec-update detection, impact
  * ranking, and the plain / annotation / step-summary output.
- * Run: npm run validate:specs:test
+ * Run: node --test scripts/spec-impact.spec.mjs
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -23,9 +23,11 @@ import { loadApplicationSchema } from './application-schema-request';
  * `update`, so the definition never imports `server-api`.
  */
 
-/* The Setup mounts only once this load and the page's skeleton are done, so
-   the schema it renders is requested here, alongside the details, and handed
-   to the Setup in the loaded setup instead of the Setup starting its own. */
+/*
+ * The Setup mounts only once this load and the page's skeleton are done, so
+ * the schema it renders is requested here, alongside the details, and handed
+ * to the Setup in the loaded setup instead of the Setup starting its own.
+ */
 export const loadSchemaAppSetup = async (
   appId: string,
   deployment: DeploymentItemDto | undefined,

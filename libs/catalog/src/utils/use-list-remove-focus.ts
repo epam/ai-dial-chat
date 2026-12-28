@@ -11,9 +11,11 @@ export const useListRemoveFocus = <T extends HTMLElement = HTMLElement>(
     const isShorter = count < previous.current;
     previous.current = count;
     if (!isShorter) return;
-    /* The removed row took its buttons with it, so focus fell to the body. A
-       host may remove after a confirm or a save, so the trigger is the
-       shorter list, not the click. Focus a user moved elsewhere stays. */
+    /*
+     * The removed row took its buttons with it, so focus fell to the body. A
+     * host may remove after a confirm or a save, so the trigger is the
+     * shorter list, not the click. Focus a user moved elsewhere stays.
+     */
     const active = document.activeElement;
     if (active != null && active !== document.body && active.isConnected)
       return;

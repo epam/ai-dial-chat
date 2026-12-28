@@ -22,8 +22,10 @@ export const FeaturedChip: FC<FeaturedChipProps> = ({
   type,
   style,
 }) => (
-  /* An inline `style` outranks the badge's colour classes, so a host override
-     still wins over the per-entity-type default. */
+  /*
+   * An inline `style` outranks the badge's colour classes, so a host override
+   * still wins over the per-entity-type default.
+   */
   <Badge
     label={label}
     variant={BadgeVariant.Filled}

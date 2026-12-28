@@ -79,6 +79,42 @@ describe('ThemeAssetController (integration)', () => {
     },
   );
 
+  it.each([
+    ['an SVG logo', LOGO],
+    ['a PNG favicon', FAVICON],
+  ])(
+    'serves %s with complete-body parity: Content-Length, ETag and a 304 on revalidation',
+    async (_case, asset) => {
+      serve(asset);
+      const url = `/api/v1/themes/assets/${asset.assetId}`;
+
+      const first = await request(app.getHttpServer())
+        .get(url)
+        .buffer(true)
+        .parse((res, callback) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer) => chunks.push(chunk));
+          res.on('end', () => callback(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+
+      expect(Buffer.compare(first.body as Buffer, asset.bytes)).toBe(0);
+      expect(first.headers['content-type']).toBe(asset.mediaType);
+      expect(first.headers['content-length']).toBe(String(asset.bytes.length));
+      expect(first.headers['etag']).toBeTruthy();
+
+      const second = await request(app.getHttpServer())
+        .get(url)
+        .set('If-None-Match', first.headers['etag'])
+        .expect(304);
+
+      expect(second.headers['etag']).toBe(first.headers['etag']);
+      expect(second.headers['cache-control']).toBe(
+        'public, max-age=31536000, immutable',
+      );
+    },
+  );
+
   it('is reachable without a session cookie under the global SessionGuard', async () => {
     serve(LOGO);
 

@@ -2,8 +2,10 @@ import { createHash } from 'node:crypto';
 
 const canonicalize = (value: unknown): string | undefined => {
   if (value === null || typeof value !== 'object') {
-    /* Primitives exactly as JSON.stringify writes them; `undefined` and
-     * functions have no JSON form and are skipped like JSON.stringify does. */
+    /*
+     * Primitives exactly as JSON.stringify writes them; `undefined` and
+     * functions have no JSON form and are skipped like JSON.stringify does.
+     */
     return JSON.stringify(value) as string | undefined;
   }
   if (Array.isArray(value)) {

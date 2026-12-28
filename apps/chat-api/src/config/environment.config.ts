@@ -37,8 +37,10 @@ const DELIVERY_REVISION_REGEXP = new RegExp(
   CELEBRATION_DELIVERY_REVISION_PATTERN,
 );
 
-/* Splits a comma-separated list, dropping blanks and repeats, so the
- * 64-entry limit counts distinct entries. */
+/*
+ * Splits a comma-separated list, dropping blanks and repeats, so the
+ * 64-entry limit counts distinct entries.
+ */
 const parseCelebrationList = (value: unknown): string[] | undefined => {
   if (value == null || value === '') return undefined;
   const entries = Array.isArray(value) ? value : String(value).split(',');

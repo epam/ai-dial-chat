@@ -4,8 +4,10 @@ import type { ScheduledTaskDetailViewLabels } from '../../../models/scheduled-ta
 import { ScheduledTaskRunStatus } from '../../../types/scheduled-task-run-status';
 import { ScheduledTaskDetailView } from '../ScheduledTaskDetailView';
 
-/* jsdom has no layout; report every table as wider than its scroll container
- * so `MarkdownTable` exposes its labelled scroll region. */
+/*
+ * jsdom has no layout; report every table as wider than its scroll container
+ * so `MarkdownTable` exposes its labelled scroll region.
+ */
 const mockOverflowingTables = () => {
   vi.spyOn(HTMLDivElement.prototype, 'scrollWidth', 'get').mockReturnValue(400);
   vi.spyOn(HTMLDivElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
@@ -49,8 +51,10 @@ const labels: ScheduledTaskDetailViewLabels = {
   tableScrollRegionAriaLabel: 'Scrollbare Tabelle',
 };
 
-/* Uses the real kit and `MDMessageViewer` (the main spec mocks both) so the
- * assertions cover the built-in fallback viewer down to the rendered elements. */
+/*
+ * Uses the real kit and `MDMessageViewer` (the main spec mocks both) so the
+ * assertions cover the built-in fallback viewer down to the rendered elements.
+ */
 describe('ScheduledTaskDetailView — built-in instructions viewer labels', () => {
   afterEach(() => {
     vi.restoreAllMocks();

@@ -44,12 +44,14 @@ const getWidthClassName = (isDrawer: boolean, isCollapsed: boolean): string => {
   return isCollapsed ? 'w-[72px]' : 'w-[336px]';
 };
 
-/* A column keeps its place in the layout and animates its width; a drawer is
-   fixed to the start edge and slides in from it (RTL-aware). Only closing
-   transitions `visibility`, so the drawer stays visible while it slides out:
-   an opening drawer turns visible at once, because a transition would hold it
-   `hidden` for the frame in which it takes focus, and the browser drops a
-   `focus()` on a hidden element. */
+/*
+ * A column keeps its place in the layout and animates its width; a drawer is
+ * fixed to the start edge and slides in from it (RTL-aware). Only closing
+ * transitions `visibility`, so the drawer stays visible while it slides out:
+ * an opening drawer turns visible at once, because a transition would hold it
+ * `hidden` for the frame in which it takes focus, and the browser drops a
+ * `focus()` on a hidden element.
+ */
 const getRootClassName = (isDrawer: boolean, isOpen: boolean): string => {
   if (!isDrawer) {
     return mergeClasses(
@@ -66,10 +68,12 @@ const getRootClassName = (isDrawer: boolean, isOpen: boolean): string => {
   );
 };
 
-/* The control to return focus to when the drawer closes: the focused element,
-   or — when the host made the opener's page `inert` as the drawer opened and
-   the browser moved focus to the body — the control whose `aria-controls`
-   names the drawer. */
+/*
+ * The control to return focus to when the drawer closes: the focused element,
+ * or — when the host made the opener's page `inert` as the drawer opened and
+ * the browser moved focus to the body — the control whose `aria-controls`
+ * names the drawer.
+ */
 const getFocusReturnTarget = (drawerId: string): HTMLElement | null => {
   const active = document.activeElement;
   if (active instanceof HTMLElement && active !== document.body) return active;
@@ -111,9 +115,11 @@ export const NavigationSidebar: FC<NavigationSidebarProps> = memo(
     const returnFocusRef = useRef<HTMLElement | null>(null);
     const wasOpenRef = useRef(isOpen);
 
-    /* Focus moves into an opening drawer and back to the control that opened
-       it once it closes; a drawer that is open on mount keeps the focus where
-       it is. */
+    /*
+     * Focus moves into an opening drawer and back to the control that opened
+     * it once it closes; a drawer that is open on mount keeps the focus where
+     * it is.
+     */
     useEffect(() => {
       const wasOpen = wasOpenRef.current;
       wasOpenRef.current = isOpen;
@@ -128,8 +134,10 @@ export const NavigationSidebar: FC<NavigationSidebarProps> = memo(
     }, [isDrawer, isOpen, sidebarId]);
 
     const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-      /* React bubbles events through portals, so an Escape from a dialog or
-         menu a child renders elsewhere in the DOM is not the drawer's. */
+      /*
+       * React bubbles events through portals, so an Escape from a dialog or
+       * menu a child renders elsewhere in the DOM is not the drawer's.
+       */
       if (!event.currentTarget.contains(event.target as Node)) return;
       if (event.key === 'Escape') {
         onClose?.();
@@ -137,8 +145,10 @@ export const NavigationSidebar: FC<NavigationSidebarProps> = memo(
       }
       if (event.key !== 'Tab') return;
 
-      /* Tab wraps around the drawer's own controls so focus cannot leave it
-         for the page behind while it is open. */
+      /*
+       * Tab wraps around the drawer's own controls so focus cannot leave it
+       * for the page behind while it is open.
+       */
       const tabbable = getTabbableElements(event.currentTarget);
       if (tabbable.length === 0) {
         event.preventDefault();
@@ -184,8 +194,10 @@ export const NavigationSidebar: FC<NavigationSidebarProps> = memo(
 
     const renderMark = (url: string, markClassName: string) => (
       <span
-        /* Quoted: an inlined SVG data URL carries `'` characters, which
-           invalidate an unquoted `url()`. */
+        /*
+         * Quoted: an inlined SVG data URL carries `'` characters, which
+         * invalidate an unquoted `url()`.
+         */
         style={{ backgroundImage: `url("${url}")` }}
         className={mergeClasses(
           'bg-contain bg-center bg-no-repeat',
@@ -261,8 +273,10 @@ export const NavigationSidebar: FC<NavigationSidebarProps> = memo(
         </a>
       );
 
-    /* The toggle keeps one position in this tree in both states, so it is not
-       remounted on collapse and keeps keyboard focus. */
+    /*
+     * The toggle keeps one position in this tree in both states, so it is not
+     * remounted on collapse and keeps keyboard focus.
+     */
     const renderDrawerHeader = () => (
       <div className="flex shrink-0 items-center justify-between ps-4 pe-2 pt-3 pb-2">
         {renderLogoLink()}
@@ -278,8 +292,10 @@ export const NavigationSidebar: FC<NavigationSidebarProps> = memo(
     );
 
     const renderItem = (item: NavigationPanelItem) => {
-      /* An active item is always filled: with the dedicated `activeIcon` glyph
-         when the host supplies one, otherwise by filling the outline `icon`. */
+      /*
+       * An active item is always filled: with the dedicated `activeIcon` glyph
+       * when the host supplies one, otherwise by filling the outline `icon`.
+       */
       const hasActiveGlyph = !!item.isActive && !!item.activeIcon;
       const Icon = (hasActiveGlyph && item.activeIcon) || item.icon;
       const icon = (
@@ -292,9 +308,11 @@ export const NavigationSidebar: FC<NavigationSidebarProps> = memo(
           <Icon size={DIAL_ICON_SIZE.LG} stroke={DIAL_KIT_ICON_STROKE} />
         </span>
       );
-      /* The link is the item itself, so no control sits inside it. Collapsed,
-         the label stays in the link as screen-reader text and the tooltip
-         shows it to pointer and keyboard users. */
+      /*
+       * The link is the item itself, so no control sits inside it. Collapsed,
+       * the label stays in the link as screen-reader text and the tooltip
+       * shows it to pointer and keyboard users.
+       */
       const link = renderLink(
         item,
         <>
@@ -343,8 +361,10 @@ export const NavigationSidebar: FC<NavigationSidebarProps> = memo(
     );
 
     return (
-      /* The drawer takes focus programmatically (`tabIndex={-1}`) so Escape
-         reaches this handler from anywhere inside it. */
+      /*
+       * The drawer takes focus programmatically (`tabIndex={-1}`) so Escape
+       * reaches this handler from anywhere inside it.
+       */
       // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
       <nav
         ref={rootRef}

@@ -39,12 +39,14 @@ interface CatalogCacheEntry {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value != null && !Array.isArray(value);
 
-/* Copies only the display fields, so invocation settings and any field Core
+/*
+ * Copies only the display fields, so invocation settings and any field Core
  * adds later never reach users who cannot use the model. `catalog_properties`
  * goes through the same allowlist and custom-route validation as a model's
  * `/deployments/details` and is left out when nothing recognised remains.
  * Advertised API names are normalized without copying their defaults, headers
- * or other interface settings. */
+ * or other interface settings.
+ */
 const toCatalogEntry = (
   model: Record<string, unknown>,
 ): ModelCatalogEntryDto => {
@@ -150,9 +152,11 @@ export class ModelCatalogService {
     });
     if (!result.response.ok || result.error != null) {
       const { status } = result.response;
-      /* A 401/403 here means the server's key is invalid, revoked or
+      /*
+       * A 401/403 here means the server's key is invalid, revoked or
        * under-privileged — never the user's session. Passing it through would
-       * make the frontend's unauthorized middleware sign the user out. */
+       * make the frontend's unauthorized middleware sign the user out.
+       */
       if (KEY_REJECTED_STATUSES.has(status)) {
         this.logger.error(
           `DIAL Core rejected the model catalog key (${status})`,
@@ -162,8 +166,10 @@ export class ModelCatalogService {
       return mapDialHttpStatus(status, LIST_CONTEXT, this.logger);
     }
 
-    /* The body is shared by every user for the whole TTL, so a malformed one
-     * is rejected here instead of being cached. */
+    /*
+     * The body is shared by every user for the whole TTL, so a malformed one
+     * is rejected here instead of being cached.
+     */
     const body: unknown = result.data;
     const models = isRecord(body) ? body.data : undefined;
     if (!Array.isArray(models)) {
@@ -182,9 +188,11 @@ export class ModelCatalogService {
         `Dropped ${models.length - entries.length} model catalog entries without a string id`,
       );
     }
-    /* Hidden models are dropped on the raw Core record, before projection and
+    /*
+     * Hidden models are dropped on the raw Core record, before projection and
      * caching, so the shared entry and the detail route never hold them and
-     * the rule does not depend on which fields the projection keeps. */
+     * the rule does not depend on which fields the projection keeps.
+     */
     return {
       data: entries
         .filter(

@@ -218,8 +218,10 @@ export const useChatSettingsFormConfig = (
       }
       onSaved?.();
     },
-    // `params` is a union; re-evaluate whenever the caller passes a new object.
-    // `onSaved` is captured separately so a stable callback identity keeps this memo stable.
+    /*
+     * `params` is a union; re-evaluate whenever the caller passes a new object.
+     * `onSaved` is captured separately so a stable callback identity keeps this memo stable.
+     */
     [onSaved, params],
   );
 

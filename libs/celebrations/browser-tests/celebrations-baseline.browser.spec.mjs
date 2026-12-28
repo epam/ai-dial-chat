@@ -42,8 +42,10 @@ import {
 const SEED = 9219;
 const CYCLES = 20;
 
-/* Lifetimes and story clocks, from new-year/constants/new-year.ts,
-   halloween/constants/halloween.ts and the scenes' own composition files. */
+/*
+ * Lifetimes and story clocks, from new-year/constants/new-year.ts,
+ * halloween/constants/halloween.ts and the scenes' own composition files.
+ */
 const SCENES = {
   'penguin-star': {
     story: 'new-year-scenes--penguin-star',
@@ -94,8 +96,10 @@ const VIEWPORTS = {
   },
 };
 
-/* Chrome DevTools "Slow 4G" values: 562.5 ms latency, 1.6 Mbit/s down and
-   750 kbit/s up, each at the DevTools 0.9 goodput factor. */
+/*
+ * Chrome DevTools "Slow 4G" values: 562.5 ms latency, 1.6 Mbit/s down and
+ * 750 kbit/s up, each at the DevTools 0.9 goodput factor.
+ */
 const SLOW_4G = {
   offline: false,
   latency: 562.5,
@@ -563,8 +567,10 @@ const mergeResults = async (key, value) => {
   await writeFile(file, JSON.stringify({ ...previous, [key]: value }, null, 2));
 };
 
-/* Each scene records its own provenance, so a partial rerun cannot relabel
-   older scene results with newer environment metadata. */
+/*
+ * Each scene records its own provenance, so a partial rerun cannot relabel
+ * older scene results with newer environment metadata.
+ */
 const withBrowser = async (run) => {
   const { server, base } = await startServer();
   let browser;
@@ -616,8 +622,10 @@ test(
       const counts = [];
       for (let run = 0; run < 2; run++) {
         const result = await runCell(browser, base, cell, 'metrics');
-        /* `end` sits exactly on the provider deadline and may see the layer
-           on either side of it; `end+500` is the cleanup sample. */
+        /*
+         * `end` sits exactly on the provider deadline and may see the layer
+         * on either side of it; `end+500` is the cleanup sample.
+         */
         counts.push(
           result.samples
             .filter(({ label }) => label !== 'end')
@@ -671,9 +679,11 @@ for (const scene of Object.keys(SCENES))
     },
   );
 
-/* S2 (#9221): `LottieScene` and the static trigger through the `Packs/*`
-   stories. The fixture clip plays 3 s with a 2 s load deadline and a 3 s
-   poster; see libs/celebrations/src/stories/LottieScene.stories.tsx. */
+/*
+ * S2 (#9221): `LottieScene` and the static trigger through the `Packs/*`
+ * stories. The fixture clip plays 3 s with a 2 s load deadline and a 3 s
+ * poster; see libs/celebrations/src/stories/LottieScene.stories.tsx.
+ */
 const PACK_LAYER = '[data-story-scene-layer]';
 
 const openPackStory = async (browser, base, story, args = '') => {

@@ -19,8 +19,10 @@ export const SettingsDialog: FC<SettingsDialogProps> = ({
   className,
   children,
 }) => {
-  /* Escape calls `onClose` as well, so blocking happens here and not only by
-   * hiding the close control. */
+  /*
+   * Escape calls `onClose` as well, so blocking happens here and not only by
+   * hiding the close control.
+   */
   const handleClose = useCallback(() => {
     if (isDismissBlocked) return;
     onClose();

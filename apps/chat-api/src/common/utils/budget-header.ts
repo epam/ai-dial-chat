@@ -33,13 +33,15 @@ export const assertValidOptionalBudget = (
 /**
  * Declares the optional `X-DIAL-BUDGET` request header in OpenAPI. Apply it to
  * every handler that forwards the picked package to DIAL Core.
+ * @param description - replaces the default description for a handler that uses the header differently
  */
-export const ApiBudgetHeader = (): MethodDecorator =>
+export const ApiBudgetHeader = (
+  description = 'The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.',
+): MethodDecorator =>
   ApiHeader({
     name: BUDGET_HEADER,
     required: false,
-    description:
-      'The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.',
+    description,
     schema: {
       type: 'string',
       maxLength: BUDGET_MAX_LENGTH,

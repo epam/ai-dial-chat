@@ -227,7 +227,6 @@ describe('drag helpers — pinned project rows', () => {
     id: 'p1',
     name: 'Support',
     conversations: [{ id: 'nested-1', title: 'Nested' }],
-    hasMore: true,
   };
   const nestedPosition = {
     setSize: 2,
@@ -246,8 +245,10 @@ describe('drag helpers — pinned project rows', () => {
       isFirstNested: true,
     },
     {
-      kind: VirtualRowKind.ProjectSeeAll,
-      project,
+      kind: VirtualRowKind.ProjectFooter,
+      isLimited: true,
+      isFaded: true,
+      onToggle: vi.fn(),
       projectId: project.id,
       ...nestedPosition,
       posInSet: 2,

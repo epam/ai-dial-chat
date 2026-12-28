@@ -10,6 +10,7 @@ import { redactStackForLog } from '../../common/utils/log-safe';
 import {
   SSE_DRAIN_TIMEOUT_MS,
   SSE_KEEPALIVE_PAYLOAD,
+  SseDrainResult,
   type SseSink,
 } from '../../common/utils/sse';
 import {
@@ -330,7 +331,7 @@ export class ConversationTitleStreamService {
         connection.signal,
         Math.min(SSE_DRAIN_TIMEOUT_MS, remaining),
       );
-      return drain === 'drained';
+      return drain === SseDrainResult.Drained;
     };
 
     const terminalEvent = (): ConversationTitleStreamEventDto | undefined => {

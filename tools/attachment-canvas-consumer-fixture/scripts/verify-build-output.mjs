@@ -28,10 +28,12 @@ const fail = (message) => {
 
 const indexHtml = readFileSync(resolve(distDir, 'index.html'), 'utf-8');
 
-// Same technique as scripts/measure-initial-bundle.mjs: the eager graph is
-// exactly what index.html references directly (entry script, modulepreload,
-// stylesheet) — everything else is reachable only through a dynamic import()
-// and is therefore genuinely on-demand.
+/*
+ * Same technique as scripts/measure-initial-bundle.mjs: the eager graph is
+ * exactly what index.html references directly (entry script, modulepreload,
+ * stylesheet) — everything else is reachable only through a dynamic import()
+ * and is therefore genuinely on-demand.
+ */
 const eagerRefs = [
   ...new Set(
     [...indexHtml.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((match) =>

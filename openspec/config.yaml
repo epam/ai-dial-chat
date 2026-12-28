@@ -77,8 +77,9 @@ context: |
   - Loading states: every UI surface that renders server-loaded data (panel, sidebar, list,
     page, popup, dropdown, card grid) shows a kit loading skeleton while it loads — not a
     spinner, a blank frame or an early empty state. When implementing a task that adds or
-    changes such a surface, invoke the `loading-skeleton` skill before writing the code; its
-    tests use the helpers in tools/testing/skeleton.mjs
+    changes such a surface, read .claude/rules/loading-skeleton.md and the kit guide
+    (`getEntityDetails("skeleton")`) before writing the code; its tests use the helpers in
+    tools/testing/skeleton.mjs
 
   ### Backend (apps/chat-api)
   - Entry: apps/chat-api/src/main.ts — registers Helmet, ValidationPipe, CORS, URI versioning,
@@ -145,7 +146,7 @@ rules:
       If the change adds or changes UI that renders server-loaded data, name each loading
       surface (what loads, from which source) and make its loading skeleton part of the
       Solution and the Acceptance criteria — the skeleton ships in this change, never as a
-      follow-up (`loading-skeleton` skill)
+      follow-up (.claude/rules/loading-skeleton.md)
 
   design:
     # Code-syntax conventions (Tailwind, mergeClasses, icons, props/component syntax,
@@ -184,8 +185,8 @@ rules:
     - Design explicit loading, empty, and error states for any new UI surface — not just the
       happy path
     - >-
-      The loading state of server-loaded data is a kit skeleton designed with the
-      `loading-skeleton` skill. For each surface state: the independently loaded sources (one
+      The loading state of server-loaded data is a kit skeleton designed per
+      .claude/rules/loading-skeleton.md. For each surface state: the independently loaded sources (one
       timing each — `useSkeletonTiming`, unless a kit component such as `Grid` owns its
       timing), what stays real (title, tabs, search, footer, Cancel/Close)
       and what becomes skeleton, which controls are disabled while loading, the skeleton
@@ -275,7 +276,7 @@ rules:
     - >-
       For every surface that renders server-loaded data, add a dedicated task titled
       "Loading skeleton: <surface>" inside the same vertical slice as the surface (not a final
-      polish slice). Its text starts with "Follow the `loading-skeleton` skill" and names: the
+      polish slice). Its text starts with "Follow .claude/rules/loading-skeleton.md" and names: the
       loading flag and its label — in a lib, `isLoading` plus `loadingLabel` on its `*Labels`
       (English default) threaded to the component that draws the skeleton and filled by the
       app with `t()`; in an app component, `t()` with an i18n enum key directly — the skeleton

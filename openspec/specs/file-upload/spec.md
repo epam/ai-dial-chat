@@ -189,7 +189,7 @@ Both variables SHALL be documented in `apps/chat-api/README.md` and added as com
 ---
 
 ### Requirement: The BFF accepts slow request bodies up to the upload ceiling
-The NestJS HTTP server SHALL set Node's `requestTimeout` to `UPLOAD_MAX_DURATION_MS` (30 minutes, exported from `apps/chat-api/src/files/upload/upload-watchdog.ts`) through `configureHttpServerTimeouts` (`apps/chat-api/src/common/utils/http-server-timeouts.ts`), called from `apps/chat-api/src/main.ts`, so that a request body which keeps arriving is not cut at Node's 5-minute default. `headersTimeout` SHALL keep Node's default.
+The NestJS HTTP server SHALL set Node's `requestTimeout` to `UPLOAD_MAX_DURATION_MS` (30 minutes, exported from `apps/chat-api/src/files/upload/upload-watchdog.ts`) through `configureHttpServerTimeouts` (`apps/chat-api/src/common/utils/http-server-timeouts.ts`), called from `apps/chat-api/src/bootstrap.ts`, so that a request body which keeps arriving is not cut at Node's 5-minute default. `headersTimeout` SHALL keep Node's default.
 
 #### Scenario: Slow upload longer than five minutes
 - **WHEN** a browser sends a `POST /api/v1/files` body that keeps arriving for longer than 5 minutes and finishes within 30 minutes

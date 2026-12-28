@@ -53,6 +53,7 @@ const createStaticTestApp = async (
   reportUri?: string,
   allowedConnectOrigins: string[] = [],
   allowedImageOrigins: string[] = [],
+  allowAnyHttpsImages = true,
 ): Promise<INestApplication> => {
   const app = await NestFactory.create(StaticTestModule, { logger: false });
   /* The app declarations use Helmet's CJS types; Vitest resolves its ESM types. */
@@ -69,6 +70,7 @@ const createStaticTestApp = async (
       reportUri,
       allowedConnectOrigins,
       allowedImageOrigins,
+      allowAnyHttpsImages,
     }),
   );
   await app.init();
@@ -178,6 +180,38 @@ describe('static assets serving', () => {
             directives.find((directive) => directive.startsWith('img-src ')),
           ).toContain(origin);
           expect(directives).toContain("connect-src 'self' blob:");
+        }
+      }
+    },
+  );
+
+  it.each([CspMode.Enforce, CspMode.ReportOnly])(
+    'drops the bare https: from img-src of every HTML policy in %s mode when asked',
+    async (mode) => {
+      await app.close();
+      app = await createStaticTestApp(
+        staticRoot,
+        overlaySandboxRoot,
+        true,
+        mode,
+        undefined,
+        [],
+        [],
+        false,
+      );
+
+      for (const path of ['/', '/conversation/123', '/overlay-sandbox/']) {
+        const response = await request(app.getHttpServer())
+          .get(path)
+          .expect(200);
+        const policies = [response.headers['content-security-policy']];
+        if (mode === CspMode.ReportOnly) {
+          policies.push(
+            response.headers['content-security-policy-report-only'],
+          );
+        }
+        for (const policy of policies) {
+          expect(policy.split(';')).toContain("img-src 'self' data: blob:");
         }
       }
     },
@@ -346,6 +380,37 @@ describe('static assets serving', () => {
       .expect(404);
 
     expect(response.text).not.toBe(CHAT_INDEX_HTML);
+  });
+
+  it.each(['/crossdomain.xml', '/robots.txt', '/sitemap.xml', '/a/b/file.pdf'])(
+    'returns 404 instead of index.html for the missing file %s without an HTML Accept',
+    async (path) => {
+      const response = await request(app.getHttpServer())
+        .get(path)
+        .set('Accept', '*/*')
+        .expect(404);
+
+      expect(response.text).not.toBe(CHAT_INDEX_HTML);
+    },
+  );
+
+  it('keeps the SPA fallback for a browser navigation to a path with a dot', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/conversations/report.v2')
+      .set(
+        'Accept',
+        'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      )
+      .expect(200);
+
+    expect(response.text).toContain('<html');
+  });
+
+  it('keeps the SPA fallback for a client-side route without an extension', async () => {
+    await request(app.getHttpServer())
+      .get('/conversations/thread-1')
+      .set('Accept', '*/*')
+      .expect(200);
   });
 
   it('returns 404 instead of the sandbox index.html for a missing overlay sandbox asset', async () => {

@@ -56,9 +56,7 @@ export interface ResponsesApiRequestBody {
    * DIAL app `configuration_value` passthrough, mirroring the Chat
    * Completions `custom_fields.configuration` shape verbatim
    * (`ConversationStreamingService.streamCompletion`). Untested against
-   * Core's Responses endpoint — see the "Deep Research" entry in
-   * `openspec/changes/archive/2026-09-26-extend-responses-api-capabilities/proposal.md` once
-   * live-tested.
+   * Core's Responses endpoint — verify it live before relying on it.
    */
   custom_fields?: { configuration: Record<string, unknown> };
 }
@@ -67,8 +65,8 @@ export interface ResponsesApiRequestBody {
  * Runtime guard for `Conversation.maxOutputTokens` at the point it crosses
  * from persisted Chat data into the outbound Responses wire request. A bare
  * TypeScript type is not enough here — the persisted value may come from an
- * untrusted import/save payload that was never nested-validated (see
- * `openspec/changes/archive/2026-08-06-support-responses-generation-parameters/design.md` Decision 4) — so this checks the actual runtime value: a
+ * untrusted import/save payload that was never nested-validated — so this
+ * checks the actual runtime value: a
  * positive, finite integer within `Number.isSafeInteger` range. Anything
  * else (absent, `null`, `0`, negative, fractional, `NaN`, `Infinity`, or an
  * unsafe integer) must be omitted rather than forwarded.

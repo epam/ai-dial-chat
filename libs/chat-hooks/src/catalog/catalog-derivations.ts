@@ -83,9 +83,7 @@ export const filterHiddenOwnedItems = (
 ): CatalogItem[] =>
   hideOwned ? items.filter((item) => !item.isMyApp) : [...items];
 
-/**
- * Returns items marked as a user favorite that are not hidden, in original order.
- */
+/** Returns items marked as a user favorite that are not hidden, in original order. */
 export const deriveFavoriteItems = (
   items: readonly CatalogItem[],
 ): CatalogItem[] =>

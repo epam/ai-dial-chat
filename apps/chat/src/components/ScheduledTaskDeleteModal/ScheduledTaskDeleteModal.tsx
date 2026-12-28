@@ -21,8 +21,10 @@ interface Props {
   onClose: () => void;
 }
 
-/* The consequences list per design, minus the shared-configurations and
- * users-lose-access rows removed at product request. */
+/*
+ * The consequences list per design, minus the shared-configurations and
+ * users-lose-access rows removed at product request.
+ */
 const DELETE_CONSEQUENCE_KEYS = [
   ScheduledTasksI18nKeys.DetailDeleteConsequenceConversationsAccessible,
   BasicI18nKeys.ConsequenceCannotBeUndone,
@@ -61,8 +63,10 @@ const ScheduledTaskDeleteModal: FC<Props> = ({
       confirmLabel={t(ButtonsI18nKeys.Delete)}
       pendingLabel={t(BasicI18nKeys.DeletingStatus)}
       isDeleting={isDeleting}
-      /* The design's 440px cap — see ScheduledTaskDeleteModal.module.scss
-       * for why this is a stylesheet rule and not a max-w-* className. */
+      /*
+       * The design's 440px cap — see ScheduledTaskDeleteModal.module.scss
+       * for why this is a stylesheet rule and not a max-w-* className.
+       */
       styles={{ popupClassName: styles.modal }}
       onConfirm={onConfirm}
       onClose={onClose}

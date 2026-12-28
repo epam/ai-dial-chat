@@ -8,11 +8,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
-import type {
-  NextFunction,
-  Request as ExpressRequest,
-  Response as ExpressResponse,
-} from 'express';
+import type { NextFunction, Response as ExpressResponse } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeatureFlagsService } from '../../app-config/feature-flags/feature-flags.service';
@@ -22,6 +18,7 @@ import { generationCredentialsTestProvider } from '../../auth/credentials/tests/
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DeploymentsService } from '../../deployments/deployments.service';
 import { DialClientService } from '../../dial/dial-client.service';
+import type { HttpRequest } from '../../http';
 import { ConversationReadStateService } from '../../scheduled-task-unread/conversation-read-state.service';
 import { ScheduledTaskUnreadService } from '../../scheduled-task-unread/scheduled-task-unread.service';
 import { UserConfigService } from '../../user-config/user-config.service';
@@ -125,13 +122,11 @@ describe('ConversationController (integration)', () => {
     }).compile();
 
     app = module.createNestApplication();
-    app.use(
-      (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
-        req.user = TEST_USER;
-        req.authSource = AuthSource.Cookie;
-        next();
-      },
-    );
+    app.use((req: HttpRequest, _res: ExpressResponse, next: NextFunction) => {
+      req.user = TEST_USER;
+      req.authSource = AuthSource.Cookie;
+      next();
+    });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -210,7 +205,7 @@ describe('ConversationController (integration)', () => {
 
     const realApp = realModule.createNestApplication();
     realApp.use(
-      (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
+      (req: HttpRequest, _res: ExpressResponse, next: NextFunction) => {
         req.user = TEST_USER;
         req.authSource = AuthSource.Cookie;
         next();
@@ -1250,7 +1245,7 @@ describe('ConversationController (integration)', () => {
 
       const conflictApp = module.createNestApplication();
       conflictApp.use(
-        (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
+        (req: HttpRequest, _res: ExpressResponse, next: NextFunction) => {
           req.user = TEST_USER;
           req.authSource = AuthSource.Cookie;
           next();

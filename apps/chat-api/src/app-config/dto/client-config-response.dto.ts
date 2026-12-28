@@ -14,9 +14,11 @@ import { CelebrationDeliveryDto } from './celebration-delivery.dto';
 import { CustomVisualizerDto } from './custom-visualizer.dto';
 import { OnboardingHintDto } from './onboarding-hint.dto';
 
-/* ApplicationVisualizerDto is reachable only through an additionalProperties
+/*
+ * ApplicationVisualizerDto is reachable only through an additionalProperties
  * $ref, which Swagger does not follow when collecting schemas, so the model
- * has to be registered explicitly or the reference dangles. */
+ * has to be registered explicitly or the reference dangles.
+ */
 @ApiExtraModels(ApplicationVisualizerDto)
 export class ClientConfigDto {
   @ApiPropertyOptional({
@@ -51,6 +53,16 @@ export class ClientConfigDto {
     example: 100,
   })
   projectContextMaxFiles?: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 1,
+    maximum: 100000,
+    description:
+      'Maximum Unicode code points in project instructions for saving and refinement.',
+    example: 32000,
+  })
+  projectInstructionsMaxLength?: number;
 
   @ApiPropertyOptional({
     type: Number,
@@ -366,14 +378,14 @@ export class ClientConfigDto {
   @ApiProperty({
     description:
       'Maximum size in bytes of one project context file. Sourced from PROJECT_CONTEXT_FILE_MAX_BYTES, which POST /api/v1/projects enforces.',
-    example: 1048576,
+    example: 5242880,
   })
   projectContextFileMaxBytes!: number;
 
   @ApiProperty({
     description:
       "Maximum combined size in bytes of a project's context files. Sourced from PROJECT_CONTEXT_TOTAL_MAX_BYTES, which POST /api/v1/projects enforces.",
-    example: 10485760,
+    example: 66060288,
   })
   projectContextTotalMaxBytes!: number;
 
