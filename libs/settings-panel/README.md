@@ -290,7 +290,7 @@ for a read-only row. On a phone each row stacks the label above the value; on de
 
 `styles.colors` (`BudgetAssignmentsColors`) takes `titleColor` (`--text-primary`, heading and row labels),
 `valueColor` (`--text-primary`) and `costObjectColor` (`--text-secondary`) for the budget text,
-`rowDivider` (`--stroke-tertiary`) and `selectorOpenBackground` (`--bg-accent-primary-alpha`).
+`rowDivider` (`--stroke-tertiary`) and `selectorOpenBackground` (`--bg-accent-primary-alpha`, the selector tint under the pointer, on keyboard focus and while its list is open).
 `styles.typography` (`BudgetAssignmentsTypography`) takes `headingClassName` (`'dial-h3-text'`),
 `rowLabelClassName` (`'dial-small-text'`), `valueClassName` (`'dial-small-text'`) and `costObjectClassName`
 (`'dial-small-text'`).
@@ -346,7 +346,7 @@ renders between the header and the rows in either mode, so the host puts its acc
 `styles.colors` (`TaskBudgetListColors`) takes `titleColor` (`--text-primary`), `counterColor`
 (`--text-secondary`), `taskNameColor` and `valueColor` (`--text-primary`), `costObjectColor`
 (`--text-secondary`), `rowDivider` (`--stroke-tertiary`), `rowHoverBackground` (`--bg-layer-base`) and
-`selectorOpenBackground` (`--bg-accent-primary-alpha`). `styles.typography` (`TaskBudgetListTypography`) takes
+`selectorOpenBackground` (`--bg-accent-primary-alpha`, the selector tint under the pointer, on keyboard focus and while its list is open). `styles.typography` (`TaskBudgetListTypography`) takes
 `titleClassName` (`'dial-h3-text'`) and `counterClassName`, `taskNameClassName`, `valueClassName` and
 `costObjectClassName` (all `'dial-small-text'`).
 

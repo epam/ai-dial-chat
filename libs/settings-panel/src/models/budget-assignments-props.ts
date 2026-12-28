@@ -45,7 +45,7 @@ export interface BudgetAssignmentsColors {
   costObjectColor?: string;
   /** Divider under each row. Fallback: `--stroke-tertiary`. */
   rowDivider?: string;
-  /** Background of a selector under the pointer or while its list is open. Fallback: `--bg-accent-primary-alpha`. */
+  /** Background of a selector under the pointer, on keyboard focus or while its list is open. Fallback: `--bg-accent-primary-alpha`. */
   selectorOpenBackground?: string;
 }
 

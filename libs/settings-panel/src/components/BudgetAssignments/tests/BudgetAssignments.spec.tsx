@@ -291,6 +291,14 @@ describe('BudgetAssignments', () => {
       expect(row.classList.contains('desktop:gap-4')).toBe(true);
     });
 
+    it('keeps a row at least 56px tall on desktop without vertical padding', () => {
+      renderAssignments();
+
+      const row = getRow('Chats');
+      expect(row.classList.contains('desktop:min-h-14')).toBe(true);
+      expect(row.classList.contains('desktop:py-0')).toBe(true);
+    });
+
     it('uses logical classes only', () => {
       const { container } = renderAssignments({
         chats: { value: 'PRJ/team-a', isReadOnly: true },

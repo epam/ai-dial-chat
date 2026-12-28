@@ -2,8 +2,17 @@
  * A borderless trigger: the kit field's border, fill and shadow are cleared, and hover or an open list
  * tints the trigger instead of drawing a border. The kit sets the hover border with
  * `.dial-kit-input:not(:disabled):hover`, so the hover rule below repeats `:not(:disabled)` to outrank it.
- * The kit's focus outline stays for keyboard focus and is dropped for pointer focus.
+ * The kit's focus outline stays for keyboard focus and is dropped for pointer focus; keyboard focus
+ * also gets the tint, so it is never weaker than hover. The hover tint is limited to hover-capable
+ * devices so a tap does not leave it stuck.
  */
+@mixin tinted {
+  background: var(
+    --sp-budget-select-open,
+    var(--bg-accent-primary-alpha, #5976e91a)
+  );
+}
+
 .selector.selector {
   background: transparent;
   box-shadow: none;
@@ -19,16 +28,14 @@
     outline: none;
   }
 
-  &:hover,
-  &:has([aria-expanded='true']) {
-    background: var(
-      --sp-budget-select-open,
-      var(--bg-accent-primary-alpha, #5976e91a)
-    );
+  &:has([aria-expanded='true']),
+  &:has(:focus-visible) {
+    @include tinted;
   }
-}
 
-/* The open option list uses the design's 12px corners instead of the kit's default. */
-.list.list {
-  border-radius: 12px;
+  @media (hover: hover) {
+    &:hover {
+      @include tinted;
+    }
+  }
 }

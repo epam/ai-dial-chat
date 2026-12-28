@@ -8,7 +8,7 @@ import { useMemo, type FC } from 'react';
 import type { BudgetSelectProps } from '../../models/budget-select-props';
 import styles from './BudgetSelect.module.scss';
 
-/** A borderless selector of the user's budgets (its border shows on hover), with an optional leading Default option. */
+/** A borderless selector of the user's budgets (hover and an open list tint it), with an optional leading Default option. */
 export const BudgetSelect: FC<BudgetSelectProps> = ({
   ariaLabel,
   options,
@@ -50,7 +50,6 @@ export const BudgetSelect: FC<BudgetSelectProps> = ({
       onChange={(next) => onChange(toBudgetId(next as string))}
       className={className ?? 'w-auto min-w-0'}
       fieldClassName={styles.selector}
-      listClassName={styles.list}
     />
   );
 };
