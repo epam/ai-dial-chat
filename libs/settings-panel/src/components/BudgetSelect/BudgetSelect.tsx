@@ -50,6 +50,7 @@ export const BudgetSelect: FC<BudgetSelectProps> = ({
       onChange={(next) => onChange(toBudgetId(next as string))}
       className={className ?? 'w-auto min-w-0'}
       fieldClassName={styles.selector}
+      listClassName={styles.list}
     />
   );
 };

@@ -1,21 +1,34 @@
 /*
- * A borderless trigger at rest: the kit field's border, fill and shadow are cleared and the open list
- * tints the trigger. The border is cleared only while the pointer is away, so the kit's own hover border
- * shows. The doubled class keeps this ahead of the field's own utilities.
+ * A borderless trigger: the kit field's border, fill and shadow are cleared, and hover or an open list
+ * tints the trigger instead of drawing a border. The kit sets the hover border with
+ * `.dial-kit-input:not(:disabled):hover`, so the hover rule below repeats `:not(:disabled)` to outrank it.
+ * The kit's focus outline stays for keyboard focus and is dropped for pointer focus.
  */
 .selector.selector {
   background: transparent;
   box-shadow: none;
+  border-radius: 120px;
+  border-color: transparent;
   padding-inline: 0.5rem;
 
-  &:not(:hover) {
+  &:not(:disabled):hover {
     border-color: transparent;
   }
 
+  &:is(:focus-within, :active):not(:has(:focus-visible)) {
+    outline: none;
+  }
+
+  &:hover,
   &:has([aria-expanded='true']) {
     background: var(
       --sp-budget-select-open,
       var(--bg-accent-primary-alpha, #5976e91a)
     );
   }
+}
+
+/* The open option list uses the design's 12px corners instead of the kit's default. */
+.list.list {
+  border-radius: 12px;
 }

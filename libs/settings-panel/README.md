@@ -275,7 +275,7 @@ const options: BudgetOption[] = [
 ```
 
 The component renders `labels.title` as an `<h3>` and one row per assignment (`role="group"` named by its row
-label). A row shows a borderless selector (the kit `Select`, standard size; the kit's hover border shows) whose first option is Default
+label). A row shows a borderless selector (the kit `Select`, standard size; hover and an open list tint it, no border is drawn) whose first option is Default
 (`labels.defaultOptionPrefix` + the `defaultBudget` title and cost object in secondary text +
 `labels.defaultOptionSuffix`, or `labels.defaultOptionNone` when `defaultBudget` is omitted), then `options` in the
 given order, each as the tinted package icon, the title and the cost object in secondary text. A `value` of `null`

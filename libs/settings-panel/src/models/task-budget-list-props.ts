@@ -57,7 +57,7 @@ export interface TaskBudgetListColors {
   rowDivider?: string;
   /** Background of a row under the pointer or holding focus. Fallback: `--bg-layer-base`. */
   rowHoverBackground?: string;
-  /** Background of a selector while its list is open. Fallback: `--bg-accent-primary-alpha`. */
+  /** Background of a selector under the pointer or while its list is open. Fallback: `--bg-accent-primary-alpha`. */
   selectorOpenBackground?: string;
 }
 

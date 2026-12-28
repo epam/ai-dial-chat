@@ -71,7 +71,7 @@ const AssignmentRow: FC<RowProps> = ({
       role="group"
       aria-labelledby={labelId}
       className={mergeClasses(
-        'flex min-w-0 flex-col gap-2 border-b px-3 py-3 desktop:flex-row desktop:items-center desktop:gap-4',
+        'flex min-w-0 flex-col gap-2 border-b px-3 py-3 desktop:min-h-14 desktop:flex-row desktop:items-center desktop:gap-4 desktop:py-0',
         styles.row,
         BUDGET_ASSIGNMENTS_CLASS.assignmentRow,
       )}
