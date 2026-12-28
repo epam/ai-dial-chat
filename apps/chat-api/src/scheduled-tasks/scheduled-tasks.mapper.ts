@@ -38,7 +38,6 @@ interface UpstreamScheduleTrigger {
 /** DIAL-specific run settings the Scheduler keeps under `properties.dial`. */
 interface UpstreamDialProperties {
   budget: string | null;
-  create_conversation: true;
   [key: string]: unknown;
 }
 
@@ -216,8 +215,10 @@ const withoutBudgetHeader = (
 
 /**
  * Builds the budget-related `properties` fields of a Scheduler write: `dial`
- * with the budget, the deprecated top-level `create_conversation` and
- * `extra_headers`. An explicit budget is also written as `X-DIAL-BUDGET`, which
+ * with the budget, the top-level `create_conversation` and `extra_headers`.
+ * `dial` carries only `budget`, because the Scheduler rejects any other key in
+ * it (422 `extra_forbidden`); `create_conversation` lives at the top level of
+ * `properties`. An explicit budget is also written as `X-DIAL-BUDGET`, which
  * the current Scheduler forwards; Default carries no such header.
  * @param budget - explicit budget id, or `null` to follow Default
  * @param storedDial - stored `properties.dial`, whose other keys are kept
@@ -235,7 +236,6 @@ export const buildBudgetProperties = (
   dial: {
     ...(isRecord(storedDial) ? storedDial : {}),
     budget,
-    create_conversation: true,
   },
   extra_headers: {
     ...withoutBudgetHeader(otherHeaders),

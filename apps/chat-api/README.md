@@ -74,8 +74,8 @@ has none, ignore the body `properties.dial.budget`, and the two routes below ans
 is kept in both modes.
 
 Two routes, declared before the `:scheduleId` routes, both `Cache-Control: private, no-store`. A task's budget is
-stored in its schedule as `properties.dial = { budget, create_conversation: true }` (`budget` is a budget id, or
-`null` for Default) next to the deprecated `properties.create_conversation: true`. An explicit budget is also written
+stored in its schedule as `properties.dial = { budget }` (`budget` is a budget id, or `null` for Default; DIAL Scheduler
+refuses any other key in `dial` with `422`) next to the top-level `properties.create_conversation: true`. An explicit budget is also written
 as `properties.extra_headers["X-DIAL-BUDGET"]`, which the current DIAL Scheduler forwards; Default writes no such
 header and leaves the choice to the Scheduler, which resolves it per run. The BFF never resolves Default itself, writes
 no budget mark into `metadata` and never rewrites a schedule because a default changed. The write rules are in
