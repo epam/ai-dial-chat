@@ -62,13 +62,13 @@ const explicit = (
   overrides: Partial<FakeSchedule> = {},
 ): FakeSchedule =>
   task(id, {
-    dial: { budget, create_conversation: true },
+    dial: { budget },
     headers: { 'X-DIAL-BUDGET': budget },
     ...overrides,
   });
 
 const dflt = (id: string, overrides: Partial<FakeSchedule> = {}) =>
-  task(id, { dial: { budget: null, create_conversation: true }, ...overrides });
+  task(id, { dial: { budget: null }, ...overrides });
 
 const fired = (id: string): FakeSchedule => ({
   id,
@@ -485,7 +485,6 @@ describe('ScheduledTaskBudgetsService: save', () => {
     const sent = sentBodyOf(scheduler, 'sched_2');
     expect(sent.properties.dial).toEqual({
       budget: 'PRJ/team-a',
-      create_conversation: true,
     });
     expect(sent.properties.create_conversation).toBe(true);
     expect(sent.properties.extra_headers).toEqual({
@@ -561,7 +560,6 @@ describe('ScheduledTaskBudgetsService: save', () => {
           properties: { url: 'http://legacy/chat', unmodelled: { a: 1 } },
           dial: {
             budget: 'ORG/personal',
-            create_conversation: true,
             future: 'kept',
           },
         }),
@@ -585,7 +583,6 @@ describe('ScheduledTaskBudgetsService: save', () => {
         create_conversation: true,
         dial: {
           budget: 'PRJ/team-a',
-          create_conversation: true,
           future: 'kept',
         },
         retry: { attempts: 3 },

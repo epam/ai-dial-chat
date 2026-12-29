@@ -130,7 +130,6 @@ describe('scheduled task routes: task budget (integration)', () => {
     const { body, headers } = upstreamCall('POST');
     expect(body.properties.dial).toEqual({
       budget: 'PRJ/team-a',
-      create_conversation: true,
     });
     expect(body.properties.extra_headers).toEqual({
       'X-DIAL-BUDGET': 'PRJ/team-a',
@@ -170,7 +169,6 @@ describe('scheduled task routes: task budget (integration)', () => {
       const { properties } = JSON.parse((init as RequestInit).body as string);
       expect(properties.dial).toEqual({
         budget: null,
-        create_conversation: true,
       });
       expect(properties.extra_headers).toEqual({});
     });

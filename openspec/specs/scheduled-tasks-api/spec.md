@@ -180,8 +180,8 @@ The service SHALL build the upstream body server-side with `service_id` set from
 
 - `target_type: "chat_completion"`
 - `api_version`: `DialClientService.dialApiVersion` (the same value `ChatService.sendCompletion` sends as `api-version`, backed by `DIAL_API_VERSION`, defaulting to `2024-10-21`)
-- `create_conversation: true` — required for the Scheduler run to create a conversation under the reserved `.scheduler/{scheduleId}/{runId}/` path; kept for the current DIAL Scheduler although the planned one reads `dial.create_conversation`
-- with `features.scheduledTaskBudgetsEnabled` on: `dial`: `{ "budget": <budget id or null>, "create_conversation": true }`, and `extra_headers`: `{ "X-DIAL-BUDGET": "<budget>" }` when the task has an explicit budget, otherwise `{}`; the value comes from the request body's `properties.dial.budget` field, never from an incoming `X-DIAL-BUDGET` request header, which the route then ignores (see "Scheduled task budget is a body field written to properties.dial")
+- `create_conversation: true` — required for the Scheduler run to create a conversation under the reserved `.scheduler/{scheduleId}/{runId}/` path; a top-level field of `properties`, never part of `dial`: the Scheduler's `properties.dial` accepts only `budget` and refuses any other key with `422` (`extra_forbidden`)
+- with `features.scheduledTaskBudgetsEnabled` on: `dial`: `{ "budget": <budget id or null> }`, and `extra_headers`: `{ "X-DIAL-BUDGET": "<budget>" }` when the task has an explicit budget, otherwise `{}`; the value comes from the request body's `properties.dial.budget` field, never from an incoming `X-DIAL-BUDGET` request header, which the route then ignores (see "Scheduled task budget is a body field written to properties.dial")
 - with `features.scheduledTaskBudgetsEnabled` off: no `dial`, and `extra_headers`: `{ "X-DIAL-BUDGET": "<budget>" }` when the create request carried a valid `X-DIAL-BUDGET` header (capability `user-budget-header-forwarding`), otherwise `{}`, as before this change: a snapshot of the Chats budget at save time
 - `retry: null` — fixed
 - `timeout: null` — fixed
@@ -197,7 +197,7 @@ and a top-level `description` field (mapped 1:1, never merged into `properties` 
 #### Scenario: Upstream properties include the fixed Scheduler call fields
 
 - **WHEN** a valid create request without `properties` and without an `X-DIAL-BUDGET` header is submitted
-- **THEN** the upstream request body's `properties` includes `create_conversation: true`, `extra_headers: {}`, `retry: null`, and `timeout: null`, and `properties.payload` contains `stream: true`, `messages`, and `model`; `properties` itself has no `stream` key, and the body has no `metadata`; `properties.dial` is `{ "budget": null, "create_conversation": true }` with `features.scheduledTaskBudgetsEnabled` on and absent with it off
+- **THEN** the upstream request body's `properties` includes `create_conversation: true`, `extra_headers: {}`, `retry: null`, and `timeout: null`, and `properties.payload` contains `stream: true`, `messages`, and `model`; `properties` itself has no `stream` key, and the body has no `metadata`; `properties.dial` is `{ "budget": null }` with `features.scheduledTaskBudgetsEnabled` on and absent with it off
 
 #### Scenario: Picked package is stored in extra_headers
 
@@ -212,7 +212,7 @@ and a top-level `description` field (mapped 1:1, never merged into `properties` 
 #### Scenario: Body budget is stored with the flag on
 
 - **WHEN** `features.scheduledTaskBudgetsEnabled` is on and a valid create request carries the header `X-DIAL-BUDGET: ORG/personal` and the body `"properties": { "dial": { "budget": "PRJ/team-a" } }`, a budget the user holds
-- **THEN** the upstream request body's `properties.dial` is `{ "budget": "PRJ/team-a", "create_conversation": true }` and its `properties.extra_headers` is `{ "X-DIAL-BUDGET": "PRJ/team-a" }`, taken from the body
+- **THEN** the upstream request body's `properties.dial` is `{ "budget": "PRJ/team-a" }` and its `properties.extra_headers` is `{ "X-DIAL-BUDGET": "PRJ/team-a" }`, taken from the body
 
 #### Scenario: Upstream properties carry no url
 
@@ -275,6 +275,11 @@ Skill-bearing requests SHALL additionally meet the server capability-validation 
 
 - **WHEN** a create body carries `"budget": "PRJ/team-a"` at the top level, `"properties": { "dial": null }` or `"properties": { "dial": {} }`
 - **THEN** the response is `400` and neither DIAL Core nor DIAL Scheduler is called
+
+#### Scenario: Upstream dial carries only the budget
+
+- **WHEN** a valid create request is submitted with `features.scheduledTaskBudgetsEnabled` on
+- **THEN** the keys of the upstream request body's `properties.dial` are exactly `budget`, and `create_conversation` appears only as `properties.create_conversation`
 
 ### Requirement: Get scheduled task by id
 
@@ -483,7 +488,7 @@ It SHALL proxy `PUT {DIAL_CORE_URL}/v1/deployments/applications/{SCHEDULER_APP_I
 #### Scenario: Update keeps a legacy header budget with the flag on
 
 - **WHEN** `features.scheduledTaskBudgetsEnabled` is on, a legacy task has no `properties.dial`, holds `{ "X-DIAL-BUDGET": "PRJ/team-a" }` and `metadata` `{ "other": "x" }`, and an update body omits `properties`
-- **THEN** the upstream `PUT` body has `properties.dial` `{ "budget": "PRJ/team-a", "create_conversation": true }`, `properties.extra_headers` still `{ "X-DIAL-BUDGET": "PRJ/team-a" }` and `metadata` still `{ "other": "x" }`, and the BFF reads no DIAL Core budgets; a task that has neither `dial` nor the header is written with `properties.dial.budget: null` and `extra_headers: {}`
+- **THEN** the upstream `PUT` body has `properties.dial` `{ "budget": "PRJ/team-a" }`, `properties.extra_headers` still `{ "X-DIAL-BUDGET": "PRJ/team-a" }` and `metadata` still `{ "other": "x" }`, and the BFF reads no DIAL Core budgets; a task that has neither `dial` nor the header is written with `properties.dial.budget: null` and `extra_headers: {}`
 
 #### Scenario: Update switches an explicit budget to Default
 
@@ -1433,8 +1438,8 @@ Only when the body names an explicit budget SHALL the BFF check it with `UserBud
 
 Every schedule the BFF writes (create, update, per-task save) SHALL carry:
 
-- `properties.dial`: `{ "budget": "<id>", "create_conversation": true }` for an explicit budget, `{ "budget": null, "create_conversation": true }` for Default;
-- `properties.create_conversation: true` (deprecated, kept for the current DIAL Scheduler);
+- `properties.dial`: `{ "budget": "<id>" }` for an explicit budget, `{ "budget": null }` for Default;
+- `properties.create_conversation: true` (a top-level field of `properties`, never part of `dial`, which accepts only `budget`);
 - for an explicit budget, `properties.extra_headers["X-DIAL-BUDGET"]` with the same id, so the current DIAL Scheduler, which ignores `properties.dial`, still charges the run to it;
 - for Default, no `X-DIAL-BUDGET` entry in `properties.extra_headers`; an entry already stored under any letter case is removed.
 
@@ -1448,7 +1453,7 @@ The BFF SHALL NOT resolve the Scheduled tasks default itself, SHALL NOT write a 
 #### Scenario: Default written as null without a header
 
 - **WHEN** a create body has `"properties": { "dial": { "budget": null } }`
-- **THEN** the schedule is written with `properties.dial` `{ "budget": null, "create_conversation": true }`, `properties.create_conversation: true` and `properties.extra_headers: {}`, and DIAL Core budgets are not read
+- **THEN** the schedule is written with `properties.dial` `{ "budget": null }`, `properties.create_conversation: true` and `properties.extra_headers: {}`, and DIAL Core budgets are not read
 
 #### Scenario: Default does not depend on DIAL Core
 
@@ -1490,7 +1495,7 @@ The user-config budgets (`chat.budget`, `scheduler.budget`, `PATCH /api/v1/user-
 #### Scenario: Flag on writes properties.dial
 
 - **WHEN** the flag is on and the same request is sent
-- **THEN** the upstream body's `properties.dial` is `{ "budget": null, "create_conversation": true }` and `properties.extra_headers` is `{}`
+- **THEN** the upstream body's `properties.dial` is `{ "budget": null }` and `properties.extra_headers` is `{}`
 
 #### Scenario: Per-task routes are closed with the flag off
 
@@ -1515,12 +1520,12 @@ List items carry no `properties`, so list responses SHALL omit `properties`. The
 
 #### Scenario: Explicit budget on GET
 
-- **WHEN** the upstream GET response has `properties.dial` `{ "budget": "PRJ/team-a", "create_conversation": true }` and `properties.extra_headers` `{ "X-DIAL-BUDGET": "PRJ/team-a" }`
+- **WHEN** the upstream GET response has `properties.dial` `{ "budget": "PRJ/team-a" }` and `properties.extra_headers` `{ "X-DIAL-BUDGET": "PRJ/team-a" }`
 - **THEN** the DTO has `properties: { "dial": { "budget": "PRJ/team-a" } }`
 
 #### Scenario: Default task on GET
 
-- **WHEN** the upstream GET response has `properties.dial` `{ "budget": null, "create_conversation": true }`
+- **WHEN** the upstream GET response has `properties.dial` `{ "budget": null }`
 - **THEN** the DTO has `properties: { "dial": { "budget": null } }`
 
 #### Scenario: Legacy task with a header

@@ -154,7 +154,7 @@ describe('toUpstreamSchedulePayload', () => {
         target_type: 'chat_completion',
         api_version: DIAL_API_VERSION,
         create_conversation: true,
-        dial: { budget: null, create_conversation: true },
+        dial: { budget: null },
         extra_headers: {},
         retry: null,
         timeout: null,
@@ -192,7 +192,6 @@ describe('toUpstreamSchedulePayload', () => {
 
       expect(properties.dial).toEqual({
         budget: 'PRJ/team-a',
-        create_conversation: true,
       });
       expect(properties.create_conversation).toBe(true);
       expect(properties.extra_headers).toEqual({
@@ -207,7 +206,6 @@ describe('toUpstreamSchedulePayload', () => {
 
         expect(properties.dial).toEqual({
           budget: null,
-          create_conversation: true,
         });
         expect(properties.extra_headers).toEqual({});
       },
@@ -256,7 +254,6 @@ describe('toUpstreamSchedulePayload', () => {
 
       expect(dial).toEqual({
         budget: 'PRJ/team-a',
-        create_conversation: true,
         retries: 2,
       });
     });
@@ -266,7 +263,6 @@ describe('toUpstreamSchedulePayload', () => {
       (storedDial) => {
         expect(buildBudgetProperties(null, storedDial).dial).toEqual({
           budget: null,
-          create_conversation: true,
         });
       },
     );
@@ -282,7 +278,7 @@ describe('toUpstreamSchedulePayload', () => {
 
     it('reads an explicit dial budget', () => {
       const upstream = detail({
-        dial: { budget: 'PRJ/team-a', create_conversation: true },
+        dial: { budget: 'PRJ/team-a' },
         extra_headers: { 'X-DIAL-BUDGET': 'PRJ/team-a' },
       });
 

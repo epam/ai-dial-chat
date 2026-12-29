@@ -649,7 +649,7 @@ describe('ScheduledTasksService', () => {
     expect(sentBody.service_id).toBe('my-oauth-service');
     expect(sentBody.properties).toMatchObject({
       create_conversation: true,
-      dial: { budget: null, create_conversation: true },
+      dial: { budget: null },
       extra_headers: {},
       retry: null,
       timeout: null,
@@ -751,7 +751,6 @@ describe('ScheduledTasksService', () => {
         const { body, headers } = sentCall('POST');
         expect(body.properties.dial).toEqual({
           budget: 'PRJ/team-a',
-          create_conversation: true,
         });
         expect(body.properties.create_conversation).toBe(true);
         expect(body.properties.extra_headers).toEqual({
@@ -777,7 +776,6 @@ describe('ScheduledTasksService', () => {
           const { body } = sentCall('POST');
           expect(body.properties.dial).toEqual({
             budget: null,
-            create_conversation: true,
           });
           expect(body.properties.extra_headers).toEqual({});
           expect(body).not.toHaveProperty('metadata');
@@ -839,7 +837,7 @@ describe('ScheduledTasksService', () => {
         metadata: { other: 'x' },
         properties: {
           ...baseSchedule.properties,
-          dial: { budget, create_conversation: true },
+          dial: { budget },
           extra_headers: { 'X-DIAL-BUDGET': budget },
         },
       });
@@ -870,7 +868,6 @@ describe('ScheduledTasksService', () => {
               ...baseSchedule.properties,
               dial: {
                 budget: 'ORG/personal',
-                create_conversation: true,
                 future_key: 'kept',
               },
               extra_headers: {
@@ -889,7 +886,6 @@ describe('ScheduledTasksService', () => {
         const { properties } = sentCall('PUT').body;
         expect(properties.dial).toEqual({
           budget: 'PRJ/team-b',
-          create_conversation: true,
           future_key: 'kept',
         });
         expect(properties.extra_headers).toEqual({
@@ -944,7 +940,7 @@ describe('ScheduledTasksService', () => {
           stored: {
             properties: {
               ...baseSchedule.properties,
-              dial: { budget: null, create_conversation: true },
+              dial: { budget: null },
             },
           },
         });
@@ -984,7 +980,6 @@ describe('ScheduledTasksService', () => {
           const { body } = sentCall('PUT');
           expect(body.properties.dial).toEqual({
             budget: 'PRJ/team-a',
-            create_conversation: true,
           });
           expect(body.properties.extra_headers).toEqual({
             'X-DIAL-BUDGET': 'PRJ/team-a',
