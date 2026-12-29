@@ -38,41 +38,9 @@ widgets.
 - **WHEN** an assistant attachment has type `text/html` or `text/html;profile=mcp-app`
 - **THEN** it is not an inline HTML widget
 
-### Requirement: Inline HTML widgets are behind an off-by-default feature flag
-
-`chat-api` SHALL accept an optional boolean environment variable
-`INLINE_HTML_WIDGETS_ENABLED` on its client-UI environment class
-(`apps/chat-api/src/config/env/client-ui.env.ts`), default `false`, parsed
-fail-closed as `ALLOW_VISUALIZER_SEND_MESSAGES` is: only `true`, `1` or `yes`
-(trimmed, case-insensitive) enable it; any other value leaves it off. The config registry
-(`apps/chat-api/src/app-config/config-registry/config-registry.constants.ts`)
-SHALL expose it as `features.inlineHtmlWidgets`: type `feature`, boolean,
-visibility `client`, default `false`, managed as local-only for security policy.
-It is not part of `ENABLED_FEATURES` / `ENABLED_FEATURES_ROLES` and has no
-per-role setting.
-
-Only `apps/chat` SHALL read the flag, through `useFeatureFlag('inlineHtmlWidgets')`.
-When it is `false`, the chat SHALL render inline-widget attachments exactly as
-other `text/html` attachments.
-
-#### Scenario: Flag unset
-
-- **WHEN** `INLINE_HTML_WIDGETS_ENABLED` is not set
-- **THEN** `features.inlineHtmlWidgets` is `false` in the client config and no inline widget is rendered
-
-#### Scenario: Flag set
-
-- **WHEN** `INLINE_HTML_WIDGETS_ENABLED=true`
-- **THEN** `features.inlineHtmlWidgets` is `true` in the client config
-
-#### Scenario: Unrecognised value stays off
-
-- **WHEN** `INLINE_HTML_WIDGETS_ENABLED=maybe`
-- **THEN** `features.inlineHtmlWidgets` is `false`
-
 ### Requirement: Inline widgets render in the finished assistant message
 
-When the flag is on, the chat SHALL render each inline-widget attachment of an
+The chat SHALL render each inline-widget attachment of an
 assistant message inside that message's bubble, below the message text and
 after the MCP App inline preview, one widget per attachment in attachment
 order. A widget SHALL NOT be rendered while the message is still streaming; the
@@ -85,11 +53,11 @@ State ownership: `useInlineHtmlWidgets`
 (`apps/chat/src/hooks/conversation/useInlineHtmlWidgets.ts`) decides which
 attachments render as widgets; the lib function `partitionInlineHtmlWidgets`
 (`libs/chat-hooks`) splits a message's display attachments and has no knowledge
-of the flag.
+of message state.
 
 #### Scenario: Widget appears after the message finishes
 
-- **WHEN** the flag is on and an assistant message with a `dial-inline` attachment is streaming
+- **WHEN** an assistant message with a `dial-inline` attachment is streaming
 - **THEN** no widget is shown for it while streaming
 - **AND** the widget appears when the message finishes
 
@@ -276,8 +244,7 @@ class names, CSS variables, appearance and behavior.
 
 Libraries SHALL receive host knowledge only through props: `HtmlInlinePreview`
 takes the bootstrap URL, a `loadHtml` resolver and `onOpenInCanvas` /
-`onDownload` / `onUnavailable` callbacks, and never builds an `/api` path or
-reads the flag. The object and function props the app passes to these memoized
+`onDownload` / `onUnavailable` callbacks, and never builds an `/api` path. The object and function props the app passes to these memoized
 components SHALL be memoized.
 
 #### Scenario: Existing previews unchanged
@@ -288,8 +255,8 @@ components SHALL be memoized.
 
 #### Scenario: Lib stays host-agnostic
 
-- **WHEN** the `libs/attachment-canvas` and `libs/chat-hooks` sources are searched for `/api/` and for `inlineHtmlWidgets`
-- **THEN** neither the inline widget code nor `partitionInlineHtmlWidgets` contains them
+- **WHEN** the `libs/attachment-canvas` and `libs/chat-hooks` sources are searched for `/api/`
+- **THEN** neither the inline widget code nor `partitionInlineHtmlWidgets` contains it
 
 ### Requirement: Agent authors have a documented contract
 
@@ -299,11 +266,12 @@ file) or `data` (base-64 encoded text), the 1 MiB limit (1,048,576 characters af
 inline scripts and styles only, `https:` images, styles and fonts allowed), the
 height limits (including that viewport units such as `100vh`, and `height: 100%`
 on the root, make the widget follow the frame instead of its content, so authors
-should avoid them), and that the operator must set `INLINE_HTML_WIDGETS_ENABLED=true`.
-It lives in a new `docs/inline-html-widgets.md`, linked from
-`apps/chat-api/README.md` next to the variable and from `docs/architecture.md`.
+should avoid them).
+It lives in `docs/inline-html-widgets.md`, linked from `docs/README.md` and
+`docs/architecture.md`.
 
 #### Scenario: Contract is findable
 
 - **WHEN** an agent author reads `docs/inline-html-widgets.md`
-- **THEN** it describes the `dial-inline` profile, the limits and the flag as listed above
+- **THEN** it describes the `dial-inline` profile and the limits as listed above
+- **AND** it names no environment variable or feature flag
