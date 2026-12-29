@@ -118,10 +118,51 @@ describe('bootstrap document', () => {
     });
 
     expect(write).toHaveBeenCalledExactlyOnceWith(
-      `<p>hi</p>${HTML_PREVIEW_FRAME_SIZE_SCRIPT}`,
+      `<!doctype html><p>hi</p>${HTML_PREVIEW_FRAME_SIZE_SCRIPT}`,
     );
     expect(write.mock.calls[0][0]).not.toContain('must-not-appear');
     expect(write.mock.calls[0][0]).not.toContain('12345');
+  });
+
+  it.each([
+    ['a lowercase doctype', '<!doctype html><p>hi</p>'],
+    ['an uppercase doctype', '<!DOCTYPE html><p>hi</p>'],
+    ['a doctype after leading whitespace', '\n  <!doctype html><p>hi</p>'],
+    [
+      'a legacy doctype',
+      '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN"><p>hi</p>',
+    ],
+  ])('keeps %s when the size is requested', (_name, html) => {
+    const write = runBootstrap({
+      source: 'parent',
+      data: { type: HTML_PREVIEW_FRAME_RENDER_MESSAGE, html, reportSize: true },
+    });
+
+    expect(write).toHaveBeenCalledExactlyOnceWith(
+      `${html}${HTML_PREVIEW_FRAME_SIZE_SCRIPT}`,
+    );
+  });
+
+  it('puts a doctype in front of a document without one when the size is requested', () => {
+    const html = '<html><body>Just one line of text</body></html>';
+    const write = runBootstrap({
+      source: 'parent',
+      data: { type: HTML_PREVIEW_FRAME_RENDER_MESSAGE, html, reportSize: true },
+    });
+
+    expect(write).toHaveBeenCalledExactlyOnceWith(
+      `<!doctype html>${html}${HTML_PREVIEW_FRAME_SIZE_SCRIPT}`,
+    );
+  });
+
+  it('leaves a document without a doctype untouched when no size is requested', () => {
+    const html = '<html><body>canvas preview</body></html>';
+    const write = runBootstrap({
+      source: 'parent',
+      data: { type: HTML_PREVIEW_FRAME_RENDER_MESSAGE, html },
+    });
+
+    expect(write).toHaveBeenCalledExactlyOnceWith(html);
   });
 
   it('ignores a render message that does not come from the parent window', () => {
