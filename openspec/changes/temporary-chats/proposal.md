@@ -16,9 +16,9 @@ Every chat a user starts is saved to their history from the first message, so a 
 A temporary chat is a real DIAL Core conversation kept where no list looks, removed when the user leaves, with anything left over swept later.
 
 - **Entry.** A ghost-icon toggle (main app only, never in the overlay, for every signed-in user) sits in the end cell of the top bar on the home route: `apps/chat/src/components/ChatLayout/ChatLayout.tsx` on desktop, `apps/chat/src/components/Header/Header.tsx` on mobile. While it is on, the welcome greeting is replaced by a "Temporary chat" title and a one-line explanation. The mode is not remembered: the next New chat is a regular one.
-- **Inside the chat.** The chat opens on a dedicated `/temporary` route with no conversation id. The header start slot (`ChatLayoutHeaderSlotContext`, as the project breadcrumb uses it) shows a "Temporary chat" label a banner above the messages (the kit `Notification`, as a section message) says the chat is not saved. A temporary chat has no download or export in this version (see Non-goals). Copy, regenerate, edit and likes work as usual. Agents, toolsets and quick apps can be used; projects and scheduled tasks cannot.
+- **Inside the chat.** The chat opens on a dedicated `/temporary` route with no conversation id. The header start slot (`ChatLayoutHeaderSlotContext`, as the project breadcrumb uses it) shows a "Temporary chat" label and a banner above the messages (the kit `Notification`, as a section message) says the chat is not saved. A temporary chat has no download or export in this version (see Non-goals). Copy, regenerate, edit and likes work as usual. Agents, toolsets and quick apps can be used; projects and scheduled tasks cannot.
 - **Storage.** The conversation lives under `conversations/{bucket}/.temporary/`, and its uploads under `files/{bucket}/.temporary/{sessionId}/`. chat-api leaves both out of the conversation list (which also feeds sidebar search) and of My files, skips LLM naming and unread tracking for them, and the browser keeps no draft and does not remember the agent picked for them.
-- **Ending.** Leaving the chat (New chat, opening another chat, logging out) deletes the conversation, its uploads, and the files its answers generated in the user's `appdata`, with no confirmation. On a page hide the same delete is sent best-effort. Reload or a closed tab ends the chat; whatever was left is swept after the next sign-in once it is older than 24 hours, so a temporary chat open in another tab is not touched.
+- **Ending.** Leaving the chat (New chat, opening another chat, logging out) stops any running answer and deletes the conversation, its uploads, and the files its answers generated in the user's `appdata` that belong to this chat, with no confirmation. Opening Settings or the Catalog does not end it. On a page hide the same delete is sent best-effort. Reload or a closed tab ends the chat; whatever was left is swept after the next sign-in once it is older than 24 hours, so a temporary chat open in another tab is not touched.
 
 Model: `ProjectChatPage` overriding `ConversationDataSourceContext` (`apps/chat/src/pages/ProjectChatPage/ProjectChatPage.tsx`) for a non-default conversation store; `.scheduler` (`SCHEDULER_SEGMENT` in `apps/chat-api/src/conversations/constants/conversation.constants.ts`) for a reserved folder segment; the kit `Notification` for the banner.
 
@@ -62,7 +62,8 @@ Model: `ProjectChatPage` overriding `ConversationDataSourceContext` (`apps/chat/
 - `conversations-api`: create accepts `isTemporary`; new temporary delete and sweep endpoints; the list leaves `.temporary` out.
 - `llm-conversation-naming`: no naming for `.temporary` conversations.
 - `regular-conversation-read-state`: no unread or viewed entries for `.temporary` conversations.
-- `file-list`: My files leaves the `.temporary` root folder out.
+- `file-list`: My files and recursive listings leave `.temporary` out.
+- `file-manager-search`: file search never returns `.temporary` files.
 - `conversation-draft-persistence`: no composer draft for a temporary chat.
 
 ## Acceptance criteria
@@ -72,12 +73,14 @@ All criteria apply to any signed-in user of the main app; there is no environmen
 1. The "Turn on temporary chat" toggle is visible on the home page in the main app and nowhere in the overlay (`libs/chat-overlay` host).
 2. On the home page, pressing "Turn on temporary chat" replaces the greeting with "Temporary chat" and its description; pressing it again restores the greeting. The toggle is not shown inside any chat.
 3. Sending a message in temporary mode opens `/temporary`; the sidebar, sidebar search and the browser URL show no new chat; the header shows "Temporary chat"; a banner above the messages says the chat is not saved. There is no download or export action for it.
-5. A file attached in a temporary chat does not appear in My files; after the user clicks New chat it no longer exists in DIAL Core (`files/{bucket}/.temporary/...` is empty for that session).
-6. After New chat, opening another chat, or Log out, the temporary conversation no longer exists in DIAL Core; no confirmation dialog appears.
-7. A temporary chat is never renamed by the naming model and never appears as unread.
-8. After a reload on `/temporary` the user lands on the home page. A temporary conversation left behind by a closed tab is deleted after the next sign-in once it is older than 24 hours.
-9. The model picked in temporary mode is not remembered as the last-used agent for regular chats.
-10. All new strings are translated keys; the toggle, label and banner render correctly in Arabic (RTL).
+4. A file attached in a temporary chat does not appear in My files, including My files search; after the user clicks New chat it no longer exists in DIAL Core (`files/{bucket}/.temporary/...` is empty for that session).
+5. After New chat, opening another chat, or Log out, the temporary conversation no longer exists in DIAL Core; no confirmation dialog appears. If an answer was still streaming, it is stopped and the conversation does not reappear.
+6. Opening Settings or the Catalog from a temporary chat and pressing the browser Back button returns to the same chat with its messages.
+7. A file attached on the home page in temporary mode is removed when the mode is turned off, and a regular chat started afterwards does not reference it.
+8. A temporary chat is never renamed by the naming model and never appears as unread.
+9. After a reload on `/temporary` the user lands on the home page. A temporary conversation left behind by a closed tab is deleted after the next sign-in once it is older than 24 hours; a chat updated recently, and its files, are kept.
+10. The model picked in temporary mode is not remembered as the last-used agent for regular chats.
+11. All new strings are translated keys; the toggle, label and banner render correctly in Arabic (RTL).
 
 ## Rollback / backward compatibility
 

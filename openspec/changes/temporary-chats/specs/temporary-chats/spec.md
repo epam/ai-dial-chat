@@ -80,15 +80,35 @@ A temporary conversation SHALL NOT appear in the conversation list, sidebar sear
 
 ### Requirement: Leaving a temporary chat deletes it without confirmation
 
-The app SHALL end the active temporary chat by calling `DELETE /api/v1/conversations/temporary` with its path and session id when the user presses New chat, opens another chat or route, or logs out (before the logout request, in `apps/chat/src/hooks/logout/useLogout.ts`). No confirmation dialog SHALL be shown. On `pagehide` the app SHALL send the same request best-effort with `keepalive`. A failed delete SHALL NOT block navigation or logout; the leftovers fall to the sweep.
+The app SHALL end the active temporary chat by calling `DELETE /api/v1/conversations/temporary` with its path and session id when the user reaches the home route (New chat) or a conversation route (another chat, including one started from the Catalog), or logs out (before the logout request, in `apps/chat/src/hooks/logout/useLogout.ts`). Opening any other route, such as Settings or the Catalog, SHALL NOT end the chat. No confirmation dialog SHALL be shown. When temporary mode is turned off, or the user leaves the home route, before any message was sent, the app SHALL delete only the session upload folder (`sessionId` without `path`) and SHALL clear the composer attachments, so a regular chat never references a `.temporary` file. On `pagehide` the app SHALL send the same request best-effort with `keepalive`; when a page is restored from the back-forward cache (`pageshow` with `persisted: true`) the app SHALL navigate to the home route with temporary mode off. Creating the chat SHALL navigate with `replace` and ending it SHALL clear the first message kept in `history.state`. A failed delete SHALL NOT block navigation or logout; the leftovers fall to the sweep.
 
 #### Scenario: New chat deletes
 - **WHEN** the user presses New chat in a temporary chat
 - **THEN** the home route opens immediately, and the temporary conversation and its session uploads no longer exist in DIAL Core
 
+#### Scenario: Settings or Catalog keeps the chat
+- **WHEN** the user opens Settings or the Catalog from a temporary chat and presses the browser Back button
+- **THEN** the same temporary chat is shown with its messages, and nothing was deleted
+
+#### Scenario: Another chat or a Catalog chat ends it
+- **WHEN** the user opens a regular chat from the sidebar, or starts a chat from the Catalog, while a temporary chat is open
+- **THEN** the temporary conversation and its session uploads no longer exist in DIAL Core
+
 #### Scenario: Logout deletes
 - **WHEN** the user logs out from a temporary chat
 - **THEN** the delete request is sent before the logout request
+
+#### Scenario: Leaving during an answer
+- **WHEN** the user presses New chat while the temporary chat's answer is still streaming
+- **THEN** the generation is stopped, and the conversation does not reappear in DIAL Core afterwards
+
+#### Scenario: Toggle off after attaching a file
+- **WHEN** the user attaches `notes.pdf` in temporary mode on the home route, then turns the mode off
+- **THEN** `notes.pdf` is removed from the composer and no longer exists under `.temporary/` in DIAL Core
+
+#### Scenario: Back-forward cache restore
+- **WHEN** a page hidden on `/temporary` is restored from the back-forward cache
+- **THEN** the app shows the home route with temporary mode off
 
 #### Scenario: Delete failure
 - **WHEN** the delete request fails
@@ -96,7 +116,7 @@ The app SHALL end the active temporary chat by calling `DELETE /api/v1/conversat
 
 ### Requirement: Leftover temporary data is swept after sign-in
 
-Once per app load, after the post-load idle point (`scheduleAfterLoadIdle`, `apps/chat/src/utils/load-idle.ts`) and only when the feature is enabled for the user, the app SHALL call `POST /api/v1/conversations/temporary/sweep`. The sweep SHALL delete only temporary conversations and upload files last updated more than 24 hours ago, so a temporary chat open in another tab is kept. A failed sweep SHALL be silent.
+Once per app load, after the post-load idle point (`scheduleAfterLoadIdle`, `apps/chat/src/utils/load-idle.ts`), the app SHALL call `POST /api/v1/conversations/temporary/sweep`. The sweep SHALL delete only temporary conversations last updated more than 24 hours ago and the files under `.temporary/` that are older than 24 hours and not referenced by a retained temporary conversation, so a temporary chat open in another tab, and the files it uses, are kept. A failed sweep SHALL be silent.
 
 #### Scenario: Old leftovers removed
 - **WHEN** a temporary conversation updated 30 hours ago exists and the user signs in
@@ -105,6 +125,10 @@ Once per app load, after the post-load idle point (`scheduleAfterLoadIdle`, `app
 #### Scenario: Recent chat in another tab kept
 - **WHEN** another tab holds a temporary chat updated 5 minutes ago and the user loads the app in a new tab
 - **THEN** that conversation still exists
+
+#### Scenario: Old file of a live chat kept
+- **WHEN** a temporary chat updated 5 minutes ago still references a file uploaded 25 hours ago
+- **THEN** the sweep keeps that file
 
 ### Requirement: Temporary chat surfaces add no loading skeleton
 
