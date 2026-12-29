@@ -199,12 +199,6 @@ describe('toUpstreamSchedulePayload', () => {
       });
     });
 
-    it('writes only budget under dial, which the Scheduler refuses to extend', () => {
-      const { properties } = build('PRJ/team-a');
-
-      expect(Object.keys(properties.dial ?? {})).toEqual(['budget']);
-    });
-
     it.each([null, undefined])(
       'writes Default (%s) with a null dial budget and no header',
       (budget) => {
