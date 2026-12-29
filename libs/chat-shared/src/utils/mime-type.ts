@@ -183,7 +183,9 @@ export const inferMimeTypeFromPath = (path: string): MIMEType | undefined => {
   const dotIdx = clean.lastIndexOf('.');
   if (dotIdx === -1) return undefined;
   const ext = clean.slice(dotIdx + 1).toLowerCase();
-  return EXTENSION_TO_MIME_TYPE[ext];
+  return Object.prototype.hasOwnProperty.call(EXTENSION_TO_MIME_TYPE, ext)
+    ? EXTENSION_TO_MIME_TYPE[ext]
+    : undefined;
 };
 
 /** Classifies a MIME type into an `AttachmentType` by prefix (`image/*` / `audio/*`), defaulting to `File`. */

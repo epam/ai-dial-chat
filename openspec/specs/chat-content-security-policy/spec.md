@@ -154,10 +154,10 @@ it. Chat HTML SHALL retain permission while its OOXML runtime uses that context.
 ### Requirement: HTML file downloads carry their own preview-scoped CSP
 
 The file-download route SHALL overwrite the response's `Content-Security-Policy`
-header with a dedicated, more permissive policy — built by
-`createHtmlPreviewCspHeader(allowedIframeOrigins)` in `apps/chat-api/src/config/csp.ts` — whenever the
+header with a dedicated sandbox policy — built by
+`createHtmlPreviewCspHeader` in `apps/chat-api/src/config/csp.ts` — whenever the
 downloaded file's `content-type` starts with `text/html`, and SHALL remove any
-`Content-Security-Policy-Report-Only` header from that response. Every other
+`Content-Security-Policy-Report-Only` header from that response. SVG and other active XML downloads SHALL keep the dedicated sandbox and report-only removal from `file-download`. Every remaining
 download response SHALL keep the chat app's normal enforced/report-only policy
 from the global security-headers middleware, unmodified.
 
@@ -207,9 +207,13 @@ renderer requirement for the sandbox rationale.
 
 #### Scenario: Non-HTML download keeps the standard policy
 - **WHEN** the file-download route returns a response whose `content-type` does
-  not start with `text/html`
+  not start with `text/html` and does not qualify for the XML sandbox
 - **THEN** the response's CSP headers are the global security-headers
   middleware's unmodified output
+
+#### Scenario: XML downloads keep separate protection
+- **WHEN** a file or project download serves SVG, XHTML or another active XML media type, including mixed case with parameters
+- **THEN** it retains `SVG_CONTENT_SECURITY_POLICY` and no report-only policy even when image origins and reporting are configured
 
 ### Requirement: In-memory HTML previews load a preview-scoped bootstrap document
 
@@ -240,44 +244,39 @@ under that response's sandboxed policy.
 
 ### Requirement: Markdown image origins extend img-src
 
-The configured `MARKDOWN_IMAGE_ALLOWED_ORIGINS` entries SHALL be appended to
-`img-src 'self' data: blob: https:` in the app-shell policy built by
-`createHelmetOptions` (`apps/chat-api/src/config/csp.ts`), in both the enforced
-policy and, when present, the report-only candidate, for chat HTML (including
-embedded chat and deep links) and enabled overlay sandbox HTML — the same pages
-`ALLOWED_CONNECT_ORIGINS` reaches through `apps/chat-api/src/app/static-assets.ts`.
-They SHALL NOT be added to any other directive, and SHALL NOT be added to the
-sandboxed HTML-preview policy (`createHtmlPreviewCspHeader`). With no origins
-configured the directive SHALL be unchanged.
+`createHelmetOptions` in `apps/chat-api/src/config/csp.ts` SHALL emit `img-src 'self' data: blob:` followed by the deduplicated union of `CONTENT_IMAGE_ALLOWED_ORIGINS` and `UI_IMAGE_ALLOWED_ORIGINS`. It SHALL NOT include blanket HTTP(S) or standalone wildcard sources. This applies to the enforced policy in both modes and the report-only candidate when present, for chat HTML including deep links, embedded chat and enabled overlay sandbox HTML served by `apps/chat-api/src/app/static-assets.ts`. Adding an image origin SHALL NOT grant other permissions.
 
-The `https:` source stays in `img-src` because existing non-markdown images
-(absolute catalog and model `icon_url` values, an external OIDC `picture` claim)
-depend on it; markdown images are restricted by the renderer, not by CSP.
-`CSP_IMG_SRC_ALLOW_HTTPS=false` (default `true`; unset or empty keeps the
-default, any value other than `true` or `false` fails validation at boot) SHALL
-remove that `https:` source from the app-shell `img-src` of every HTML policy
-(enforced and report-only, chat and overlay sandbox) and of the global Helmet
-policy, for deployments that show no image from another origin; the configured
-`MARKDOWN_IMAGE_ALLOWED_ORIGINS` entries SHALL stay. Listing
-the origins keeps the allowlist correct if `https:` is removed later and admits an
-`http:` origin an operator explicitly lists.
+`UI_IMAGE_ALLOWED_ORIGINS` SHALL be a startup-only server setting with the same comma-separated HTTP(S) origin validation, optional leading wildcard label, trimming, empty-entry handling and empty default as `CONTENT_IMAGE_ALLOWED_ORIGINS`. It SHALL NOT enter client config, the managed schema or the preview policy.
+
+The BFF SHALL validate each entry in the image, iframe and connection lists against the shared origin grammar and reject hosts or ports the URL parser cannot accept.
 
 #### Scenario: No image origins configured
-- **WHEN** `MARKDOWN_IMAGE_ALLOWED_ORIGINS` is unset
-- **THEN** `img-src` is exactly `'self' data: blob: https:`
+- **WHEN** both lists are empty or unset
+- **THEN** the shell image directive is exactly `img-src 'self' data: blob:`
 
 #### Scenario: Image origins configured
-- **WHEN** `MARKDOWN_IMAGE_ALLOWED_ORIGINS=https://img.example.com,https://*.cdn.example.com` and `CSP_MODE=enforce`
-- **THEN** the chat HTML `img-src` is `'self' data: blob: https: https://img.example.com https://*.cdn.example.com`
-- **AND** neither origin appears in `connect-src`, `script-src`, `frame-src` or `frame-ancestors`
+- **WHEN** content origins include `https://img.example.com,https://*.cdn.example.com` and UI origins include `https://avatars.example.com,https://img.example.com`
+- **THEN** the shell includes each source once under `img-src`
+- **AND** these settings do not extend `connect-src`, `script-src`, `frame-src` or `frame-ancestors`
+- **AND** client config contains only the two content origins in the v1 `contentImageAllowedOrigins` field
 
 #### Scenario: Report-only rollout
-- **WHEN** image origins are configured and `CSP_MODE=report-only`
-- **THEN** both the enforced and the report-only HTML policies list them in `img-src`
+- **WHEN** the server uses `CSP_MODE=report-only`
+- **THEN** both HTML policies carry the same restricted image directive
+- **AND** the enforced policy blocks an unlisted image even in a legacy shell
 
-#### Scenario: Bare https: removed
-- **WHEN** `CSP_IMG_SRC_ALLOW_HTTPS=false`, `MARKDOWN_IMAGE_ALLOWED_ORIGINS=https://img.example.com` and `CSP_MODE=report-only`
-- **THEN** the enforced and the report-only HTML policies have `img-src 'self' data: blob: https://img.example.com`
+#### Scenario: Malformed UI origins
+- **WHEN** a UI entry contains a path, credentials, query, fragment, directive separator or standalone wildcard
+- **THEN** startup fails naming `UI_IMAGE_ALLOWED_ORIGINS`
+
+#### Scenario: HTTPS enforcement is independent of the app
+- **WHEN** the document contains an image element pointing directly to a controlled HTTPS origin on neither list
+- **THEN** the browser blocks it before that server receives any request in both modes
+- **AND** a permitted HTTPS image in the same fixture loads successfully
+
+#### Scenario: Redirect leaves the permitted set
+- **WHEN** an approved image response redirects to an origin outside the document's CSP
+- **THEN** the destination receives zero requests
 
 ### Requirement: Static routing compatibility
 
@@ -287,3 +286,39 @@ exclusion, and the optional overlay sandbox feature flag.
 #### Scenario: Reserved missing resource
 - **WHEN** a missing API or `/assets/` URL is requested
 - **THEN** the server returns 404 rather than nonce-bearing SPA HTML
+
+### Requirement: HTML preview limits subresources and supports reporting
+
+The BFF SHALL enforce one preview policy on HTML file downloads, project files and artifacts served as HTML, and the HTML preview bootstrap, including inline widgets. In both CSP modes the policy SHALL use `default-src 'none'`, `img-src data: blob:` plus only the configured `CONTENT_IMAGE_ALLOWED_ORIGINS`, `font-src data:`, `media-src data: blob:` and inline-only styles and scripts. It SHALL retain sandboxing, ancestor checks and explicit prohibitions from the HTML download requirement. No UI, connection or iframe allowlist SHALL independently authorize preview subresources. Preview HTML SHALL receive no report-only header.
+
+#### Scenario: Empty content list
+- **WHEN** a preview references external resources and the content list is empty
+- **THEN** external image, stylesheet, font and media servers receive zero requests
+- **AND** embedded data images, inline styles and inline scripts still work
+
+#### Scenario: Approved image host
+- **WHEN** an image host is on the content list
+- **THEN** the same file or widget can render its images
+- **AND** the host cannot supply stylesheets, fonts, media or scripts
+- **AND** images hosted exclusively on a UI origin stay blocked
+
+#### Scenario: Resource classification in HTML
+- **WHEN** a file, bootstrap preview or widget uses CSS images, responsive images or dynamically created image elements
+- **THEN** each image is subject to the same preview image policy
+- **AND** unlisted origins receive no requests including after redirects
+- **AND** the app's origin is not implicitly permitted for preview subresources
+
+#### Scenario: Reporting configured
+- **WHEN** `CSP_REPORT_URI` is set to a valid HTTPS collector
+- **THEN** the sandboxed preview's enforced header includes `report-uri` alone, without `report-to` or `Reporting-Endpoints`, for delivery from the opaque origin
+- **AND** the shell retains `report-uri`, `report-to csp` and the matching `Reporting-Endpoints`
+
+#### Scenario: Reporting works end to end
+- **WHEN** a supported browser blocks a synthetic image request in each document type with a reachable test collector configured
+- **THEN** the collector receives a matching image violation from both the shell and the preview
+- **AND** the denied image server receives no request
+- **AND** no reports are expected from frontend refusals that never reach the DOM
+
+#### Scenario: Reporting absent
+- **WHEN** no collector is configured
+- **THEN** preview enforcement remains identical with no reporting directives or endpoint header

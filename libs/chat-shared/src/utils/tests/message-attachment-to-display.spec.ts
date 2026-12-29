@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { MessageAttachment } from '../../models/chat';
 import { AttachmentType } from '../../types/attachment';
-import { messageAttachmentToDisplayAttachment } from '../message-attachment-to-display';
+import {
+  messageAttachmentToDisplayAttachment,
+  messageAttachmentsToDisplayAttachments,
+} from '../message-attachment-to-display';
 
 describe('messageAttachmentToDisplayAttachment', () => {
   it('maps an image attachment with a remote url using default resolvers', () => {
@@ -223,5 +226,103 @@ describe('messageAttachmentToDisplayAttachment', () => {
     const attachment = messageAttachmentToDisplayAttachment(dto);
 
     expect(attachment.contentType).toBe('text/markdown');
+  });
+
+  it('keeps an explicit reference MIME type separate from the primary image', () => {
+    const attachment = messageAttachmentToDisplayAttachment({
+      title: 'chart.png',
+      type: 'image/png',
+      url: 'files/demo/chart.png',
+      reference_url: 'https://sources.example/report',
+      reference_type: 'text/html',
+    });
+
+    expect(attachment.contentType).toBe('image/png');
+  });
+
+  describe('refused image previews', () => {
+    const dto: MessageAttachment = {
+      type: 'image/png',
+      title: 'leak.png',
+      url: 'https://evil.example/leak.png',
+      data: 'AAAA',
+      reference_url: 'https://evil.example/ref.png',
+    };
+
+    it.each([null, undefined, ''])(
+      'omits all sources when the resolver returns %s',
+      (result) => {
+        const attachment = messageAttachmentToDisplayAttachment(dto, {
+          resolvePreviewUrl: () => result,
+        });
+
+        expect(attachment.isPreviewBlocked).toBe(true);
+        expect(attachment.id).toBe(dto.url);
+        for (const field of [
+          'url',
+          'previewUrl',
+          'playUrl',
+          'referenceUrl',
+          'data',
+        ]) {
+          expect(attachment).not.toHaveProperty(field);
+        }
+      },
+    );
+
+    it('refuses an image presented as a link (url plus reference_url) and keeps the link type', () => {
+      const attachment = messageAttachmentToDisplayAttachment(
+        {
+          type: 'image/png',
+          title: 'l.png',
+          url: 'https://evil.example/l.png',
+          reference_url: 'https://evil.example/page',
+        },
+        { resolvePreviewUrl: () => null },
+      );
+
+      expect(attachment.type).toBe(AttachmentType.Link);
+      expect(attachment.previewUrl).toBeUndefined();
+    });
+
+    it.each([
+      { type: 'image/png' },
+      { type: 'application/pdf', url: 'files/b/report.pdf' },
+      { type: 'image/png', url: 'files/b/chart.png' },
+      { type: 'text/markdown', reference_type: 'image/webp' },
+    ])(
+      'does not treat an independent link as a preview source %o',
+      (fields) => {
+        const reference_url = 'https://example.com/fig.png';
+        const resolvePreviewUrl = vi.fn(({ url }: MessageAttachment) =>
+          url === reference_url ? null : url,
+        );
+        const attachment = messageAttachmentToDisplayAttachment(
+          { title: 'Report', reference_url, ...fields },
+          { resolvePreviewUrl },
+        );
+
+        expect(attachment.isPreviewBlocked).toBeUndefined();
+        expect(attachment.referenceUrl).toBe(reference_url);
+        expect(attachment.url).toBe(fields.url);
+        expect(attachment.previewUrl).toBe(
+          fields.type === 'image/png' ? fields.url : undefined,
+        );
+        expect(resolvePreviewUrl).not.toHaveBeenCalledWith(
+          expect.objectContaining({ url: reference_url }),
+        );
+      },
+    );
+
+    it('does not mutate the input DTO when mapping a list with a refusal', () => {
+      const copy = structuredClone(dto);
+
+      const [attachment] = messageAttachmentsToDisplayAttachments([dto], {
+        resolvePreviewUrl: () => null,
+      });
+
+      expect(attachment.isPreviewBlocked).toBe(true);
+      expect(dto).toEqual(copy);
+    });
   });
 });

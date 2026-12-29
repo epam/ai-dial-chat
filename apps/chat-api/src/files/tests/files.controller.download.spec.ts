@@ -188,6 +188,118 @@ describe('FilesController — download', () => {
     expect(res.headers['content-security-policy-report-only']).toBeUndefined();
   });
 
+  describe('preview image and reporting settings', () => {
+    const htmlResponse = () => ({
+      stream: new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('<p>hi</p>'));
+          controller.close();
+        },
+      }),
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'content-disposition': 'attachment; filename="page.html"',
+      },
+    });
+    const download = async () => {
+      service.downloadFile.mockResolvedValue(htmlResponse());
+      return request(app.getHttpServer())
+        .get('/api/v1/files/download')
+        .query({ bucket: 'my-bucket', path: 'folder/page.html' })
+        .expect(200);
+    };
+
+    afterEach(async () => {
+      await app.close();
+    });
+
+    it('allows only content image origins in an HTML download, never UI origins', async () => {
+      await app.close();
+      app = await buildApp(service, {
+        useHelmet: true,
+        contentImageOrigins: ['https://img.example.com'],
+        uiImageOrigins: ['https://avatars.example.com'],
+      });
+
+      const res = await download();
+      const policy: string = res.headers['content-security-policy'];
+
+      expect(policy).toBe(
+        createHtmlPreviewCspHeader([], {
+          contentImageOrigins: ['https://img.example.com'],
+        }),
+      );
+      expect(policy).toContain('img-src data: blob: https://img.example.com');
+      expect(policy).not.toContain('avatars.example.com');
+      expect(
+        res.headers['content-security-policy-report-only'],
+      ).toBeUndefined();
+      expect(res.headers['reporting-endpoints']).toBeUndefined();
+    });
+
+    it('reports directly from the sandbox when a collector is configured', async () => {
+      await app.close();
+      app = await buildApp(service, {
+        useHelmet: true,
+        reportUri: 'https://collector.example.com/csp',
+      });
+
+      const res = await download();
+
+      expect(res.headers['content-security-policy']).toContain(
+        'report-uri https://collector.example.com/csp',
+      );
+      expect(res.headers['reporting-endpoints']).toBeUndefined();
+      expect(res.headers['content-security-policy']).not.toContain('report-to');
+      expect(
+        res.headers['content-security-policy-report-only'],
+      ).toBeUndefined();
+    });
+
+    it('keeps the bootstrap document on the same content-only policy with reporting', async () => {
+      await app.close();
+      app = await buildApp(
+        {},
+        {
+          useHelmet: true,
+          contentImageOrigins: ['https://img.example.com'],
+          uiImageOrigins: ['https://avatars.example.com'],
+          reportUri: 'https://collector.example.com/csp',
+        },
+      );
+
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/files/html-preview-frame')
+        .expect(200);
+
+      expect(res.headers['content-security-policy']).toBe(
+        createHtmlPreviewCspHeader([], {
+          contentImageOrigins: ['https://img.example.com'],
+          reportUri: 'https://collector.example.com/csp',
+        }),
+      );
+      expect(res.headers['reporting-endpoints']).toBeUndefined();
+      expect(res.headers['content-security-policy']).not.toContain('report-to');
+    });
+
+    it('leaves a non-HTML download on the shell policy without preview directives', async () => {
+      await app.close();
+      app = await buildApp(service, {
+        useHelmet: true,
+        contentImageOrigins: ['https://img.example.com'],
+        reportUri: 'https://collector.example.com/csp',
+      });
+
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/files/download')
+        .query({ bucket: 'my-bucket', path: 'folder/file.pdf' })
+        .expect(200);
+
+      expect(res.headers['content-security-policy']).not.toContain('sandbox');
+      expect(res.headers['reporting-endpoints']).toBeUndefined();
+    });
+  });
+
   it('matches on a mixed-case HTML content-type', async () => {
     const body = '<html><body>Hi</body></html>';
     service.downloadFile.mockResolvedValue({

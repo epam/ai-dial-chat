@@ -137,6 +137,7 @@ const ConversationSourcesPanel: FC<ConversationSourcesPanelProps> = ({
               onAttachmentClick={onAttachmentClick}
               attachmentClickLabel={labels.attachmentClickLabel}
               attachmentImageLoadingLabel={labels.attachmentImageLoadingLabel}
+              blockedImageLabel={labels.blockedImageLabel}
             />
             <FilesSection
               attachments={filteredGenerated}
@@ -148,6 +149,7 @@ const ConversationSourcesPanel: FC<ConversationSourcesPanelProps> = ({
               onAttachmentClick={onAttachmentClick}
               attachmentClickLabel={labels.attachmentClickLabel}
               attachmentImageLoadingLabel={labels.attachmentImageLoadingLabel}
+              blockedImageLabel={labels.blockedImageLabel}
             />
             <SourcesSection
               sources={filteredSources}

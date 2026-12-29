@@ -348,6 +348,8 @@ import { EditMessageInput } from '@epam/ai-dial-conversation-input';
 />;
 ```
 
+`initialAttachments` is read on every render: removed ids are tracked separately, so a host that passes refreshed display attachments (for example previews a policy now refuses, with `isPreviewBlocked`) updates the kept tiles without resetting the draft, the user's removals or new uploads.
+
 `sendOnEnter` (a `SendOnEnter` member, default `SendOnEnter.Enter`) picks the key combination that saves the edit, with the same rules as on `Input` and `ConversationInput`. Pass the host's send-key preference so editing behaves like the main composer.
 
 ### Input

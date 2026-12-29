@@ -12,8 +12,12 @@ import { getAttachmentTypeFromMime, inferMimeTypeFromPath } from './mime-type';
  * synthesized `data:` URL when only inline base64 `data` is present).
  */
 export interface AttachmentDisplayResolvers {
-  /** Resolves the image preview URL for an attachment that has a remote `url`. */
-  resolvePreviewUrl?(dto: MessageAttachment): string | undefined;
+  /**
+   * Resolves the primary image URL. A missing or empty result refuses the
+   * preview and removes all loadable fields from the display model. Only
+   * hosts that omit this callback use the original URL.
+   */
+  resolvePreviewUrl?(dto: MessageAttachment): string | null | undefined;
   /** Resolves the audio playback URL for an attachment that has a remote `url`. */
   resolvePlayUrl?(dto: MessageAttachment): string | undefined;
 }
@@ -45,17 +49,29 @@ export const messageAttachmentToDisplayAttachment = (
   const id = dto.url ?? dto.data ?? dto.title;
 
   const contentType =
-    (dto.url == null && dto.reference_url != null
-      ? (dto.reference_type ?? inferMimeTypeFromPath(dto.reference_url))
-      : undefined) ??
-    dto.type ??
-    '';
+    dto.url == null && dto.reference_url != null
+      ? (dto.reference_type ??
+        inferMimeTypeFromPath(dto.reference_url) ??
+        dto.type ??
+        '')
+      : (dto.type ?? '');
+  const metadata = {
+    id,
+    name: dto.title,
+    contentType,
+    type: isLink ? AttachmentType.Link : type,
+    status: RequestStatus.Idle,
+  };
 
   let previewUrl: string | undefined;
   if (isImage) {
     if (dto.url) {
-      previewUrl = resolvers.resolvePreviewUrl?.(dto) ?? dto.url;
-    } else if (dto.data) {
+      const resolved = resolvers.resolvePreviewUrl
+        ? resolvers.resolvePreviewUrl(dto)
+        : dto.url;
+      if (!resolved) return { ...metadata, isPreviewBlocked: true };
+      previewUrl = resolved;
+    } else {
       previewUrl = getInlineDataUrl(dto.type, dto.data, 'image/');
     }
   }
@@ -70,14 +86,10 @@ export const messageAttachmentToDisplayAttachment = (
   }
 
   return {
-    id,
-    name: dto.title,
-    contentType,
-    type: isLink ? AttachmentType.Link : type,
-    status: RequestStatus.Idle,
+    ...metadata,
     ...(dto.url ? { url: dto.url } : {}),
     ...(dto.reference_url ? { referenceUrl: dto.reference_url } : {}),
-    ...(isImage && previewUrl ? { previewUrl } : {}),
+    ...(previewUrl ? { previewUrl } : {}),
     ...(isAudio && playUrl ? { playUrl } : {}),
     ...(!isImage && !isAudio && dto.data ? { data: dto.data } : {}),
   };

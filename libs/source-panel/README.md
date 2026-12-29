@@ -102,6 +102,7 @@ const labels: ConversationSourcesPanelLabels = {
   copySourceLabel: t('Copy link'),
   sourceCopiedLabel: t('Copied!'),
   attachmentClickLabel: t('Download'),
+  blockedImageLabel: t('External image blocked'),
   attachmentImageLoadingLabel: t('Loading image'),
   // Optional: name the controls of code blocks, tables and block formulas
   // inside a source quote. Default to 'Copy code' / 'Copied!' /

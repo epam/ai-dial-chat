@@ -41,6 +41,9 @@ export const buildApp = async (
     fileSizeLimit?: number;
     injectUser?: boolean;
     allowedIframeOrigins?: string[];
+    contentImageOrigins?: string[];
+    uiImageOrigins?: string[];
+    reportUri?: string;
     useHelmet?: boolean;
   } = {},
 ): Promise<INestApplication> => {
@@ -48,6 +51,9 @@ export const buildApp = async (
     fileSizeLimit,
     injectUser = true,
     allowedIframeOrigins,
+    contentImageOrigins,
+    uiImageOrigins,
+    reportUri,
     useHelmet = false,
   } = opts;
   const module: TestingModule = await Test.createTestingModule({
@@ -68,6 +74,15 @@ export const buildApp = async (
             }
             if (key === 'ALLOWED_IFRAME_ORIGINS') {
               return allowedIframeOrigins;
+            }
+            if (key === 'CONTENT_IMAGE_ALLOWED_ORIGINS') {
+              return contentImageOrigins;
+            }
+            if (key === 'UI_IMAGE_ALLOWED_ORIGINS') {
+              return uiImageOrigins;
+            }
+            if (key === 'CSP_REPORT_URI') {
+              return reportUri;
             }
             return undefined;
           }),

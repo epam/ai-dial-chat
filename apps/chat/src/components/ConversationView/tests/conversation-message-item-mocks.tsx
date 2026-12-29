@@ -1,4 +1,8 @@
-import type { DisplayAttachment } from '@epam/ai-dial-chat-shared';
+import type {
+  AttachmentDisplayResolvers,
+  DisplayAttachment,
+  MessageAttachment,
+} from '@epam/ai-dial-chat-shared';
 import type {
   MessageActionsProps,
   MessageBubble,
@@ -55,7 +59,12 @@ export let capturedCodeBlockTheme: ComponentProps<
   typeof MessageBubble
 >['codeBlockTheme'];
 export let capturedStageGroupProps:
-  { stages: unknown[]; labels?: Record<string, unknown> } | undefined;
+  | {
+      stages: unknown[];
+      labels?: Record<string, unknown>;
+      attachmentDisplayResolvers?: AttachmentDisplayResolvers;
+    }
+  | undefined;
 
 export const resetCapturedMessageItemProps = (): void => {
   capturedActions = undefined;
@@ -166,12 +175,12 @@ export const mockVisualizerConnector = async (
 });
 
 /*
- * `AttachmentType` and `RequestStatus` are read through a dynamic import
+ * The shared mapper is read through a dynamic import
  * inside the factory: a static import of `@epam/ai-dial-chat-shared` here
  * would load a module the specs mock while this module is being built.
  */
 export const mockConversationStages = async () => {
-  const { AttachmentType, RequestStatus } =
+  const { messageAttachmentToDisplayAttachment } =
     await import('@epam/ai-dial-chat-shared');
   return {
     StagesPanel: () => null,
@@ -181,6 +190,7 @@ export const mockConversationStages = async () => {
       onAttachmentClick,
       onAttachmentDownload,
       isAttachmentDownloadable,
+      attachmentDisplayResolvers,
       renderCitation,
     }: {
       labels?: Record<string, unknown>;
@@ -191,18 +201,20 @@ export const mockConversationStages = async () => {
       stages: {
         name?: string;
         content?: string;
-        attachments?: {
-          title: string;
-          data?: string;
-          url?: string;
-          reference_url?: string;
-        }[];
+        attachments?: MessageAttachment[];
       }[];
       onAttachmentClick?: (attachment: DisplayAttachment) => void;
       onAttachmentDownload?: (attachment: DisplayAttachment) => void;
       isAttachmentDownloadable?: (attachment: DisplayAttachment) => boolean;
+      attachmentDisplayResolvers?: NonNullable<
+        typeof capturedStageGroupProps
+      >['attachmentDisplayResolvers'];
     }) => {
-      capturedStageGroupProps = { stages, labels };
+      capturedStageGroupProps = {
+        stages,
+        labels,
+        attachmentDisplayResolvers,
+      };
       return (
         <>
           {/* Stands in for the stage markdown: each supported cit element goes
@@ -232,16 +244,10 @@ export const mockConversationStages = async () => {
           {stages
             .flatMap((stage) => stage.attachments ?? [])
             .map((dto) => {
-              const attachment: DisplayAttachment = {
-                id: dto.title,
-                type: AttachmentType.File,
-                status: RequestStatus.Idle,
-                contentType: '',
-                name: dto.title,
-                data: dto.data,
-                url: dto.url,
-                referenceUrl: dto.reference_url,
-              };
+              const attachment = messageAttachmentToDisplayAttachment(
+                dto,
+                attachmentDisplayResolvers,
+              );
               return (
                 <Fragment key={dto.title}>
                   <button

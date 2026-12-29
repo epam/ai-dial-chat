@@ -1,18 +1,21 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import express from 'express';
 import { strToU8, zipSync } from 'fflate';
 import helmet from 'helmet';
-import { chromium } from 'playwright';
-import ts from 'typescript';
-import { build } from 'vite';
+import {
+  createFrontendMiddleware,
+  createHelmetOptions,
+  CspMode,
+  fixtureHead,
+  buildFixture,
+  launchBrowser,
+} from './csp-fixture.mjs';
 
 const workspace = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const require = createRequire(import.meta.url);
 
 const zip = (files) =>
   zipSync(
@@ -33,7 +36,7 @@ test(
       const output = join(fixture, 'dist');
       await writeFile(
         join(fixture, 'index.html'),
-        '<!doctype html><html><head></head><body><div id="root"></div><script type="module" src="/main.tsx"></script></body></html>',
+        `<!doctype html><html><head>${fixtureHead}</head><body><div id="root"></div><script type="module" src="/main.tsx"></script></body></html>`,
       );
       await writeFile(
         join(fixture, 'style.css'),
@@ -77,45 +80,16 @@ test(
       };
       window.renderPdf = async () => {
         await configurePdfWorker(); const {getDocument}=await import('pdfjs-dist');
-        const pdf=await getDocument('/assets/test.pdf').promise;
+        const loadingTask=getDocument({url:location.origin+'/assets/test.pdf'});
+        const pdf=await loadingTask.promise;
         const page=await pdf.getPage(1); const canvas=document.createElement('canvas');
         const viewport=page.getViewport({scale:1}); canvas.width=viewport.width; canvas.height=viewport.height;
-        container().append(canvas); await page.render({canvas,viewport}).promise; await pdf.destroy(); return true;
+        container().append(canvas); await page.render({canvas,viewport}).promise; await loadingTask.destroy(); return true;
       };
       createRoot(document.getElementById('root')).render(<><Grid className="grid" rowData={[{id:'1',name:'Example'}]} columnDefs={[{field:'name'}]}/><DialFileManager className="viewer" path="files/" items={[{nodeType:DialFileNodeType.FOLDER,path:'files/',name:'files',folderId:'/',items:[{nodeType:DialFileNodeType.ITEM,path:'files/sample.txt',name:'sample.txt',folderId:'files/',parentPath:'files/'}]}]}/><button onClick={checkSecurity}>Check CSP</button></>);
     `,
       );
-      await build({
-        configFile: join(workspace, 'apps/chat/vite.config.mts'),
-        root: fixture,
-        logLevel: 'error',
-        build: { outDir: output, reportCompressedSize: false },
-      });
-
-      for (const path of ['config/csp', 'app/static-assets']) {
-        const source = await readFile(
-          join(workspace, `apps/chat-api/src/${path}.ts`),
-          'utf8',
-        );
-        const destination = join(fixture, 'backend', `${path}.js`);
-        await mkdir(dirname(destination), { recursive: true });
-        await writeFile(
-          destination,
-          ts.transpileModule(source, {
-            compilerOptions: {
-              module: ts.ModuleKind.CommonJS,
-              target: ts.ScriptTarget.ES2022,
-              esModuleInterop: true,
-            },
-          }).outputText,
-        );
-      }
-      const { createFrontendMiddleware } = require(
-        join(fixture, 'backend/app/static-assets.js'),
-      );
-      const { createHelmetOptions, CspMode } = require(
-        join(fixture, 'backend/config/csp.js'),
-      );
+      await buildFixture(fixture, output);
       const types =
         '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>';
       const relationships = (target) =>
@@ -181,7 +155,7 @@ test(
         const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
       });
       const origin = `http://127.0.0.1:${server.address().port}`;
-      browser = await chromium.launch({ headless: true });
+      browser = await launchBrowser();
       const page = await browser.newPage();
       await page.addInitScript(() => {
         window.violations = [];

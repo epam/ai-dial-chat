@@ -47,6 +47,7 @@ import {
   toAccountMenuSections,
   type AccountMenuLinkSection,
 } from '../utils/account-menu';
+import { parseAllowedOrigins } from '../utils/allowed-origins';
 import {
   getCatalogCreationIdentity,
   parseCatalogCreationPermissions,
@@ -111,7 +112,7 @@ const DEFAULT_APP_CONFIG: AppConfigValues = {
   overlayEnabled: false,
   overlayAllowedOrigins: [],
   allowedConnectOrigins: [],
-  markdownImageAllowedOrigins: [],
+  contentImageAllowedOrigins: [],
   enabledUiFeatures: null,
   announcementHtml: null,
   announcementTitle: null,
@@ -147,6 +148,7 @@ const DEFAULT_APP_CONFIG: AppConfigValues = {
  */
 type DerivedConfigField =
   | 'announcements'
+  | 'contentImageAllowedOrigins'
   | 'spendingLimitsMode'
   | 'projectContextFileMaxBytes'
   | 'projectContextTotalMaxBytes'
@@ -255,6 +257,9 @@ const toProviderState = (
       onboardingHints: Array.isArray(response.config?.onboardingHints)
         ? response.config.onboardingHints
         : [],
+      contentImageAllowedOrigins: parseAllowedOrigins(
+        response.config?.contentImageAllowedOrigins,
+      ),
       spendingLimitsMode: parseSpendingLimitsMode(
         response.config?.spendingLimitsMode,
       ),

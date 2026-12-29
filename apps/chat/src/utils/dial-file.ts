@@ -22,32 +22,27 @@ import {
 } from '../constants/translation-keys';
 import { ApiEndpoints } from '../server-api/base';
 
-/**
- * Converts a DIAL file ID (`files/{bucket}/{path}`) to the BFF download URL.
- * Returns `undefined` if the input does not start with `files/` or has no path segment.
- * The path segment is decoded with `decodeURIComponent` before being set as the query parameter.
- */
+/* Both BFF file endpoints require a non-empty bucket and path. */
+const resolveDialFileQuery = (fileId: string): string | undefined => {
+  const resolved = resolveDialFileBucketAndPath(fileId);
+  if (!resolved?.bucket || !resolved.path) return undefined;
+  return new URLSearchParams(resolved).toString();
+};
+
+/** Converts a DIAL file ID (`files/{bucket}/{path}`) to the BFF download URL. */
 export const resolveDialFileDownloadUrl = (
   fileId: string,
 ): string | undefined => {
-  const resolved = resolveDialFileBucketAndPath(fileId);
-  if (!resolved) return undefined;
-  const params = new URLSearchParams(resolved);
-  return `${ApiEndpoints.FILES_DOWNLOAD}?${params.toString()}`;
+  const query = resolveDialFileQuery(fileId);
+  return query ? `${ApiEndpoints.FILES_DOWNLOAD}?${query}` : undefined;
 };
 
-/**
- * Converts a DIAL file ID (`files/{bucket}/{path}`) to the BFF metadata URL.
- * Returns `undefined` if the input does not start with `files/` or has no path segment.
- * The path segment is decoded with `decodeURIComponent` before being set as the query parameter.
- */
+/** Converts a DIAL file ID (`files/{bucket}/{path}`) to the BFF metadata URL. */
 export const resolveDialFileMetadataUrl = (
   fileId: string,
 ): string | undefined => {
-  const resolved = resolveDialFileBucketAndPath(fileId);
-  if (!resolved) return undefined;
-  const params = new URLSearchParams(resolved);
-  return `/api/v1/files/metadata?${params.toString()}`;
+  const query = resolveDialFileQuery(fileId);
+  return query ? `/api/v1/files/metadata?${query}` : undefined;
 };
 
 /**

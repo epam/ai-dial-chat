@@ -7,10 +7,15 @@ import {
   openAnnotationAttachment,
 } from '@epam/ai-dial-chat-hooks/file-manager';
 import { resolveAnnotationCanvasContent } from '@epam/ai-dial-chat-hooks/file-manager-canvas';
-import { isExternalSourcePreviewable } from '@epam/ai-dial-chat-hooks/source-content';
+import {
+  isExternalSourcePreviewable,
+  resolveExternalSourceContentType,
+} from '@epam/ai-dial-chat-hooks/source-content';
 import {
   type Annotation,
+  AttachmentType,
   COMPACT_MARKDOWN_CLASS_NAMES,
+  useMarkdownImagePolicy,
 } from '@epam/ai-dial-chat-shared';
 import {
   groupAnnotations,
@@ -31,7 +36,11 @@ import {
   ChatI18nKeys,
   CitationsI18nKeys,
 } from '../../constants/translation-keys';
-import { attachmentCanvasUrlResolvers } from '../../utils/attachment-display-resolvers';
+import {
+  attachmentCanvasUrlResolvers,
+  isBlockedImageSource,
+  resolveAllowedImageUrl,
+} from '../../utils/attachment-display-resolvers';
 import { resolveAttachmentDownloadUrl } from '../../utils/dial-file';
 import type { useMessageAttachments } from './useMessageAttachments';
 
@@ -109,6 +118,17 @@ export const useMessageCitations = ({
 }: UseMessageCitationsParams): UseMessageCitationsResult => {
   const { t } = useTranslation();
   const { openCanvas, isOpen: isCanvasOpen } = useAttachmentCanvas();
+  const { isImageAllowed } = useMarkdownImagePolicy();
+  const isPreviewable = useCallback(
+    (annotation: Annotation): boolean => {
+      const source = annotation.body?.source?.attachment;
+      return (
+        isCitationPreviewable(annotation) &&
+        (!source || !isBlockedImageSource(source, isImageAllowed))
+      );
+    },
+    [isImageAllowed],
+  );
 
   const annotations = useAnnotations(msg, isStreaming);
   const citationGroups = useMemo(
@@ -141,6 +161,25 @@ export const useMessageCitations = ({
     : undefined;
   const handleCitationPreview = useCallback(
     (annotation: Annotation) => {
+      const source = annotation.body?.source?.attachment;
+      if (!source) return;
+      const contentType = resolveExternalSourceContentType(
+        source.type ?? '',
+        source.url,
+      );
+      if (contentType.startsWith('image/')) {
+        const display = annotationToDisplayAttachment(annotation);
+        const previewUrl = resolveAllowedImageUrl(source.url, isImageAllowed);
+        if (display && previewUrl) {
+          handleAttachmentClick({
+            ...display,
+            type: AttachmentType.Image,
+            contentType,
+            previewUrl,
+          });
+        }
+        return;
+      }
       const canvas = resolveAnnotationCanvasContent(
         annotation,
         citationGroupsWithFallback,
@@ -159,6 +198,7 @@ export const useMessageCitations = ({
       annotationsWithFallback,
       openCanvas,
       handleAttachmentClick,
+      isImageAllowed,
     ],
   );
   const handleCitationOpenInBrowser = useCallback((annotation: Annotation) => {
@@ -193,7 +233,7 @@ export const useMessageCitations = ({
   const citationCallbacks = useMemo(
     () => ({
       onPreview: handleCitationPreview,
-      isPreviewable: isCitationPreviewable,
+      isPreviewable,
       onOpenInBrowser: handleCitationOpenInBrowser,
       isPreviewOpen: isCanvasOpen,
       previewFilesOnMarkerClick: true,
@@ -203,6 +243,7 @@ export const useMessageCitations = ({
     [
       handleCitationPreview,
       handleCitationOpenInBrowser,
+      isPreviewable,
       isCanvasOpen,
       isCitationCardAlwaysShown,
       buildCitationLabels,

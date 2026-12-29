@@ -18,9 +18,16 @@ const baseUrl = 'https://dial.example.com';
  */
 const readCurlArguments = (code: string): string[] => {
   const stub = 'curl() { printf "%s\\0" "$@"; }';
-  const { status, stdout } = spawnSync('/bin/sh', ['-c', `${stub}\n${code}`], {
+  /*
+   * Use the POSIX shell on PATH on Windows (Git for Windows). Sending the
+   * script on stdin preserves JSON quoting across the Windows command line.
+   */
+  const shell = process.platform === 'win32' ? 'sh.exe' : '/bin/sh';
+  const { status, stdout, error } = spawnSync(shell, ['-s'], {
+    input: `${stub}\n${code}\n`,
     encoding: 'utf8',
   });
+  if (error) throw error;
   expect(status).toBe(0);
   return stdout.split('\0').slice(0, -1);
 };

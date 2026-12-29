@@ -366,8 +366,8 @@ export const ENV_KEY_CASES: readonly EnvKeyCase[] = [
     nonDefault: 'https://documents.example.com',
   },
   {
-    key: 'markdown.allowedImageOrigins',
-    variable: 'MARKDOWN_IMAGE_ALLOWED_ORIGINS',
+    key: 'content.allowedImageOrigins',
+    variable: 'CONTENT_IMAGE_ALLOWED_ORIGINS',
     typedDefault: '',
     nonDefault: 'https://img.example.com',
   },

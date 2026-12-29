@@ -36,7 +36,7 @@ export const isFirstPartyImagePath = (pathname: string): boolean =>
 /**
  * Whether a Markdown image may be fetched: a same-origin URL only from the
  * app's own image endpoints, a cross-origin URL only from an origin matched by
- * `allowedOrigins` (normalised `MARKDOWN_IMAGE_ALLOWED_ORIGINS`).
+ * `allowedOrigins` (normalised `CONTENT_IMAGE_ALLOWED_ORIGINS`).
  */
 export const isMarkdownImageAllowed = (
   url: URL,

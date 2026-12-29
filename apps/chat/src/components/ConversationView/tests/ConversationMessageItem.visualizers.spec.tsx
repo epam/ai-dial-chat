@@ -1,6 +1,7 @@
 import { AttachmentContentType } from '@epam/ai-dial-attachment-canvas';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {
+  MarkdownImagePolicyProvider,
   MessageRole,
   type ApplicationVisualizer,
   type ApplicationVisualizerRegistry,
@@ -152,6 +153,55 @@ describe('ConversationMessageItem', () => {
 
       expect(screen.getByText('my-viz')).toBeTruthy();
       expect(screen.getByTitle('my-viz')).toBeTruthy();
+    });
+
+    it('keeps the frame for appends and replaces it when a mixed group loses an image', () => {
+      applicationVisualizersMock = registryWith({ contentType: undefined });
+      const view = (allowed: boolean, append: boolean) => (
+        <MarkdownImagePolicyProvider
+          policy={{
+            isImageAllowed: (_url, { isSameOrigin }) => isSameOrigin || allowed,
+          }}
+        >
+          <ConversationMessageItem
+            {...defaultProps}
+            msg={{
+              ...ASSISTANT_WITH_ATTACHMENTS,
+              custom_content: {
+                attachments: [
+                  {
+                    title: 'chart.png',
+                    type: 'image/png',
+                    url: 'https://cdn.example/chart.png',
+                  },
+                  {
+                    title: 'notes.pdf',
+                    type: 'application/pdf',
+                    url: 'files/b/notes.pdf',
+                  },
+                  ...(append
+                    ? [
+                        {
+                          title: 'extra.pdf',
+                          type: 'application/pdf',
+                          url: 'files/b/extra.pdf',
+                        },
+                      ]
+                    : []),
+                ],
+              },
+            }}
+            index={1}
+            effectiveDeploymentId="app-1"
+          />
+        </MarkdownImagePolicyProvider>
+      );
+      const { rerender } = render(view(true, false));
+      const first = screen.getByTitle('my-viz');
+      rerender(view(true, true));
+      expect(screen.getByTitle('my-viz')).toBe(first);
+      rerender(view(false, true));
+      expect(screen.getByTitle('my-viz')).not.toBe(first);
     });
 
     it('hides the inline header title when the entry sets withoutTitle', () => {

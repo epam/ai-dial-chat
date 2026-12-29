@@ -11,6 +11,8 @@ The system SHALL expose one pure mapper, `message-attachment-to-display.ts` in `
 
 For a reference-only DTO (`dto.url == null && dto.reference_url != null`), the mapper SHALL compute `DisplayAttachment.contentType` as `dto.reference_type ?? inferMimeTypeFromPath(dto.reference_url) ?? dto.type ?? ''`. `inferMimeTypeFromPath` is the shared `chat-shared` helper that maps a path's file extension (ignoring any query string or `#` fragment) to a `MIMEType`, returning `undefined` for an unrecognized or absent extension; it is not specific to this mapper and covers documents, source-code and text extensions, images, and audio. For any DTO where `dto.url` is present, `contentType` SHALL remain `dto.type ?? ''` as before, unaffected by `reference_url`.
 
+The optional image callback SHALL resolve the primary image URL only. A supplied callback returning `null`, `undefined` or an empty string SHALL produce a blocked display model with `isPreviewBlocked: true` and no `url`, `referenceUrl`, `previewUrl`, `playUrl` or `data`. Only hosts that omit the callback may use the raw image URL. Chat SHALL always supply the policy callback.
+
 The mapper SHALL also derive:
 
 - `id` as `dto.url ?? dto.data ?? dto.title` — the first identifying value the DTO carries.
@@ -20,13 +22,23 @@ The mapper SHALL also derive:
 
 Alongside the single-DTO mapper, `chat-shared` SHALL export `messageAttachmentsToDisplayAttachments`, which maps a list and **deduplicates by `id`, first occurrence winning** — the same attachment referenced by several annotations must render once.
 
+#### Scenario: Host rejects the URL
+- **WHEN** the image resolver returns `null` for an image with a URL and inline bytes
+- **THEN** the result preserves the identifier for editing and deduplication and carries the blocked marker without any loadable fields
+- **AND** list mapping preserves the refusal without mutating the input
+
 #### Scenario: Default mapping with no resolvers
 - **WHEN** the shared mapper is called without `resolvePreviewUrl` or `resolvePlayUrl`
 - **THEN** it falls back to `dto.url` for image preview and audio play, and synthesizes a `data:` URL when `dto.data` is present and `dto.url` is not
 
 #### Scenario: The adapter threads host resolvers through
 - **WHEN** `libs/chat-hooks/src/files/attachment-dto-to-display.ts` calls the shared mapper
-- **THEN** it forwards the `resolvers` object it was given — a **required** parameter, so a caller cannot silently fall back to raw URLs — and the app supplies `resolveCatalogIconUrl` for image `previewUrl` and `resolveDialFileDownloadUrl`-backed resolution for audio `playUrl`
+- **THEN** it forwards the `resolvers` object it was given — a **required** parameter, so a caller cannot silently fall back to raw URLs — and the app supplies a policy-aware image resolver and a DIAL file or project download resolver for audio
+
+#### Scenario: A DIAL file cites an external image
+- **WHEN** a PDF or allowed image carries a separate external image reference
+- **THEN** the primary file remains available and the mapper never uses the reference as a thumbnail or passes it to the preview resolver
+- **AND** a reference alone creates no image preview
 
 #### Scenario: A url plus a reference_url maps to a Link attachment
 - **WHEN** a DTO carries both `url` and `reference_url` and no `reference_type`

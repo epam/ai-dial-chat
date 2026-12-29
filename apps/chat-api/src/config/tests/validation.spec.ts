@@ -160,42 +160,58 @@ describe('validate', () => {
     );
   });
 
-  it('defaults markdown image origins to an empty allowlist', () => {
-    expect(validate({ ...baseConfig }).MARKDOWN_IMAGE_ALLOWED_ORIGINS).toEqual(
-      [],
-    );
-    expect(
-      validate({ ...baseConfig, MARKDOWN_IMAGE_ALLOWED_ORIGINS: '' })
-        .MARKDOWN_IMAGE_ALLOWED_ORIGINS,
-    ).toEqual([]);
+  describe.each([
+    'ALLOWED_IFRAME_ORIGINS',
+    'ALLOWED_CONNECT_ORIGINS',
+    'CONTENT_IMAGE_ALLOWED_ORIGINS',
+    'UI_IMAGE_ALLOWED_ORIGINS',
+  ] as const)('%s', (name) => {
+    it('defaults to an empty allowlist', () => {
+      expect(validate({ ...baseConfig })[name]).toEqual([]);
+      expect(validate({ ...baseConfig, [name]: '' })[name]).toEqual([]);
+    });
+
+    it('accepts comma-separated origins and subdomain patterns', () => {
+      expect(
+        validate({
+          ...baseConfig,
+          [name]: ' https://img.example.com, https://*.cdn.example.org:8443, ',
+        })[name],
+      ).toEqual(['https://img.example.com', 'https://*.cdn.example.org:8443']);
+    });
+
+    it.each([
+      '*',
+      'https:',
+      'https://img.example.com/path',
+      'https://img.example.com?query=1',
+      'https://img.example.com#fragment',
+      'https://user:password@img.example.com',
+      'https://img.example.com;img-src *',
+      'https://img.example.com https://other.example.com',
+      'https://img.example.com:65536',
+      'https://*.example.com:65536',
+      'https://999.999.999.999',
+      'https://valid.example.com,https://img.example.com:99999',
+    ])('rejects unsafe origin %s naming the variable', (value) => {
+      expect(() => validate({ ...baseConfig, [name]: value })).toThrow(
+        new RegExp(name),
+      );
+    });
   });
 
-  it('accepts comma-separated markdown image origins and subdomain patterns', () => {
-    expect(
-      validate({
-        ...baseConfig,
-        MARKDOWN_IMAGE_ALLOWED_ORIGINS:
-          ' https://img.example.com, https://*.cdn.example.org, ',
-      }).MARKDOWN_IMAGE_ALLOWED_ORIGINS,
-    ).toEqual(['https://img.example.com', 'https://*.cdn.example.org']);
-  });
+  it('keeps the two image lists independent and ignores the retired variable', () => {
+    const result = validate({
+      ...baseConfig,
+      UI_IMAGE_ALLOWED_ORIGINS: 'https://avatars.example.com',
+      MARKDOWN_IMAGE_ALLOWED_ORIGINS: 'https://old.example.com',
+    });
 
-  it.each([
-    '*',
-    'https:',
-    'https://img.example.com/path',
-    'https://img.example.com?query=1',
-    'https://user:password@img.example.com',
-    'https://img.example.com;img-src *',
-    'https://img.example.com https://other.example.com',
-  ])(
-    'rejects unsafe markdown image origin %s',
-    (MARKDOWN_IMAGE_ALLOWED_ORIGINS) => {
-      expect(() =>
-        validate({ ...baseConfig, MARKDOWN_IMAGE_ALLOWED_ORIGINS }),
-      ).toThrow(/MARKDOWN_IMAGE_ALLOWED_ORIGINS/);
-    },
-  );
+    expect(result.UI_IMAGE_ALLOWED_ORIGINS).toEqual([
+      'https://avatars.example.com',
+    ]);
+    expect(result.CONTENT_IMAGE_ALLOWED_ORIGINS).toEqual([]);
+  });
 
   it('defaults the rolling session lifetime to thirty days and accepts an override', () => {
     expect(validate({ ...baseConfig }).AUTH_SESSION_MAX_AGE_SECONDS).toBe(
@@ -693,30 +709,6 @@ describe('validate', () => {
     });
     expect(config.CSP_ALLOW_STYLE_ATTRIBUTES).toBe(expected);
   });
-
-  it.each([
-    [undefined, true],
-    ['', true],
-    ['true', true],
-    [' TRUE ', true],
-    ['false', false],
-    ['False\r', false],
-  ])('parses CSP_IMG_SRC_ALLOW_HTTPS=%j as %s', (rawValue, expected) => {
-    const config = validate({
-      ...baseConfig,
-      ...(rawValue === undefined ? {} : { CSP_IMG_SRC_ALLOW_HTTPS: rawValue }),
-    });
-    expect(config.CSP_IMG_SRC_ALLOW_HTTPS).toBe(expected);
-  });
-
-  it.each(['0', 'no', 'off'])(
-    'rejects CSP_IMG_SRC_ALLOW_HTTPS=%j at boot',
-    (rawValue) => {
-      expect(() =>
-        validate({ ...baseConfig, CSP_IMG_SRC_ALLOW_HTTPS: rawValue }),
-      ).toThrow('Environment validation failed');
-    },
-  );
 
   it('defaults OVERLAY_SANDBOX_ENABLED to false when unset', () => {
     const config = validate({ ...baseConfig });

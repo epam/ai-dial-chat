@@ -39,7 +39,7 @@ const mockAppConfig = (enabledUiFeatures: string[] | null = null) =>
       overlayEnabled: false,
       overlayAllowedOrigins: [],
       allowedConnectOrigins: [],
-      markdownImageAllowedOrigins: [],
+      contentImageAllowedOrigins: [],
       announcementHtml: null,
       announcementTitle: null,
       announcementDescription: null,

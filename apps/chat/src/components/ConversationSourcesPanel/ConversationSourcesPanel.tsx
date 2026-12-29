@@ -17,17 +17,14 @@ import {
   ActiveScheduledTaskDetailState,
   ActiveScheduledTaskStatus,
 } from '@epam/ai-dial-chat-hooks/scheduled-tasks';
-import type {
-  AttachmentDisplayResolvers,
-  DisplayAttachment,
-  Message,
-} from '@epam/ai-dial-chat-shared';
+import type { DisplayAttachment, Message } from '@epam/ai-dial-chat-shared';
 import {
   AttachmentType,
   MIMEType,
   RequestStatus,
   useIsMobile,
   useIsTablet,
+  useMarkdownImagePolicy,
 } from '@epam/ai-dial-chat-shared';
 import { parsePdfPageReference } from '@epam/ai-dial-quotations';
 import { ConversationSourcesPanel } from '@epam/ai-dial-source-panel';
@@ -54,17 +51,18 @@ import {
   useSourcesSidebarData,
 } from '../../context/SourcesSidebarContext';
 import { useAttachmentCanvasResolvers } from '../../hooks/attachment/useAttachmentCanvasResolvers';
+import { useAttachmentDisplayResolvers } from '../../hooks/attachment/useAttachmentDisplayResolvers';
 import { useCloseSourcesSidebarOnSubjectChange } from '../../hooks/sources-sidebar/useCloseSourcesSidebarOnSubjectChange';
 import {
   useSourcesPanelMaxWidth,
   useSourcesPanelWidth,
 } from '../../hooks/sources-sidebar/useSourcesPanelWidth';
+import { resolveAllowedImageUrl } from '../../utils/attachment-display-resolvers';
 import { resolveSourcesPanelWidth } from '../../utils/canvas-width';
 import {
   isAttachmentDownloadable,
   resolveAttachmentDownloadUrl,
 } from '../../utils/dial-file';
-import { resolveCatalogIconUrl } from '../../utils/icon-path';
 import TaskDetailsSection from './TaskDetailsSection/TaskDetailsSection';
 import TaskHistorySection from './TaskHistorySection/TaskHistorySection';
 
@@ -73,12 +71,6 @@ const EMPTY_MESSAGES: Message[] = [];
 
 /** Delay between successive triggered downloads so browsers don't block a burst of anchor clicks. */
 const DOWNLOAD_ALL_STAGGER_MS = 150;
-
-/* Stable references so useConversationSources'/useAttachmentAction's memoization isn't defeated by a new object/function each render. */
-const attachmentDisplayResolvers: AttachmentDisplayResolvers = {
-  resolvePreviewUrl: (dto) => resolveCatalogIconUrl(dto.url),
-  resolvePlayUrl: (dto) => dto.url && resolveAttachmentDownloadUrl(dto.url),
-};
 
 /*
  * Panel-wide style overrides, module-level so the memoized lib panel isn't
@@ -96,6 +88,8 @@ const panelStyles: ConversationSourcesPanelStyles = {
 
 const ConversationSourcesPanelContainer: FC = () => {
   const { t } = useTranslation();
+  const attachmentDisplayResolvers = useAttachmentDisplayResolvers();
+  const { isImageAllowed } = useMarkdownImagePolicy();
   const { handleClose, isOpen } = useSourcesSidebar();
   const { messages } = useSourcesSidebarData();
   /*
@@ -138,6 +132,8 @@ const ConversationSourcesPanelContainer: FC = () => {
 
   const handleAttachmentClick = useCallback(
     (attachment: DisplayAttachment) => {
+      if (attachment.isPreviewBlocked) return;
+
       const shouldCommit = startCanvasRequest();
       void openAttachmentCanvas(attachment, undefined, shouldCommit).then(
         (opened) => {
@@ -180,6 +176,16 @@ const ConversationSourcesPanelContainer: FC = () => {
   const handleSourceClick = useCallback(
     async (source: QuotationSource) => {
       const { url, title, contentType } = source;
+      /* A refused image never reaches a preview, a download or a browser tab. */
+      const resolvedContentType = resolveExternalSourceContentType(
+        contentType,
+        url,
+      );
+      const isImage = resolvedContentType.startsWith('image/');
+      const previewUrl = isImage
+        ? resolveAllowedImageUrl(url, isImageAllowed)
+        : undefined;
+      if (previewUrl === null) return;
       if (
         !isDialStoredFileId(url) &&
         !isExternalSourcePreviewable(contentType, url)
@@ -193,7 +199,7 @@ const ConversationSourcesPanelContainer: FC = () => {
        * page; the generic PDF path strips the fragment and opens page 1.
        */
       const shouldCommit = startCanvasRequest();
-      const pageReference = parsePdfPageReference(url);
+      const pageReference = isImage ? null : parsePdfPageReference(url);
       if (pageReference?.page != null) {
         const pageAttachment: DisplayAttachment = {
           id: url,
@@ -221,17 +227,12 @@ const ConversationSourcesPanelContainer: FC = () => {
         }
         return;
       }
-      const resolvedContentType = resolveExternalSourceContentType(
-        contentType,
-        url,
-      );
       const attachment: DisplayAttachment = {
+        ...(previewUrl && { previewUrl }),
         id: url,
         name: title,
         contentType: resolvedContentType,
-        type: resolvedContentType.startsWith('image/')
-          ? AttachmentType.Image
-          : AttachmentType.File,
+        type: isImage ? AttachmentType.Image : AttachmentType.File,
         status: RequestStatus.Idle,
         url,
       };
@@ -245,13 +246,19 @@ const ConversationSourcesPanelContainer: FC = () => {
         return;
       }
       if (!shouldCommit()) return;
-      if (!isDialStoredFileId(url)) {
-        window.open(url, '_blank', 'noopener,noreferrer');
-      } else {
+      if (isDialStoredFileId(url)) {
         downloadAttachment(attachment);
+      } else if (!isImage) {
+        window.open(url, '_blank', 'noopener,noreferrer');
       }
     },
-    [openAttachmentCanvas, startCanvasRequest, downloadAttachment, handleClose],
+    [
+      openAttachmentCanvas,
+      startCanvasRequest,
+      downloadAttachment,
+      handleClose,
+      isImageAllowed,
+    ],
   );
 
   const downloadableAttachments = useMemo(
@@ -266,11 +273,9 @@ const ConversationSourcesPanelContainer: FC = () => {
 
   const handleDownloadAll = useCallback(() => {
     downloadableAttachments.forEach((attachment, index) => {
-      setTimeout(
-        () =>
-          triggerAttachmentDownload(attachment, resolveAttachmentDownloadUrl),
-        index * DOWNLOAD_ALL_STAGGER_MS,
-      );
+      setTimeout(() => {
+        triggerAttachmentDownload(attachment, resolveAttachmentDownloadUrl);
+      }, index * DOWNLOAD_ALL_STAGGER_MS);
     });
   }, [downloadableAttachments]);
 
@@ -302,6 +307,7 @@ const ConversationSourcesPanelContainer: FC = () => {
       sourceCopiedLabel: t(ButtonsI18nKeys.Copied),
       attachmentClickLabel: t(AttachmentsI18nKeys.Download),
       attachmentImageLoadingLabel: t(AttachmentsI18nKeys.ImageLoadingLabel),
+      blockedImageLabel: t(ChatI18nKeys.BlockedExternalImage),
       codeBlockCopyLabel: t(ButtonsI18nKeys.Copy),
       codeBlockCopiedLabel: t(ButtonsI18nKeys.Copied),
       codeBlockDownloadLabel: t(ButtonsI18nKeys.Download),

@@ -107,6 +107,8 @@ export {
 export * from './models/markdown-image-policy';
 export * from './components/MarkdownImagePolicy/MarkdownImagePolicyProvider';
 export * from './hooks/useMarkdownImagePolicy';
+export * from './utils/markdown-image-url';
+export * from './types/markdown-image';
 
 /*
  * Explicit `/index` avoids a declaration-resolution collision with this

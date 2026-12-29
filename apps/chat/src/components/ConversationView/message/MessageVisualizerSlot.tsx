@@ -1,6 +1,6 @@
 import { InlineGroupedVisualizer } from '@epam/ai-dial-attachment-canvas';
 import { LiveRegion, LiveRegionElement } from '@epam/ai-dial-ui-kit';
-import { FC } from 'react';
+import { FC, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AttachmentCanvasI18nKeys } from '../../../constants/translation-keys';
 import type { useGroupedVisualizer } from '../../../hooks/conversation/useGroupedVisualizer';
@@ -33,6 +33,20 @@ const MessageVisualizerSlot: FC<MessageVisualizerSlotProps> = ({
   isGroupedVisualizerOpenedInCanvas,
 }) => {
   const { t } = useTranslation();
+  /*
+   * A grouped frame receives its payload once. Replace it on withdrawal,
+   * but keep the same frame throughout ordinary streaming appends.
+   */
+  const items = groupedVisualizer?.content.attachments;
+  const [frame, setFrame] = useState({ items, revision: 0 });
+  if (frame.items !== items) {
+    const currentUrls = new Set(items?.map(({ url }) => url));
+    const withdrawn = frame.items?.some(({ url }) => !currentUrls.has(url));
+    setFrame({
+      items,
+      revision: withdrawn ? frame.revision + 1 : frame.revision,
+    });
+  }
 
   return (
     <>
@@ -54,6 +68,7 @@ const MessageVisualizerSlot: FC<MessageVisualizerSlotProps> = ({
           </div>
         ) : (
           <InlineGroupedVisualizer
+            key={frame.revision}
             content={groupedVisualizer.content}
             height={groupedVisualizer.height}
             isBorderless={groupedVisualizer.isBorderless}

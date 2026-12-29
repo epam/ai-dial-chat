@@ -293,14 +293,15 @@ describe('ScheduledTaskBudgetsService: task list', () => {
       const warn = vi
         .spyOn(Logger.prototype, 'warn')
         .mockImplementation(() => undefined);
-      const schedules = Array.from({ length: 100 }, (_, index) =>
-        dflt(`s${index}`),
-      );
       const { service, scheduler } = setup({
-        schedules,
+        schedules: [],
+        /*
+         * Unique deleted items keep all 50 pages full without triggering
+         * 5,000 unrelated detail requests after the pagination check.
+         */
         listResponse: (offset) => ({
           results: Array.from({ length: 100 }, (_, index) =>
-            listItemOf(dflt(`p${offset}-${index}`)),
+            listItemOf(dflt(`p${offset}-${index}`, { isDeleted: true })),
           ),
         }),
       });

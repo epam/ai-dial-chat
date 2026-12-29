@@ -11,6 +11,10 @@ import {
 } from '../mime-type';
 
 describe('inferMimeTypeFromPath', () => {
+  it.each(['constructor', '__proto__'])('ignores inherited key %s', (key) => {
+    expect(inferMimeTypeFromPath('file.' + key)).toBeUndefined();
+  });
+
   it.each([
     ['agents/analyzer.md', MIMEType.Markdown],
     ['notes.markdown', MIMEType.Markdown],

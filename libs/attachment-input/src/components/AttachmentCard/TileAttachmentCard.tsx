@@ -2,6 +2,7 @@ import { AttachmentType, buildCssVars } from '@epam/ai-dial-chat-shared';
 import { type FC, useMemo } from 'react';
 import type { AttachmentCardProps } from '../../models/attachment-card';
 import { getAttachmentCardState } from '../../utils/attachment';
+import { BlockedImageAttachment } from './Attachments/BlockedImage';
 import { FileAttachment } from './Attachments/File';
 import { ImageAttachment } from './Attachments/Image';
 
@@ -42,10 +43,23 @@ export const TileAttachmentCard: FC<AttachmentCardProps> = ({
     '--ai-tile-progress-track': colors?.trackBackground,
   });
 
-  const { isImage, isLink } = useMemo(
+  const { isImage, isLink, isBlocked } = useMemo(
     () => getAttachmentCardState(attachment),
     [attachment],
   );
+
+  /* A refusal is terminal: no image element, no raw-URL file tile, no click or download. */
+  if (isBlocked) {
+    return (
+      <BlockedImageAttachment
+        id={attachment.id}
+        labels={labels}
+        styles={cardStyles}
+        cssVars={cssVars}
+        onRemove={onRemove}
+      />
+    );
+  }
 
   if (isImage) {
     return (

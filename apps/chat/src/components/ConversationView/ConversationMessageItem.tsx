@@ -67,6 +67,7 @@ import {
   ConversationI18nKeys,
 } from '../../constants/translation-keys';
 import { useTheme } from '../../context/ThemeContext';
+import { useAttachmentDisplayResolvers } from '../../hooks/attachment/useAttachmentDisplayResolvers';
 import { useAttachmentLabels } from '../../hooks/attachment/useAttachmentLabels';
 import { useMcpAppHostAdapter } from '../../hooks/attachment/useMcpAppHostAdapter';
 import { useGroupedVisualizer } from '../../hooks/conversation/useGroupedVisualizer';
@@ -75,7 +76,6 @@ import { useMessageAttachments } from '../../hooks/conversation/useMessageAttach
 import { useMessageCitations } from '../../hooks/conversation/useMessageCitations';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { useUiFeature } from '../../hooks/useUiFeature';
-import { attachmentDisplayResolvers } from '../../utils/attachment-display-resolvers';
 import { toCodeBlockTheme } from '../../utils/color-scheme';
 import { loadConversationInput } from '../../utils/conversation-input-loader';
 import {
@@ -382,6 +382,7 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
     OverlayFeature.AlwaysShowCitationCard,
   );
   const codeBlockTheme = toCodeBlockTheme(colorScheme);
+  const attachmentDisplayResolvers = useAttachmentDisplayResolvers();
   const handleTableOpenInCanvas = useCallback(
     (text: string) =>
       openCanvas(
@@ -437,6 +438,7 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
       attachmentClickLabel: t(ConversationI18nKeys.StagesPreviewAttachment),
       attachmentDownloadLabel: t(AttachmentsI18nKeys.Download),
       attachmentImageLoadingLabel: t(AttachmentsI18nKeys.ImageLoadingLabel),
+      blockedImageLabel: t(ChatI18nKeys.BlockedExternalImage),
     }),
     [executedLabel, stepsLabel, t],
   );

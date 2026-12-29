@@ -53,7 +53,6 @@ const createStaticTestApp = async (
   reportUri?: string,
   allowedConnectOrigins: string[] = [],
   allowedImageOrigins: string[] = [],
-  allowAnyHttpsImages = true,
 ): Promise<INestApplication> => {
   const app = await NestFactory.create(StaticTestModule, { logger: false });
   /* The app declarations use Helmet's CJS types; Vitest resolves its ESM types. */
@@ -70,7 +69,6 @@ const createStaticTestApp = async (
       reportUri,
       allowedConnectOrigins,
       allowedImageOrigins,
-      allowAnyHttpsImages,
     }),
   );
   await app.init();
@@ -185,9 +183,17 @@ describe('static assets serving', () => {
     },
   );
 
-  it.each([CspMode.Enforce, CspMode.ReportOnly])(
-    'drops the bare https: from img-src of every HTML policy in %s mode when asked',
-    async (mode) => {
+  it.each(
+    [CspMode.Enforce, CspMode.ReportOnly].flatMap((mode) => [
+      { mode, origins: [] },
+      {
+        mode,
+        origins: ['https://img.example.com', 'https://avatars.example.com'],
+      },
+    ]),
+  )(
+    'limits img-src in every HTML policy in $mode mode with origins $origins',
+    async ({ mode, origins }) => {
       await app.close();
       app = await createStaticTestApp(
         staticRoot,
@@ -196,8 +202,7 @@ describe('static assets serving', () => {
         mode,
         undefined,
         [],
-        [],
-        false,
+        origins,
       );
 
       for (const path of ['/', '/conversation/123', '/overlay-sandbox/']) {
@@ -211,7 +216,13 @@ describe('static assets serving', () => {
           );
         }
         for (const policy of policies) {
-          expect(policy.split(';')).toContain("img-src 'self' data: blob:");
+          const directives = policy.split(';');
+          expect(directives).toContain(
+            ["img-src 'self' data: blob:", ...origins].join(' '),
+          );
+          expect(policy).not.toContain('https:;');
+          expect(directives).toContain("connect-src 'self' blob:");
+          expect(directives).toContain("frame-src 'self'");
         }
       }
     },

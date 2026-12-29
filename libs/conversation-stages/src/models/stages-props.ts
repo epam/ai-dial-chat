@@ -93,6 +93,8 @@ export interface StagesPanelLabels {
   attachmentDownloadLabel?: string;
   /** Announced once per stage, from one status region, while any of its image tiles' preview skeleton is drawn. Defaults to `'Loading image'`. */
   attachmentImageLoadingLabel?: string;
+  /** Text for a refused image tile. Defaults to 'External image blocked'. */
+  blockedImageLabel?: string;
 }
 
 /** Props accepted by the `StagesPanel` component. */

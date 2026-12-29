@@ -38,6 +38,8 @@ export interface ConversationSourcesPanelLabels {
   attachmentClickLabel: string;
   /** Announced once per files section, from one status region, while any of its image tiles' preview skeleton is drawn. Defaults to `'Loading image'`. */
   attachmentImageLoadingLabel?: string;
+  /** Text for a refused image tile. Defaults to 'External image blocked'. */
+  blockedImageLabel?: string;
   /** Accessible label for the copy button on a fenced code block inside a source quote. Defaults to `'Copy code'`. */
   codeBlockCopyLabel?: string;
   /** Status announced after a fenced code block inside a source quote has been copied. Defaults to `'Copied!'`. */

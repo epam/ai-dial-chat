@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AttachmentsI18nKeys,
+  ChatI18nKeys,
   DialFileManagerI18nKeys,
   SidebarI18nKeys,
 } from '../../constants/translation-keys';
@@ -18,6 +19,7 @@ const buildSharedAttachmentLabels = (t: TFunction) => ({
   promptLabel: t(AttachmentsI18nKeys.TypePrompt),
   pastedLabel: t(AttachmentsI18nKeys.TypePasted),
   imageLabel: t(AttachmentsI18nKeys.TypeImage),
+  blockedImageLabel: t(ChatI18nKeys.BlockedExternalImage),
   genericErrorLabel: t(DialFileManagerI18nKeys.UploadFailed),
   /* Every reason, so a reason the lib adds fails to compile here. */
   errorReasonLabels: {

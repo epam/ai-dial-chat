@@ -231,7 +231,7 @@ interface AttachmentItem {
 }
 ```
 
-Each claimed attachment SHALL contribute one `AttachmentItem` whose `url` is an
+Each successfully resolved claimed attachment SHALL contribute one `AttachmentItem` whose `url` is an
 **absolute** URL and whose `mimeType` is the attachment's own `contentType`.
 `AttachmentItem` order SHALL follow the attachments' order on the message.
 
@@ -239,8 +239,14 @@ The URL MUST be absolute, not host-relative: the payload is posted into a
 cross-origin iframe, where a relative path resolves against the visualizer's own
 origin. Producing one is host knowledge, so the payload builder receives a
 `resolveAbsoluteUrl(attachment)` callback rather than constructing URLs itself; the
-app composes it from its existing DIAL-file resolver plus the page origin, and passes
-an already-absolute external URL through unchanged.
+app composes it from its existing DIAL-file resolver plus the page origin. For images,
+including image MIME types displayed as links, the host SHALL check the actual
+outgoing URL using the current message image policy. A blocked image or a refused
+URL SHALL resolve to `undefined`. External non-image URLs retain their current behavior.
+The host SHALL apply this decision before any inline or expanded frame receives
+the payload, including after a delayed handshake. A policy change SHALL invalidate
+pending or mounted payloads that contain newly refused images. Already delivered
+data cannot be recalled.
 
 A claimed attachment the callback returns `undefined` for SHALL NOT appear in the
 payload, and the host SHALL return it to the ordinary attachment tray — an attachment
@@ -266,7 +272,7 @@ during streaming.
 
 #### Scenario: One item per claimed attachment, in order
 
-- **WHEN** the host sends `SEND_GROUPED_VISUALIZE_DATA` for a message with three claimed attachments
+- **WHEN** the host sends `SEND_GROUPED_VISUALIZE_DATA` for a message with three resolved claimed attachments
 - **THEN** `payload.attachments` has three items in the message's attachment order
 - **AND** each item's `mimeType` equals its attachment's own `contentType`
 
@@ -306,6 +312,22 @@ during streaming.
 - **WHEN** further attachments are appended to the message while the response streams
 - **THEN** the mounted frame is not torn down
 - **AND** no second `SEND_GROUPED_VISUALIZE_DATA` is sent
+
+#### Scenario: Mixed group and policy change
+- **WHEN** a registry entry claims a denied image, a permitted DIAL image and a document
+- **THEN** only the two permitted items reach the inline and expanded frames, in message order
+- **AND** no field in the outgoing payload contains the denied URL
+- **AND** if all items are refused the host mounts no grouped frame
+
+#### Scenario: Revocation during frame setup
+- **WHEN** an external image loses approval before the frame becomes ready or before expansion
+- **THEN** no subsequent handshake or expansion sends that URL
+- **AND** normal stream appends still do not resend data to a mounted frame
+
+#### Scenario: Revocation after delivery
+- **WHEN** a previously delivered image URL is removed from a mixed group
+- **THEN** the inline frame is replaced using only the remaining permitted items
+- **AND** the app unmounts and closes any expanded snapshot that contains the refused image
 
 ### Requirement: `useApplicationVisualizers` client hook
 

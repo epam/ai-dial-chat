@@ -17,6 +17,8 @@ Specifies how `AttachmentCard` exposes an optional click handler, how `resolveDi
 - `AttachmentCardLabels.expandLabel?: string` (passed as `labels.expandLabel`) — Accessible name of a pasted-text card root when it is interactive via `onExpand`. Defaults to `'Expand pasted text'`.
 - `AttachmentCardLabels.downloadLabel?: string` (passed as `labels.downloadLabel`) — Accessible name of the corner download button on image and file tiles, rendered when `onDownload` is given. Defaults to `'Download attachment'`. The download button SHALL NOT be named by `clickLabel`, so a tile that is both clickable and downloadable exposes two distinctly named buttons when the host passes distinct labels. `AttachmentGroup` SHALL accept `labels.downloadLabel` (default `'Download attachment'`) and forward it to every tile; `UserMessageBubble` and `AssistantMessageBubble` SHALL forward `labels.attachmentDownloadLabel` to it. `apps/chat` SHALL pass `t(AttachmentsI18nKeys.Download)` as the download label, and `t(ButtonsI18nKeys.OpenInCanvas)` as the tile click label when the tile opens the canvas rather than downloading.
 
+The built-in card with `isPreviewBlocked: true` SHALL ignore preview, retry, expand and download callbacks and expose the blocked label. If `onRemove` is supplied, its separately labeled remove button SHALL remain operable. Custom hosts retain the unchanged prop forwarding contract from `attachment-card-host-slot` and own the same refusal check when rendering their own cards. The remaining interaction rules apply to unblocked cards.
+
 `AttachmentCard` SHALL make the card root interactive only when activating it performs an action — `onExpand` on a pasted-text card, or otherwise `onClick` (on an image tile, only once the image is neither loading nor failed). An interactive card root SHALL:
 - Render as `role="button"` with `tabIndex={0}` and `cursor-pointer`.
 - Carry `aria-label={labels.expandLabel}` when the action is expand, and `aria-label={labels.clickLabel}` otherwise.
@@ -29,7 +31,7 @@ The `onClick` prop SHALL be independent of `onExpand`. When both are supplied, `
 
 #### Scenario: Card with `onClick` is interactive
 
-- **WHEN** `AttachmentCard` is rendered with `onClick`
+- **WHEN** an unblocked `AttachmentCard` is rendered with `onClick`
 - **THEN** the card root has `role="button"`, `tabIndex={0}`, and `cursor-pointer`
 - **AND** the `aria-label` on the card root equals the `labels.clickLabel` value
 
@@ -75,7 +77,9 @@ The `onClick` prop SHALL be independent of `onExpand`. When both are supplied, `
 - **WHEN** `AttachmentCard` receives both `onExpand` and `onClick` and the card type is `AttachmentType.Pasted`
 - **THEN** clicking the card, or pressing `Enter` or `Space` on it, invokes `onExpand`, not `onClick`
 
----
+#### Scenario: Blocked card receives action callbacks
+- **WHEN** a host provides click and download callbacks on a blocked image
+- **THEN** neither pointer nor keyboard interaction invokes them and the card exposes no interactive control except a supplied remove action
 
 ### Requirement: `resolveDialFileDownloadUrl` turns a DIAL file id into a BFF download URL
 
@@ -109,9 +113,11 @@ The path segment SHALL be decoded with `decodeURIComponent` before being set as 
 
 `libs/chat-hooks/src/attachment/useAttachmentAction/useAttachmentAction.ts` SHALL export `useAttachmentAction({ resolveDownloadUrl })` returning a stable callback `handleAttachmentClick: (attachment: DisplayAttachment) => void`.
 
-The DIAL-file-id-to-URL step is host-owned — it encodes the application's own file-download endpoint — so it SHALL be injected as the `resolveDownloadUrl` parameter rather than imported by the hook. `apps/chat` passes `resolveDialFileDownloadUrl`.
+The DIAL-file-id-to-URL step is host-owned — it encodes the application's own file-download endpoint — so it SHALL be injected as the `resolveDownloadUrl` parameter rather than imported by the hook. `apps/chat` passes `resolveAttachmentDownloadUrl`.
 
-When `handleAttachmentClick` is called with an attachment:
+A refused image SHALL reach the callback without any source, so no download or reference resolution is possible. Both `isDownloadableAttachment` and `downloadAttachment` SHALL return false without side effects.
+
+For other attachments, `handleAttachmentClick` follows these rules
 
 1. If `attachment.url` or inline `attachment.data` is set, delegate to `downloadAttachment`, which downloads a DIAL file id through `resolveDownloadUrl` + `triggerAnchorDownload`, or builds a blob from inline base64 `data` and downloads it through `triggerBlobDownload`. The download filename is produced by `ensureDownloadFilename(name, url, contentType)` — if the attachment's `name` already ends with a file extension, it is used as-is; otherwise the extension is derived first from `MIME_TYPE_EXT_MAP[contentType]`, then from the last path segment of `url` (`ensureDownloadFilename` lives in `libs/chat-shared/src/utils/file-download.ts`). A `url` that is set but is not a DIAL file id, with no `data`, resolves to no download.
 2. Otherwise, if `attachment.referenceUrl` is set (a reference-only attachment — no `url`, e.g. a RAG/search-grounding chunk):
@@ -174,3 +180,7 @@ The returned callback SHALL be stable across re-renders (wrapped in `useCallback
 
 - **WHEN** `handleAttachmentClick` is called with an attachment whose `url` is `undefined` and `referenceUrl` is `'https://example.com/source'`
 - **THEN** `window.open` is called with the URL, `"_blank"`, and `"noopener,noreferrer"`, and the canvas is not opened
+
+#### Scenario: Refused images have no source
+- **WHEN** the mapper rejects the primary image of a DTO that also contains inline data or a reference
+- **THEN** the hook and both download helpers produce no request, blob, navigation or Canvas action

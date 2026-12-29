@@ -263,17 +263,22 @@ export const getAttachmentCardState = (
   attachment: DisplayAttachment,
   typeLabels: AttachmentTypeLabels = {},
 ): AttachmentCardState => {
-  const { type, status, previewUrl, url } = attachment;
+  const { type, status, previewUrl, url, isPreviewBlocked } = attachment;
 
   const isLoading = status === RequestStatus.Loading;
   const isError = status === RequestStatus.Error;
+  const isBlocked = isPreviewBlocked === true;
   const isImage =
-    type === AttachmentType.Image && !!(previewUrl ?? url) && !isError;
-  const isLink = type === AttachmentType.Link && !isError;
+    type === AttachmentType.Image &&
+    !isBlocked &&
+    !!(previewUrl ?? url) &&
+    !isError;
+  const isLink = !isBlocked && type === AttachmentType.Link && !isError;
 
   return {
     isLoading,
     isError,
+    isBlocked,
     isImage,
     isLink,
     BottomIcon: isLink ? null : getBottomIcon(attachment),

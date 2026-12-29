@@ -49,6 +49,18 @@ describe('AttachmentGroup', () => {
     ).toBe('Échec du téléversement');
   });
 
+  it('forwards the blocked image label to each refused tile', () => {
+    render(
+      <AttachmentGroup
+        attachments={[{ ...makeImage('one'), isPreviewBlocked: true }]}
+        labels={{ blockedImageLabel: 'Bild blockiert' }}
+      />,
+    );
+
+    expect(screen.getByText('Bild blockiert')).toBeTruthy();
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
   it('renders nothing for an empty attachment list', () => {
     render(<AttachmentGroup attachments={[]} />);
     expect(document.body.textContent).toBe('');
@@ -221,6 +233,28 @@ describe('AttachmentGroup', () => {
         screen.getAllByRole('button', { name: 'Download attachment' }),
       ).toHaveLength(1);
 
+      fireEvent.click(screen.getByRole('button', { name: 'Download all' }));
+      expect(onDownloadAll).toHaveBeenCalledWith([file]);
+    });
+
+    it('keeps a blocked image out of "download all" and gives it no download button, preserving eligible siblings', () => {
+      const onDownloadAll = vi.fn();
+      const file = makeFile('a');
+      const blocked: DisplayAttachment = {
+        ...makeImage('b'),
+        previewUrl: undefined,
+        isPreviewBlocked: true,
+      };
+      render(
+        <AttachmentGroup
+          attachments={[file, blocked]}
+          onDownloadAll={onDownloadAll}
+        />,
+      );
+
+      expect(
+        screen.getAllByRole('button', { name: 'Download attachment' }),
+      ).toHaveLength(1);
       fireEvent.click(screen.getByRole('button', { name: 'Download all' }));
       expect(onDownloadAll).toHaveBeenCalledWith([file]);
     });

@@ -260,7 +260,12 @@ using built assets served by the backend before enabling enforcement.
 Run `npm exec -- nx run @epam/chat:test-csp-browser` to build a fixture with the
 actual application Vite configuration and check the installed UI Kit grid, file
 manager, PDF/DOCX/XLSX previews, and rejected injections in Chromium under strict CSP.
-The test requires the Playwright Chromium browser (`npm exec -- playwright install chromium`).
+The image tests count requests to loopback HTTPS servers in both CSP modes,
+verify delivery of image violations from the shell and sandbox, and render
+messages without CSP to check the client independently. They need OpenSSL
+on PATH and Playwright Chromium (`npm exec -- playwright install chromium`).
+To use a local Chrome installation, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`
+to its executable before running the target.
 
 ## Features
 
@@ -476,7 +481,7 @@ State that spans routes lives in providers under `src/context/`:
 | `ChatLayoutHeaderSlotContext`   | The desktop top-bar slot offered to the routed page                  |
 | `VisualizerMessageContext`      | Lets a visualizer in the canvas send a message into its conversation |
 | `CelebrationHost`               | Adapts the app to `@epam/ai-dial-celebrations`                       |
-| `MarkdownImagePolicyHost`       | Which Markdown images may load (`MARKDOWN_IMAGE_ALLOWED_ORIGINS`)    |
+| `MarkdownImagePolicyHost`       | Message images that may load (`CONTENT_IMAGE_ALLOWED_ORIGINS`)       |
 | `context/auth`                  | `UserContext` — auth status, the user profile, refresh and reset     |
 | `context/overlay`               | Overlay-mode bridges for the postMessage protocol                    |
 

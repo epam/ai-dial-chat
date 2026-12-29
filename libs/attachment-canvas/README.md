@@ -519,6 +519,10 @@ header carrying the entry title and an expand-to-canvas button, wrapping a
 `height`/`mobileHeight`, and passes the same content object to the canvas when
 `onExpand` fires, so expanding never rebuilds the payload.
 
+A pending handshake uses the latest committed payload. Unmounting cancels
+pending delivery. A frame reads its data once, so a host withdrawing a URL
+after delivery must replace the frame by changing its React key.
+
 `isBorderless` drops the frame's border, rounded corners, background, and header
 divider; `isTitleHidden` omits the header title text while keeping the expand
 button. Both default to `false`; the host maps them from the registry entry's

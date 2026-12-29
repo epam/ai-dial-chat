@@ -37,7 +37,12 @@ const mocks = vi.hoisted(() => ({
   closeSourcesPanel: () => undefined,
   closePanel: vi.fn(),
   togglePanel: () => undefined,
-  canvas: { closeCanvas: () => undefined, isOpen: false, isFullWidth: false },
+  canvas: {
+    content: { type: 'plain-text', text: '' },
+    closeCanvas: () => undefined,
+    isOpen: false,
+    isFullWidth: false,
+  },
   enabledFeatures: new Set<string>(),
   canvasProps: null as {
     minWidth?: number;
@@ -53,7 +58,8 @@ const mocks = vi.hoisted(() => ({
   isAfterLoadIdle: false,
 }));
 
-vi.mock('@epam/ai-dial-attachment-canvas', () => ({
+vi.mock('@epam/ai-dial-attachment-canvas', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@epam/ai-dial-attachment-canvas')>()),
   AttachmentCanvasContainer: (props: {
     minWidth?: number;
     defaultWidth?: number;
@@ -293,7 +299,7 @@ describe('app', () => {
       features: OverlayFeature[] = [],
     ): Promise<void> => {
       await renderAt(path, features);
-      await screen.findByLabelText('attachment canvas');
+      await screen.findByLabelText('attachment canvas', {}, { timeout: 10000 });
     };
 
     it('renders the canvas on the file manager page with AttachmentsManager disabled', async () => {

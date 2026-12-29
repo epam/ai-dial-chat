@@ -35,13 +35,13 @@ describe('AppConfigService', () => {
       ).toEqual(origins);
     });
 
-    it('exposes the configured markdown image origins', async () => {
+    it('exposes the configured content image origins', async () => {
       const origins = ['https://img.example.com', 'https://*.cdn.example.org'];
       const { service } = makeService(async (key) =>
-        key === 'markdown.allowedImageOrigins' ? origins : undefined,
+        key === 'content.allowedImageOrigins' ? origins : undefined,
       );
       expect(
-        (await service.getClientConfig(ctx)).config.markdownImageAllowedOrigins,
+        (await service.getClientConfig(ctx)).config.contentImageAllowedOrigins,
       ).toEqual(origins);
     });
 
@@ -274,7 +274,7 @@ describe('AppConfigService', () => {
       expect(result.config.overlayEnabled).toBe(false);
       expect(result.config.overlayAllowedOrigins).toEqual([]);
       expect(result.config.allowedConnectOrigins).toEqual([]);
-      expect(result.config.markdownImageAllowedOrigins).toEqual([]);
+      expect(result.config.contentImageAllowedOrigins).toEqual([]);
       expect(result.config.enabledUiFeatures).toBeNull();
       expect(result.config.announcementHtml).toBeNull();
       expect(result.config.footerHtmlMessage).toBe('');
