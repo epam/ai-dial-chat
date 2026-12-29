@@ -34,7 +34,7 @@ See proposal.md for motivation. The flag is read in one place in the app and tur
 - [No operator kill switch; a widget with an endless loop freezes the tab] → Accepted by the team. The mitigation is the existing isolation (opaque origin, canvas CSP, no network); a separate-origin frame stays the later option noted in the original design.
 - [Existing messages with a `dial-inline` attachment change from a tile to a widget] → The marker is specific and was opt-in by agent authors, so only agents written for this feature are affected.
 - [Environments keep the dead variable] → Harmless (ignored); cleanup belongs to the env-config owners, outside this repository.
-- [Missed reference] → Final grep for `INLINE_HTML_WIDGETS`, `inlineHtmlWidgets`, `InlineHtmlWidgets` (case-insensitive, excluding `openspec/changes/archive`) must return only `partitionInlineHtmlWidgets`, `useInlineHtmlWidgets`, `resolveInlineHtmlWidgetText` and test names that are not about the flag.
+- [Missed reference] → Final `git grep` for `INLINE_HTML_WIDGETS|features\.inlineHtmlWidgets|'inlineHtmlWidgets'|isInlineHtmlWidgetsEnabled|isFeatureOn` over `apps libs docs scripts tools .github` must return nothing; `openspec/specs` is checked after archive. The local variable `inlineHtmlWidgets` in `ConversationMessageItem.tsx` and the names `useInlineHtmlWidgets`, `partitionInlineHtmlWidgets`, `resolveInlineHtmlWidgetText` stay.
 
 ## Migration Plan
 
