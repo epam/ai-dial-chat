@@ -2,7 +2,7 @@
 
 An **inline HTML widget** is an HTML attachment that DIAL Chat draws inside the assistant message that carries it, instead of as a file tile. An agent returns a small report, chart or form-less dashboard as HTML, and the user sees it in place, with **Open in canvas** and **Download** buttons in its header.
 
-This page is the contract for agent authors: how to mark an attachment, what the HTML may do, how tall the widget gets, and when the chat shows it. Operators only need the flag described in [When a widget appears](#when-a-widget-appears).
+This page is the contract for agent authors: how to mark an attachment, what the HTML may do, how tall the widget gets, and when the chat shows it.
 
 ## Marking an attachment
 
@@ -81,8 +81,6 @@ The HTML text may be at most 1 MiB (1,048,576 characters after decoding). A larg
 
 ## When a widget appears
 
-- The operator must set `INLINE_HTML_WIDGETS_ENABLED=true` on the chat backend. It is off by default, is read once at startup and cannot be changed from the managed configuration (it is a security setting). Only `true`, `1` and `yes` turn it on; any other value, including an empty one, leaves it off. See [`apps/chat-api/README.md`](../apps/chat-api/README.md).
-- With the flag off, a `text/html;profile=dial-inline` attachment is shown as an ordinary file tile, like any other `text/html` attachment.
 - Widgets are drawn only in assistant messages. A message that is still streaming shows its attachments as tiles; the widget replaces the tile when the message finishes. The same holds for a message loaded from history and for a shared or published conversation. An attachment in a user message is never a widget.
 - Several widgets in one message appear one under another, in attachment order, below the message text. Other attachments keep their tiles.
 
@@ -127,5 +125,5 @@ The header has a toolbar named "HTML content actions" with two buttons.
 - The marker check, `isInlineHtmlWidgetMime`, and `parseMimeType` are in `libs/chat-shared/src/utils/mime-type.ts`.
 - `partitionInlineHtmlWidgets` and `resolveInlineHtmlWidgetText` (the text read, with the 1 MiB limit) are in `libs/chat-hooks/src/files/`.
 - The widget is `HtmlInlinePreview` in `@epam/ai-dial-attachment-canvas`, drawn in `InlinePreviewFrame` from `@epam/ai-dial-chat-shared`, the same frame as the MCP App and visualizer inline previews.
-- `apps/chat` decides which attachments become widgets (`useInlineHtmlWidgets`, with the flag read in `ConversationView`) and fills the labels and actions (`MessageHtmlInlinePreview`).
+- `apps/chat` decides which attachments become widgets (`useInlineHtmlWidgets`) and fills the labels and actions (`MessageHtmlInlinePreview`).
 - The bootstrap page and its measuring script are in `apps/chat-api/src/files/html-preview-frame.ts`.

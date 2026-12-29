@@ -122,14 +122,6 @@ describe('CONFIG_DEFINITIONS', () => {
         envVar: 'ALLOW_VISUALIZER_SEND_MESSAGES',
       },
     ],
-    [
-      'contains the client-visible features.inlineHtmlWidgets entry without role gating',
-      {
-        key: 'features.inlineHtmlWidgets',
-        visibility: 'client',
-        envVar: 'INLINE_HTML_WIDGETS_ENABLED',
-      },
-    ],
   ])('%s', (_name, { key, visibility, envVar }) => {
     const entry = CONFIG_DEFINITIONS.find(
       (definition) => definition.key === key,
@@ -422,12 +414,12 @@ describe('CONFIG_DEFINITIONS managed classification', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it('declares exactly the 61 known keys: 17 managed, 35 local-only and 9 eligible', () => {
-    expect(CONFIG_DEFINITIONS).toHaveLength(61);
+  it('declares exactly the 60 known keys: 17 managed, 34 local-only and 9 eligible', () => {
+    expect(CONFIG_DEFINITIONS).toHaveLength(60);
     expect(managed).toHaveLength(17);
     expect(
       CONFIG_DEFINITIONS.filter((d) => localOnlyReasonOf(d) !== undefined),
-    ).toHaveLength(35);
+    ).toHaveLength(34);
     expect(
       CONFIG_DEFINITIONS.filter((d) => d.management === undefined),
     ).toHaveLength(9);
@@ -519,7 +511,6 @@ describe('CONFIG_DEFINITIONS managed classification', () => {
     ['customVisualizers', LocalOnlyReason.SecurityPolicy],
     ['applicationVisualizers', LocalOnlyReason.SecurityPolicy],
     ['features.visualizerSendMessages', LocalOnlyReason.SecurityPolicy],
-    ['features.inlineHtmlWidgets', LocalOnlyReason.SecurityPolicy],
     ['announcement.html', LocalOnlyReason.SecurityPolicy],
     ['asr.transcribeSizeLimitBytes', LocalOnlyReason.BackendEnforcedLimit],
     ['attachments.maxFileSizeBytes', LocalOnlyReason.BackendEnforcedLimit],

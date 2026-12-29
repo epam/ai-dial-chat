@@ -461,7 +461,6 @@ const ConversationView: FC<Props> = ({
     config: { maxAttachmentFileSizeBytes },
   } = useAppConfig();
   const isUsageLimitsControlEnabled = useFeatureFlag('usageLimitsControl');
-  const isInlineHtmlWidgetsEnabled = useFeatureFlag('inlineHtmlWidgets');
   const overlay = useOptionalOverlay();
   const isDisallowChangeAgentEnabled = useUiFeature(
     OverlayFeature.DisallowChangeAgent,
@@ -813,7 +812,6 @@ const ConversationView: FC<Props> = ({
                     isStarterSelectionDisabled={
                       isReadOnly || isProjectGenerationDisabled
                     }
-                    isInlineHtmlWidgetsEnabled={isInlineHtmlWidgetsEnabled}
                     onVisualizerSendMessage={
                       isProjectGenerationDisabled
                         ? undefined
