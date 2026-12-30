@@ -26,8 +26,6 @@ npm run verify:full
   nearest Vite/Vitest config and runs only those files.
 - `test:changed` and `verify:changed` use Nx's affected project graph with
   `origin/development` as the base.
-- `verify:affected` remains available as an explicit affected verification
-  alias.
 - `verify:full` uses `lint:check`, never the mutating `npm run lint`
   command.
 - `build:quiet` builds affected projects when the change can affect bundling.
