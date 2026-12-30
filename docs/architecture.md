@@ -73,7 +73,7 @@ client config; see [MCP Apps configuration](../apps/chat-api/README.md#mcp-apps-
 and the [sandbox deployment guide](../apps/mcp-app-sandbox/README.md). How the
 pieces fit together end to end is in [MCP Apps](mcp-apps.md).
 
-An assistant attachment of type `text/html;profile=dial-inline` can be drawn inline in its message as a sandboxed HTML widget, behind the off-by-default `INLINE_HTML_WIDGETS_ENABLED` flag (`features.inlineHtmlWidgets`, local-only, read in `apps/chat` by `ConversationView`). The widget is `HtmlInlinePreview` in `libs/attachment-canvas`; the authoring contract for agents is in [Inline HTML widgets](inline-html-widgets.md).
+An assistant attachment of type `text/html;profile=dial-inline` can be drawn inline in its message as a sandboxed HTML widget in a finished assistant message. The widget is `HtmlInlinePreview` in `libs/attachment-canvas`; the authoring contract for agents is in [Inline HTML widgets](inline-html-widgets.md).
 
 Three container images are released together, with the same tags per run:
 `ai-dial-chat` (root `Dockerfile`: BFF with the SPA and overlay sandbox

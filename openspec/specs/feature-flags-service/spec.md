@@ -23,7 +23,6 @@ enum FeatureKey {
   ResponsesBackgroundEnabled = 'features.responsesBackgroundEnabled',
   DefaultDeploymentPinned = 'features.defaultDeploymentPinned',
   VisualizerSendMessages = 'features.visualizerSendMessages',
-  InlineHtmlWidgets = 'features.inlineHtmlWidgets',
   UsageLimitsControl = 'features.usageLimitsControl',
   OrgUnitsEnabled = 'features.orgUnitsEnabled',
   ScheduledTaskBudgetsEnabled = 'features.scheduledTaskBudgetsEnabled',

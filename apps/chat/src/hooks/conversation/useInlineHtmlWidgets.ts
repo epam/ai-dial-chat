@@ -3,8 +3,6 @@ import { type DisplayAttachment, MessageRole } from '@epam/ai-dial-chat-shared';
 import { useCallback, useMemo, useState } from 'react';
 
 interface UseInlineHtmlWidgetsParams {
-  /** Whether the `inlineHtmlWidgets` feature is on; the conversation view reads the flag and passes it down. */
-  isFeatureOn: boolean;
   /** Role of the message the attachments belong to; only assistant messages show widgets. */
   role: MessageRole;
   /** Whether the message is still streaming; widgets wait for the finished message. */
@@ -19,13 +17,11 @@ interface UseInlineHtmlWidgetsParams {
  * The inline HTML widgets of one message: which of its attachments render as
  * widgets, the attachments left for the bubble's tray, and the callback a
  * widget uses to hand its attachment back to the tray when it cannot render
- * it. Widgets exist only while the `inlineHtmlWidgets` feature is on and the
- * message is a finished assistant message; otherwise `bubbleAttachments` is
- * `attachments` itself.
- * @param params - the feature state, the message's role and streaming state, canvas support and attachments
+ * it. Widgets exist only for a finished assistant message in a host that can
+ * open the canvas; otherwise `bubbleAttachments` is `attachments` itself.
+ * @param params - the message's role and streaming state, canvas support and attachments
  */
 export const useInlineHtmlWidgets = ({
-  isFeatureOn,
   role,
   isStreaming,
   canOpenInCanvas,
@@ -35,10 +31,7 @@ export const useInlineHtmlWidgets = ({
     () => new Set(),
   );
   const isEnabled =
-    isFeatureOn &&
-    canOpenInCanvas &&
-    !isStreaming &&
-    role === MessageRole.Assistant;
+    canOpenInCanvas && !isStreaming && role === MessageRole.Assistant;
 
   const widgets = useMemo(() => {
     if (!isEnabled) return [];

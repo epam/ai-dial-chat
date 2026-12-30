@@ -125,8 +125,6 @@ export interface ConversationMessageItemProps {
   ) => void;
   /** Renders the message's form buttons disabled, e.g. in a read-only (shared or published) conversation. */
   isStarterSelectionDisabled?: boolean;
-  /** Renders a finished assistant message's `text/html;profile=dial-inline` attachments as inline HTML widgets. The conversation view reads the `inlineHtmlWidgets` flag; defaults to `false`. */
-  isInlineHtmlWidgetsEnabled?: boolean;
   /** Sends a visualizer `SEND_MESSAGE` text; `undefined` while visualizer messages are disabled. */
   onVisualizerSendMessage?: (content: string) => void;
   onStartEdit?: (messageIndex: number) => void;
@@ -299,7 +297,6 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
   editingMessageIndexes,
   onSelectStarter,
   isStarterSelectionDisabled = false,
-  isInlineHtmlWidgetsEnabled = false,
   onVisualizerSendMessage,
   onStartEdit,
   onDeleteMessage,
@@ -474,7 +471,6 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
     bubbleAttachments: trayAttachments,
     handleWidgetUnavailable,
   } = useInlineHtmlWidgets({
-    isFeatureOn: isInlineHtmlWidgetsEnabled,
     role: msg.role,
     isStreaming,
     canOpenInCanvas: onAttachmentClickProp != null,

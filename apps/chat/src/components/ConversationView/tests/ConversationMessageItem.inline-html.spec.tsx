@@ -106,7 +106,6 @@ describe('ConversationMessageItem — inline HTML widgets', () => {
         {...defaultProps}
         msg={assistantWith([widgetDto('report.html')])}
         index={1}
-        isInlineHtmlWidgetsEnabled
         onAttachmentClick={onAttachmentClick}
         {...props}
       />,
@@ -148,14 +147,6 @@ describe('ConversationMessageItem — inline HTML widgets', () => {
     });
   });
 
-  it('keeps the attachment as a tile when the feature is off', () => {
-    renderItem({ isInlineHtmlWidgetsEnabled: false });
-
-    expect(screen.getByTitle('report')).toBeTruthy();
-    expect(screen.queryByRole('toolbar', { name: ACTIONS_LABEL })).toBeNull();
-    expect(mockResolveText).not.toHaveBeenCalled();
-  });
-
   it('shows widgets in a message loaded from history, not only the last one', async () => {
     renderItem({ index: 0, totalCount: 4 });
 
@@ -174,7 +165,6 @@ describe('ConversationMessageItem — inline HTML widgets', () => {
         msg={assistantWith([widgetDto('report.html')])}
         index={1}
         isAssistantTyping={false}
-        isInlineHtmlWidgetsEnabled
         onAttachmentClick={onAttachmentClick}
       />,
     );
@@ -192,7 +182,6 @@ describe('ConversationMessageItem — inline HTML widgets', () => {
         {...defaultProps}
         msg={assistantWith([widgetDto('report.html')])}
         index={1}
-        isInlineHtmlWidgetsEnabled
         onAttachmentClick={onAttachmentClick}
       />,
     );
@@ -303,7 +292,6 @@ describe('ConversationMessageItem — inline HTML widgets', () => {
         {...defaultProps}
         msg={assistantWith([widgetDto('report.html')])}
         index={1}
-        isInlineHtmlWidgetsEnabled
         onAttachmentClick={onAttachmentClick}
         selectedAttachmentKey={`1:${id}`}
       />,

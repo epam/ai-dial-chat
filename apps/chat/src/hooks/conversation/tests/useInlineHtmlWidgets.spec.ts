@@ -25,7 +25,6 @@ const plainHtml = make('html', 'text/html');
 const ATTACHMENTS = [widgetA, pdf, widgetB, plainHtml];
 
 interface HookProps {
-  isFeatureOn?: boolean;
   role?: MessageRole;
   isStreaming?: boolean;
   canOpenInCanvas?: boolean;
@@ -36,7 +35,6 @@ const renderWidgets = (initial: HookProps = {}) =>
   renderHook(
     (props: HookProps) =>
       useInlineHtmlWidgets({
-        isFeatureOn: props.isFeatureOn ?? true,
         role: props.role ?? MessageRole.Assistant,
         isStreaming: props.isStreaming ?? false,
         canOpenInCanvas: props.canOpenInCanvas ?? true,
@@ -51,13 +49,6 @@ describe('useInlineHtmlWidgets', () => {
 
     expect(result.current.widgets).toEqual([widgetA, widgetB]);
     expect(result.current.bubbleAttachments).toEqual([pdf, plainHtml]);
-  });
-
-  it('returns no widgets and the same attachments array when the flag is off', () => {
-    const { result } = renderWidgets({ isFeatureOn: false });
-
-    expect(result.current.widgets).toEqual([]);
-    expect(result.current.bubbleAttachments).toBe(ATTACHMENTS);
   });
 
   it('returns no widgets while the message is streaming and shows them once it finishes', () => {
