@@ -14,7 +14,7 @@ describe('DeploymentsDetailsService', () => {
 
   /*
    * Timelines T1–T9 are named in
-   * openspec/changes/bound-deployment-details-invalidation-state/design.md.
+   * openspec/changes/archive/2026-11-27-bound-deployment-details-invalidation-state/design.md.
    * Upstream calls are deferred so each test controls the settle order.
    */
   describe('getDeploymentDetails invalidation races', () => {

@@ -302,7 +302,7 @@ export const classifySpan = (span, i18nNamespaces = new Set()) => {
 
 /* ---------- allowlist ---------- */
 
-const wildcardToRegExp = (pattern) =>
+export const wildcardToRegExp = (pattern) =>
   new RegExp(
     `^${pattern
       .split('*')

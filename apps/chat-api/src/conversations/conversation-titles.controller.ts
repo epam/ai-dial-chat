@@ -47,7 +47,7 @@ import {
 /**
  * Resolves, streams and generates conversation display titles. A sibling of
  * `ConversationController` on the same `conversations` v1 path, split out by
- * route group (see `openspec/changes/split-conversation-controller/design.md` D1).
+ * route group (see `openspec/changes/archive/2026-11-04-split-conversation-controller/design.md` D1).
  */
 @ApiTags('conversations')
 @Controller({ path: 'conversations', version: '1' })

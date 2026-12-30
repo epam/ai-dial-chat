@@ -43,7 +43,7 @@ import {
 /**
  * Creates, reads, lists, saves, renames, duplicates, deletes and marks
  * conversations viewed. Completions, titles and watch live in sibling
- * controllers on the same `conversations` v1 path (see `openspec/changes/split-conversation-controller/design.md` D1).
+ * controllers on the same `conversations` v1 path (see `openspec/changes/archive/2026-11-04-split-conversation-controller/design.md` D1).
  */
 @ApiTags('conversations')
 @Controller({ path: 'conversations', version: '1' })

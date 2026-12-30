@@ -17,7 +17,7 @@ import {
  * few — trips it immediately.
  *
  * The entry closure budget was re-measured for the Office-citation-highlighting
- * change (`openspec/changes/highlight-office-document-annotations`): highlight
+ * change (`openspec/changes/archive/2026-09-10-highlight-office-document-annotations`): highlight
  * state, the overlay JSX, and the two new labels are genuinely eager-path code
  * in `OoxmlContent` (they decide the acquisition branch and render
  * unconditionally on every mount), while the rect-resolution math itself

@@ -23,7 +23,7 @@ import { TIMEZONE_HEADER, TIMEZONE_MAX_LENGTH } from './utils/timezone-header';
 /**
  * Streams, stops and attaches to conversation completions. A sibling of
  * `ConversationController` on the same `conversations` v1 path, split out by
- * route group (see `openspec/changes/split-conversation-controller/design.md` D1); every handler delegates to
+ * route group (see `openspec/changes/archive/2026-11-04-split-conversation-controller/design.md` D1); every handler delegates to
  * `ConversationCompletionsResponder`.
  */
 @ApiTags('conversations')
