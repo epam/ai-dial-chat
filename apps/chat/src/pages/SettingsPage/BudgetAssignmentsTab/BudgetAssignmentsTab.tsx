@@ -311,7 +311,6 @@ const BudgetAssignmentsTab: FC<Props> = ({
 
   return (
     <div className="flex min-w-0 flex-col gap-8">
-      <BudgetCardList items={items} labels={cardLabels} />
       <BudgetAssignments
         options={options}
         defaultBudget={coreDefaultOption}
@@ -322,6 +321,7 @@ const BudgetAssignmentsTab: FC<Props> = ({
         onOpenTaskList={onOpenTaskList}
         labels={assignmentLabels}
       />
+      <BudgetCardList items={items} labels={cardLabels} />
     </div>
   );
 };

@@ -275,7 +275,7 @@ const options: BudgetOption[] = [
 ```
 
 The component renders `labels.title` as an `<h3>` and one row per assignment (`role="group"` named by its row
-label). A row shows a borderless selector (the kit `Select`, standard size; the kit's hover border shows) whose first option is Default
+label). A row shows a borderless selector (the kit `Select`, standard size; hover and an open list tint it, no border is drawn) whose first option is Default
 (`labels.defaultOptionPrefix` + the `defaultBudget` title and cost object in secondary text +
 `labels.defaultOptionSuffix`, or `labels.defaultOptionNone` when `defaultBudget` is omitted), then `options` in the
 given order, each as the tinted package icon, the title and the cost object in secondary text. A `value` of `null`
@@ -290,7 +290,7 @@ for a read-only row. On a phone each row stacks the label above the value; on de
 
 `styles.colors` (`BudgetAssignmentsColors`) takes `titleColor` (`--text-primary`, heading and row labels),
 `valueColor` (`--text-primary`) and `costObjectColor` (`--text-secondary`) for the budget text,
-`rowDivider` (`--stroke-tertiary`) and `selectorOpenBackground` (`--bg-accent-primary-alpha`).
+`rowDivider` (`--stroke-tertiary`) and `selectorOpenBackground` (`--bg-accent-primary-alpha`, the selector tint under the pointer, on keyboard focus and while its list is open).
 `styles.typography` (`BudgetAssignmentsTypography`) takes `headingClassName` (`'dial-h3-text'`),
 `rowLabelClassName` (`'dial-small-text'`), `valueClassName` (`'dial-small-text'`) and `costObjectClassName`
 (`'dial-small-text'`).
@@ -346,7 +346,7 @@ renders between the header and the rows in either mode, so the host puts its acc
 `styles.colors` (`TaskBudgetListColors`) takes `titleColor` (`--text-primary`), `counterColor`
 (`--text-secondary`), `taskNameColor` and `valueColor` (`--text-primary`), `costObjectColor`
 (`--text-secondary`), `rowDivider` (`--stroke-tertiary`), `rowHoverBackground` (`--bg-layer-base`) and
-`selectorOpenBackground` (`--bg-accent-primary-alpha`). `styles.typography` (`TaskBudgetListTypography`) takes
+`selectorOpenBackground` (`--bg-accent-primary-alpha`, the selector tint under the pointer, on keyboard focus and while its list is open). `styles.typography` (`TaskBudgetListTypography`) takes
 `titleClassName` (`'dial-h3-text'`) and `counterClassName`, `taskNameClassName`, `valueClassName` and
 `costObjectClassName` (all `'dial-small-text'`).
 

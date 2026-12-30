@@ -225,6 +225,19 @@ describe('BudgetAssignmentsTab', () => {
     vi.useRealTimers();
   });
 
+  describe('section order', () => {
+    it('shows the Assignments section above the Budgets section', () => {
+      renderTab();
+
+      const assignments = screen.getByRole('heading', { name: 'Assignments' });
+      const budgets = screen.getByRole('heading', { name: 'Budgets' });
+      expect(
+        assignments.compareDocumentPosition(budgets) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+  });
+
   describe('budget cards', () => {
     it('lists one read-only card per budget in Core order under the Budgets heading', () => {
       mocks.budgets = [personal, unlimited];

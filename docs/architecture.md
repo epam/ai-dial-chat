@@ -354,7 +354,7 @@ the BFF domain behind it 403s otherwise.
 The Settings dialog (`components/SettingsModal/`) renders the same tabs through `SettingsDialog`
 and the Preferences column through `SettingsFieldGroup`, both from `@epam/ai-dial-settings-panel`;
 the Preferences draft and its Save/Cancel policy stay in the app. The Budget Assignments tab
-(`pages/SettingsPage/BudgetAssignmentsTab/`, dialog only) renders `BudgetCardList` and `BudgetAssignments`;
+(`pages/SettingsPage/BudgetAssignmentsTab/`, dialog only) renders `BudgetAssignments` above `BudgetCardList`;
 `SettingsModal` owns the Chats, Scheduled tasks (only while `scheduledTasksEnabled` and `scheduledTaskBudgetsEnabled` are on) and per-task drafts and applies them on Save (one `PATCH /api/v1/user-config/budgets` with the changed Chats and Scheduled tasks defaults, then one
 `PUT /api/v1/scheduled-tasks/budgets` with the changed tasks, then Preferences); its "Change for each task"
 view is `TaskBudgetList`, loaded once per dialog session by `useScheduledTaskBudgetList`. The scheduler access
