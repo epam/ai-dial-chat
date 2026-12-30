@@ -163,9 +163,9 @@
   },
   "dependencies": {
     "@epam/ai-dial-chat-api-client": "*",
-    "dompurify": "3.5.1",
+    "dompurify": "3.5.2",
     "fflate": "^0.8.4",
-    "lru-cache": "^10.4.3",
+    "lru-cache": "^11.6.6",
     "mime-types": "^3.0.2",
     "yaml": "^2.9.1"
   },
@@ -189,7 +189,7 @@
     "@epam/ai-dial-source-panel": "*",
     "@epam/ai-dial-ui-kit": "^0.17.10",
     "@epam/ai-dial-usage-dashboard": "*",
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@epam/pdf-highlighter-kit": "^0.0.23"
   },
   "peerDependenciesMeta": {

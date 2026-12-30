@@ -91,7 +91,7 @@ describe('FilesArchiveDownloadService', () => {
       });
     });
 
-    it('destroys the returned stream instead of leaking an unhandled rejection when a download errors mid-transfer', async () => {
+    it('destroys the returned stream with the download error when the source failed before it was appended', async () => {
       const { service, sdkClient } = makeService();
       const failingWebStream = new ReadableStream({
         start(controller) {
@@ -121,6 +121,54 @@ describe('FilesArchiveDownloadService', () => {
       });
 
       expect(streamError.message).toBe('mid-stream failure');
+    });
+
+    it('destroys the returned stream with the download error when the source fails after archiver starts reading it', async () => {
+      const { service, sdkClient } = makeService();
+      let pulls = 0;
+      const failingWebStream = new ReadableStream<Uint8Array>({
+        /*
+         * The first pull hands archiver a chunk; the second fails later, so the
+         * source is already appended and being read when it errors.
+         */
+        pull(controller) {
+          pulls += 1;
+          if (pulls === 1) {
+            controller.enqueue(new TextEncoder().encode('partial content'));
+            return undefined;
+          }
+          return new Promise<void>((resolve) => {
+            setTimeout(() => {
+              controller.error(new Error('late mid-stream failure'));
+              resolve();
+            }, 20);
+          });
+        },
+      });
+      sdkClient.downloadFile.mockResolvedValue({
+        error: undefined,
+        response: { status: 200, body: failingWebStream },
+      });
+
+      const result = await service.downloadArchive(
+        [
+          {
+            bucket: 'my-bucket',
+            path: 'reports/q1.pdf',
+            name: 'q1.pdf',
+            nodeType: ArchiveItemNodeType.Item,
+          },
+        ],
+        'token',
+      );
+
+      const streamError = await new Promise<Error>((resolve) => {
+        result.stream.on('error', resolve);
+        result.stream.resume();
+      });
+
+      expect(pulls).toBeGreaterThan(1);
+      expect(streamError.message).toBe('late mid-stream failure');
     });
   });
 });

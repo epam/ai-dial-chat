@@ -9,10 +9,15 @@ import {
 } from '../prompt-editor-requests';
 
 const lister = vi.hoisted(() => vi.fn());
+/* The lister is built when the module loads; Vitest clears mock calls before each test. */
+const listerFactoryCalls = vi.hoisted((): unknown[][] => []);
 
 vi.mock('@epam/ai-dial-chat-hooks/catalog', () => ({
   createPromptCreateAdapter: vi.fn(() => 'create-adapter'),
-  createPromptFolderLister: vi.fn(() => lister),
+  createPromptFolderLister: vi.fn((...args: unknown[]) => {
+    listerFactoryCalls.push(args);
+    return lister;
+  }),
   createPromptSaveAdapter: vi.fn(() => 'save-adapter'),
 }));
 vi.mock('../../../server-api/api-client', () => ({
@@ -29,7 +34,7 @@ describe('prompt editor requests', () => {
   it('binds the folder lister and Save-panel adapters to the app clients', () => {
     const body = { name: 'Greeting', content: 'Hello' };
 
-    expect(chatHooks.createPromptFolderLister).toHaveBeenCalledWith(promptsApi);
+    expect(listerFactoryCalls).toEqual([[promptsApi]]);
     expect(listPromptFolders).toBe(lister);
     expect(buildPromptCreateAdapter(body)).toBe('create-adapter');
     expect(chatHooks.createPromptCreateAdapter).toHaveBeenCalledWith({

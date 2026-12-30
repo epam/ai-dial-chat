@@ -1,17 +1,17 @@
 import { channel } from 'node:diagnostics_channel';
 import { EventEmitter } from 'node:events';
 import { context, metrics, SpanKind, trace } from '@opentelemetry/api';
-import { AsyncHooksContextManager } from '@opentelemetry/context-async-hooks';
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import {
   MeterProvider,
   MetricReader,
   type MetricData,
 } from '@opentelemetry/sdk-metrics';
 import {
-  BasicTracerProvider,
+  TracerProvider,
   InMemorySpanExporter,
   SimpleSpanProcessor,
-} from '@opentelemetry/sdk-trace-base';
+} from '@opentelemetry/sdk-trace';
 import type { Request, RequestHandler, Response } from 'express';
 import {
   afterAll,
@@ -58,10 +58,12 @@ const makeRequest = (url = '/api/v1/files/private-file?secret=value') => {
 
 describe('request timing trace', () => {
   beforeAll(async () => {
-    context.setGlobalContextManager(new AsyncHooksContextManager().enable());
+    context.setGlobalContextManager(
+      new AsyncLocalStorageContextManager().enable(),
+    );
     trace.setGlobalTracerProvider(
-      new BasicTracerProvider({
-        spanProcessors: [new SimpleSpanProcessor(exporter)],
+      new TracerProvider({
+        spanProcessors: [new SimpleSpanProcessor({ exporter })],
       }),
     );
     meterProvider = new MeterProvider({ readers: [metricReader] });

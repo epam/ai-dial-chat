@@ -4,19 +4,18 @@ import {
   type LoggerService,
   type LogLevel,
 } from '@nestjs/common';
-import { context, trace } from '@opentelemetry/api';
-import { logs, SeverityNumber } from '@opentelemetry/api-logs';
-import { AsyncHooksContextManager } from '@opentelemetry/context-async-hooks';
+import { context, logs, SeverityNumber, trace } from '@opentelemetry/api';
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import {
   InMemoryLogRecordExporter,
   LoggerProvider,
   SimpleLogRecordProcessor,
 } from '@opentelemetry/sdk-logs';
 import {
-  BasicTracerProvider,
+  TracerProvider,
   InMemorySpanExporter,
   SimpleSpanProcessor,
-} from '@opentelemetry/sdk-trace-base';
+} from '@opentelemetry/sdk-trace';
 import { errors as oidcErrors } from 'openid-client';
 import {
   afterAll,
@@ -42,10 +41,12 @@ const ID_TOKEN = 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ1c2VyLTEifQ.c2lnbmF0dXJl';
 
 describe('NestOtelLogger', () => {
   let logExporter: InMemoryLogRecordExporter;
-  let tracer: ReturnType<BasicTracerProvider['getTracer']>;
+  let tracer: ReturnType<TracerProvider['getTracer']>;
 
   beforeAll(() => {
-    context.setGlobalContextManager(new AsyncHooksContextManager().enable());
+    context.setGlobalContextManager(
+      new AsyncLocalStorageContextManager().enable(),
+    );
 
     logExporter = new InMemoryLogRecordExporter();
     const loggerProvider = new LoggerProvider({
@@ -54,8 +55,8 @@ describe('NestOtelLogger', () => {
     logs.setGlobalLoggerProvider(loggerProvider);
 
     const spanExporter = new InMemorySpanExporter();
-    const tracerProvider = new BasicTracerProvider({
-      spanProcessors: [new SimpleSpanProcessor(spanExporter)],
+    const tracerProvider = new TracerProvider({
+      spanProcessors: [new SimpleSpanProcessor({ exporter: spanExporter })],
     });
     tracer = tracerProvider.getTracer('test');
   });

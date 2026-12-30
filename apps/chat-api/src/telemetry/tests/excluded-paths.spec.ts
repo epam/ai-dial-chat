@@ -1,5 +1,5 @@
 import { context, trace } from '@opentelemetry/api';
-import { AsyncHooksContextManager } from '@opentelemetry/context-async-hooks';
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { ExportResultCode, suppressTracing } from '@opentelemetry/core';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import {
@@ -13,10 +13,10 @@ import {
   type PushMetricExporter,
 } from '@opentelemetry/sdk-metrics';
 import {
-  BasicTracerProvider,
+  TracerProvider,
   BatchSpanProcessor,
   type SpanExporter,
-} from '@opentelemetry/sdk-trace-base';
+} from '@opentelemetry/sdk-trace';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   isExcludedFromTelemetry,
@@ -53,7 +53,9 @@ describe('isTelemetryExportRequest', () => {
    * active context; `otel-sdk.ts` gets one from `NodeSDK` in production.
    */
   beforeAll(() => {
-    context.setGlobalContextManager(new AsyncHooksContextManager().enable());
+    context.setGlobalContextManager(
+      new AsyncLocalStorageContextManager().enable(),
+    );
   });
 
   afterAll(() => {
@@ -65,7 +67,7 @@ describe('isTelemetryExportRequest', () => {
   });
 
   it('returns false for a request made inside an active span', () => {
-    const span = new BasicTracerProvider().getTracer('test').startSpan('test');
+    const span = new TracerProvider().getTracer('test').startSpan('test');
 
     context.with(trace.setSpan(context.active(), span), () => {
       expect(isTelemetryExportRequest()).toBe(false);
@@ -94,8 +96,8 @@ describe('isTelemetryExportRequest', () => {
         },
         shutdown: async () => undefined,
       };
-      const provider = new BasicTracerProvider({
-        spanProcessors: [new BatchSpanProcessor(exporter)],
+      const provider = new TracerProvider({
+        spanProcessors: [new BatchSpanProcessor({ exporter })],
       });
 
       provider.getTracer('test').startSpan('test').end();
@@ -157,7 +159,9 @@ describe('isTelemetryExportRequest', () => {
 
 describe('buildInstrumentations', () => {
   beforeAll(() => {
-    context.setGlobalContextManager(new AsyncHooksContextManager().enable());
+    context.setGlobalContextManager(
+      new AsyncLocalStorageContextManager().enable(),
+    );
   });
 
   afterAll(() => {

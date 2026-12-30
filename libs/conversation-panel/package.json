@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "react-window": "^2.5.6",
-    "@tabler/icons-react": "^3.59.0",
+    "@tabler/icons-react": "^3.61.0",
     "@epam/ai-dial-sidebar": "*"
   },
   "peerDependencies": {

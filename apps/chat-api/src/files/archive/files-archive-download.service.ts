@@ -6,7 +6,7 @@ import { Readable } from 'node:stream';
 import { finished, pipeline } from 'node:stream/promises';
 import { Injectable, Logger, PayloadTooLargeException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import archiver from 'archiver';
+import { type Archiver, ZipArchive } from 'archiver';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import {
   describeErrorForLog,
@@ -181,7 +181,7 @@ export class FilesArchiveDownloadService {
       'X-Accel-Buffering': 'no',
     };
 
-    const archive = archiver('zip', { store: true });
+    const archive = new ZipArchive({ store: true });
     archive.on('warning', (error) => {
       this.logger.warn(`Archive warning: ${describeErrorForLog(error)}`);
     });
@@ -241,7 +241,7 @@ export class FilesArchiveDownloadService {
   }
 
   private async populateArchive(
-    archive: archiver.Archiver,
+    archive: Archiver,
     expanded: ExpandedFile[],
     at: string,
     context: ArchivePopulationContext,
@@ -312,6 +312,13 @@ export class FilesArchiveDownloadService {
           );
         }
 
+        /*
+         * archiver rejects a stream that is no longer readable as an invalid source and
+         * reports that instead of the download's own error, so surface the real cause.
+         */
+        if (nodeStream.errored) {
+          throw nodeStream.errored;
+        }
         archive.append(nodeStream, { name: file.archivePath });
         await finished(nodeStream);
         if (tempPath != null) {

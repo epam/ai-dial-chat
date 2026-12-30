@@ -7,7 +7,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import archiver from 'archiver';
+import { ZipArchive } from 'archiver';
 import { describe, expect, it } from 'vitest';
 import type { EnvironmentVariables } from '../../../config/environment.config';
 import { SkillsArchiveExtractionService } from '../skills-archive-extraction.service';
@@ -23,7 +23,7 @@ interface ZipEntry {
 
 const buildZipBuffer = (entries: ZipEntry[]): Promise<Buffer> =>
   new Promise((resolvePromise, reject) => {
-    const archive = archiver('zip', { store: true, zlib: { level: 0 } });
+    const archive = new ZipArchive({ store: true, zlib: { level: 0 } });
     const chunks: Buffer[] = [];
     archive.on('data', (chunk: Buffer) => chunks.push(chunk));
     archive.on('error', reject);
@@ -120,7 +120,7 @@ const markFirstEntryStronglyEncrypted = (buffer: Buffer): Buffer =>
 /** Deflated (not stored) archive, so an entry's declared size can be patched independently of its compressed bytes. */
 const buildDeflatedArchive = (entries: ZipEntry[]): Promise<Buffer> =>
   new Promise((resolvePromise, reject) => {
-    const archive = archiver('zip');
+    const archive = new ZipArchive();
     const chunks: Buffer[] = [];
     archive.on('data', (chunk: Buffer) => chunks.push(chunk));
     archive.on('error', reject);
@@ -485,7 +485,7 @@ describe('SkillsArchiveExtractionService', () => {
     const service = makeService();
     const invalidBuffer = await new Promise<Buffer>(
       (resolvePromise, reject) => {
-        const archive = archiver('zip', { store: true, zlib: { level: 0 } });
+        const archive = new ZipArchive({ store: true, zlib: { level: 0 } });
         const chunks: Buffer[] = [];
         archive.on('data', (chunk: Buffer) => chunks.push(chunk));
         archive.on('error', reject);

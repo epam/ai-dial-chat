@@ -17,7 +17,7 @@
     "allowSyntheticDefaultImports": true,
 
     "types": ["node"],
-    "lib": ["dom"],
+    "lib": ["es2022", "dom"],
 
     "forceConsistentCasingInFileNames": true
   },

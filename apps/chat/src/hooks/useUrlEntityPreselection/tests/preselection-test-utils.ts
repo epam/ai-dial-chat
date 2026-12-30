@@ -2,7 +2,7 @@ import type {
   DeploymentItemDto,
   SkillMetadataItemDto,
 } from '@epam/ai-dial-chat-api-client';
-import { vi } from 'vitest';
+import { vi, type Mock } from 'vitest';
 import type {
   UrlPreselectionRouteState,
   UseUrlEntityPreselectionParams,
@@ -27,11 +27,11 @@ export const replaceNavigation = (
   );
 
 export const createSinks = () => ({
-  restoreSelectedItemId: vi.fn(),
-  selectSkillByUrl: vi.fn(),
-  seedSkillMentions: vi.fn(),
-  seedComposerText: vi.fn(),
-  openParametersPopup: vi.fn(),
+  restoreSelectedItemId: vi.fn() as Mock,
+  selectSkillByUrl: vi.fn() as Mock,
+  seedSkillMentions: vi.fn() as Mock,
+  seedComposerText: vi.fn() as Mock,
+  openParametersPopup: vi.fn() as Mock,
 });
 
 export const NO_ROUTE_STATE: UrlPreselectionRouteState = {

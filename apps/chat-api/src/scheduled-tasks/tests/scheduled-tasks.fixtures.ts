@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import type { DialClientService } from '../../dial/dial-client.service';
 import { SchedulerConsentService } from '../../external-services/scheduler-consent.service';
 import type { UserBudgetsResponseDto } from '../../user-budgets/dto/user-budgets-response.dto';
@@ -39,7 +39,7 @@ export const makeExternalServices = (
     appLevelAuthStatus: 'SIGNED_IN',
   },
 ) => ({
-  getExternalService: vi.fn().mockResolvedValue(service),
+  getExternalService: (vi.fn() as Mock).mockResolvedValue(service),
 });
 
 export const makeSchedulerConsent = (
@@ -77,7 +77,7 @@ export const makeUserBudgets = (
   held: string[] = [],
   defaultBudget: string | null = null,
 ) => {
-  const getUserBudgets = vi.fn().mockResolvedValue({
+  const getUserBudgets = (vi.fn() as Mock).mockResolvedValue({
     autoBudgetSelection: false,
     budgetMandatory: false,
     defaultBudget,

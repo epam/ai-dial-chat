@@ -1,7 +1,7 @@
 import { context, propagation, trace } from '@opentelemetry/api';
-import { AsyncHooksContextManager } from '@opentelemetry/context-async-hooks';
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
-import { BasicTracerProvider } from '@opentelemetry/sdk-trace-base';
+import { TracerProvider } from '@opentelemetry/sdk-trace';
 import type { Response } from 'express';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -22,7 +22,9 @@ describe('traceparentMiddleware', () => {
      * `context.with(...)` wouldn't actually switch the active context and `propagation.inject`
      * would be a no-op.
      */
-    context.setGlobalContextManager(new AsyncHooksContextManager().enable());
+    context.setGlobalContextManager(
+      new AsyncLocalStorageContextManager().enable(),
+    );
     propagation.setGlobalPropagator(new W3CTraceContextPropagator());
   });
 
@@ -36,7 +38,7 @@ describe('traceparentMiddleware', () => {
   });
 
   it('sets a W3C-format traceparent header when a valid span is active', () => {
-    const tracerProvider = new BasicTracerProvider();
+    const tracerProvider = new TracerProvider();
     const tracer = tracerProvider.getTracer('test');
     const span = tracer.startSpan('test-span');
     const res = createResponse();
@@ -66,7 +68,7 @@ describe('traceparentMiddleware', () => {
 
   describe('getActiveTraceparent', () => {
     it('returns a W3C-format traceparent string when a valid span is active', () => {
-      const tracerProvider = new BasicTracerProvider();
+      const tracerProvider = new TracerProvider();
       const tracer = tracerProvider.getTracer('test');
       const span = tracer.startSpan('test-span');
       let traceparent: string | undefined;

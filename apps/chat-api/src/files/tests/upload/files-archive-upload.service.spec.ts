@@ -7,7 +7,7 @@ import {
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import archiver from 'archiver';
+import { ZipArchive } from 'archiver';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FilesArchiveUploadService } from '../../upload/files-archive-upload.service';
 import { FilesUploadService } from '../../upload/files-upload.service';
@@ -28,7 +28,7 @@ const buildZipBuffer = (
   entries: Array<{ name: string; content?: string }>,
 ): Promise<Buffer> =>
   new Promise((resolve, reject) => {
-    const archive = archiver('zip', { store: true });
+    const archive = new ZipArchive({ store: true });
     const chunks: Buffer[] = [];
     archive.on('data', (chunk: Buffer) => chunks.push(chunk));
     archive.on('error', reject);

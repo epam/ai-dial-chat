@@ -235,7 +235,7 @@ Full peer set (the root `.` entry needs all of them; a subpath needs only its ow
 - `@epam/ai-dial-source-panel` \*
 - `@epam/ai-dial-ui-kit` ^0.17.10
 - `@epam/ai-dial-usage-dashboard` \*
-- `@modelcontextprotocol/sdk` ^1.32.2
+- `@modelcontextprotocol/sdk` ^1.32.3
 - `@epam/pdf-highlighter-kit` ^0.0.23
 
 `@epam/ai-dial-chat-api-client` is **not** a peer. Every entry that calls DIAL Core
