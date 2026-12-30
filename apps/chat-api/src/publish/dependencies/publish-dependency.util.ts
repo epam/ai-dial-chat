@@ -37,6 +37,21 @@ export const normalizeResourceUrl = (resourceUrl: string): string => {
 };
 
 /**
+ * Whether a stored value is a reference to the dependency: a string that
+ * names the same resource once percent-decoding, a `?query`, a `#fragment`
+ * and the legacy `metadata/` prefix are set aside.
+ * @param value - what the application stores at a pointer
+ * @param dependencyId - the dependency's id, as {@link toResourceDependency} gives it
+ */
+export const namesDependency = (
+  value: unknown,
+  dependencyId: string,
+): boolean =>
+  typeof value === 'string' &&
+  safeDecodeURIComponent(normalizeResourceUrl(value)) ===
+    safeDecodeURIComponent(dependencyId);
+
+/**
  * Whether a resource url sits in `bucket`, comparing the percent-decoded forms.
  * @param resourceUrl - `{prefix}/{bucket}/...`
  * @param bucket - the bucket to compare against

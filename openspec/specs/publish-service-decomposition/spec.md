@@ -3,7 +3,9 @@
 ## Purpose
 
 Structural contract of the publish write path in `apps/chat-api/src/publish/`: `PublishService.publish` and `unpublish` take one request object and run as ordered, named stages over a shared `createPublication` submit helper, and `PublishService` and `OrgUnitCopyService` pass one `ApplicationPublicationScope` to `ApplicationPublishPreparationService`, so new publish features extend a stage instead of a 170-line method while the DIAL Core requests, results, errors, logs and caches stay unchanged.
+
 ## Requirements
+
 ### Requirement: Publish and unpublish take one request object
 
 `PublishService.publish` (`apps/chat-api/src/publish/publish.service.ts`) SHALL take a single `PublishRequest` object and no positional parameters. The fields SHALL be `accessToken`, `bucket`, `userSub`, `entityType`, `entityId`, `folderPath`, `version` (optional), `author` and `publishCredentials` (optional). `PublishService.unpublish` SHALL take a single `UnpublishRequest` object. Its fields SHALL be `user` (the `SessionUser`), `entityType`, `entityId`, `folderPath`, `version` (optional) and `author`. Both interfaces SHALL live in `apps/chat-api/src/publish/publish-request.ts`.
@@ -34,7 +36,7 @@ The handler names, decorators, `operationId`s and DTOs SHALL NOT change, so `lib
 `PublishService.publish` SHALL only orchestrate private stages and SHALL hold no request-body construction, Core call or cache key of its own. It SHALL run the stages in this order:
 
 1. **Resolve the target.** `resolvePublication` computes the public target folder, `sourceUrl`, `targetResourceName` and `targetUrl` (through `resolvePublishTarget` in `apps/chat-api/src/publish/publish-target.util.ts`), the application icon (`readPublishableApplicationIconUrl`), the publication title and the publication version.
-2. **Prepare the dependencies.** `prepareApplicationPublication` keeps its existing fallback: any failure except `ApplicationBeingPublishedException` is logged and the application is published without its dependencies.
+2. **Prepare the dependencies.** `prepareApplicationPublication` answers `503` (`ServiceUnavailableException`) when DIAL Core's dependency listing fails (a `DependencyListingError`), with no copy and no publication. It rethrows `ApplicationBeingPublishedException`. Any other failure is logged and the application is published without its dependencies.
 3. **Submit.** `submitPublication` builds the `createPublication` body and sends it. It deletes the temporary application copy in a `finally`, whatever the outcome.
 4. **Classify a rejection.** For a non-ok response or an `error`, `throwPublishRejection` throws `createTargetExistsConflict()` when `isTargetTakenRejection` confirms the target is taken. Otherwise it returns the result of `mapDialHttpStatus`.
 5. **Invalidate.** `invalidatePublishCaches` clears the entity's history key, the history key of each published dependency and the bucket-publications key.
@@ -54,9 +56,14 @@ The collision check SHALL stay a classification of Core's rejection. `publish` S
 - **WHEN** a toolset is published to a folder where its target already exists
 - **THEN** `createPublication` is called before any metadata read of the target, and the target is read only after Core rejects the request with 400 or 409
 
+#### Scenario: Failed dependency listing stops the publish
+
+- **WHEN** `ApplicationPublishPreparationService.prepare` throws a `DependencyListingError`
+- **THEN** `publish` answers `503`, no application copy is made and `createPublication` is not called
+
 #### Scenario: Dependency preparation failure still publishes
 
-- **WHEN** `ApplicationPublishPreparationService.prepare` throws an error other than `ApplicationBeingPublishedException`
+- **WHEN** `ApplicationPublishPreparationService.prepare` throws an error that is neither a `DependencyListingError` nor an `ApplicationBeingPublishedException`
 - **THEN** `submitPublication` sends the application's original `sourceUrl` with no dependency resources, exactly as before the split
 
 ### Requirement: Publish and unpublish share one submit helper
@@ -82,14 +89,14 @@ Both `publish` and `unpublish` SHALL call `createPublication` through one privat
 
 ### Requirement: Application publication scope is shared by publish and org-unit copy
 
-`ApplicationPublishPreparationService.prepare`, `plan` and `stage` (`apps/chat-api/src/publish/application-publish-preparation.service.ts`) SHALL each take one `ApplicationPublicationScope` object as their first argument instead of the positional caller and target fields. Its fields SHALL be `userSub`, `accessToken`, `bucket`, `entityId`, `folderPath` and `targetResourceName`. `plan` SHALL keep `isStrict` as a separate second argument, and `stage` SHALL keep `plan` and the optional `iconUrl` as separate arguments. The interface SHALL live in `apps/chat-api/src/publish/publish-request.ts`. `PublishService` SHALL build the scope from its `PublishRequest` and the resolved target. `OrgUnitCopyService.copyApplication` (`apps/chat-api/src/publish/org-unit-copy.service.ts`) SHALL build it from its own source, folder and target name. Dependency resolution SHALL stay in `plan`, which both callers already use. Neither caller SHALL resolve dependencies itself.
+`ApplicationPublishPreparationService.prepare`, `plan` and `stage` (`apps/chat-api/src/publish/application-publish-preparation.service.ts`) SHALL each take one `ApplicationPublicationScope` object as their first argument instead of the positional caller and target fields. Its fields SHALL be `userSub`, `accessToken`, `bucket`, `entityId`, `folderPath` and `targetResourceName`. `plan` SHALL take only the scope and SHALL always read the dependencies strictly, for both callers: a failed listing is thrown, never read as "no dependencies". `stage` SHALL keep `plan` and the optional `iconUrl` as separate arguments. The interface SHALL live in `apps/chat-api/src/publish/publish-request.ts`. `PublishService` SHALL build the scope from its `PublishRequest` and the resolved target. `OrgUnitCopyService.copyApplication` (`apps/chat-api/src/publish/org-unit-copy.service.ts`) SHALL build it from its own source, folder and target name. Dependency resolution SHALL stay in `plan`, which both callers already use. Neither caller SHALL resolve dependencies itself.
 
 `OrgUnitCopyService.copyApplication` SHALL run as named stages: the plan with the folder-reference refusal, the icon, the existence and namespace checks, the staging copy, the dependency copies, and the transfer to the target. The order of Core calls and the rollback and invalidation behaviour SHALL stay as they are. `copyApplication` SHALL be at most 60 lines.
 
 #### Scenario: Publish and copy build the same scope
 
 - **WHEN** the same own application is published to `Team` and copied into the org unit `Team` with the same version
-- **THEN** `ApplicationPublishPreparationService.plan` receives scopes whose `entityId`, `folderPath` and `targetResourceName` are equal, and `isStrict` is `true` only for the copy
+- **THEN** `ApplicationPublishPreparationService.plan` receives scopes whose `entityId`, `folderPath` and `targetResourceName` are equal, and both reads are strict
 
 #### Scenario: Org-unit copy call order is unchanged
 
@@ -111,4 +118,3 @@ No cache is added or removed.
 
 - **WHEN** the existing `createPublication` body, result and `cacheManager.del` assertions in `publish.service.spec.ts`, `unpublish.service.spec.ts` and `org-unit-copy.service.spec.ts` run after the split
 - **THEN** they pass with no edit other than the call shape of `publish`, `unpublish`, `plan`, `prepare` or `stage`
-

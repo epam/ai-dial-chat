@@ -5,7 +5,11 @@ import {
   ResourceDependenciesResultDto,
   ResourceDependencyDto,
 } from '../dto/resource-dependency.dto';
-import { ApplicationDependencyResolver } from './application-dependency.resolver';
+import { ApplicationValuesDependencyResolver } from './application-values-dependency.resolver';
+import {
+  type ApplicationDependencyGraph,
+  CoreDependencyGraphResolver,
+} from './core-dependency-graph.resolver';
 import type { DependencyResolver } from './dependency-resolver';
 import { selectDependenciesSavedWithApplication } from './publish-dependency.util';
 
@@ -13,8 +17,9 @@ import { selectDependenciesSavedWithApplication } from './publish-dependency.uti
  * Lists the direct dependencies of a catalog entity that are not in the public
  * bucket. Only an application references other resources; every other kind
  * resolves to an empty list without a DIAL Core call, because its DIAL Core
- * model carries no such reference. Resolution is best-effort: the list is
- * advisory, so a failure yields an empty list instead of an error.
+ * model carries no such reference. An application's list is DIAL Core's own
+ * dependency listing. Resolution is best-effort: the list is advisory, so a
+ * failure yields an empty list instead of an error.
  */
 @Injectable()
 export class PublishDependenciesService {
@@ -25,16 +30,17 @@ export class PublishDependenciesService {
   >;
 
   constructor(
-    private readonly applicationResolver: ApplicationDependencyResolver,
+    private readonly valuesResolver: ApplicationValuesDependencyResolver,
+    private readonly graphResolver: CoreDependencyGraphResolver,
   ) {
     this.resolvers = {
-      [CatalogEntityType.Application]: applicationResolver,
+      [CatalogEntityType.Application]: graphResolver,
     };
   }
 
   /**
    * @param accessToken - caller's bearer token
-   * @param userSub - caller's session subject, used to scope cached schemas
+   * @param userSub - caller's session subject, handed to the resolver in its context
    * @param entityType - catalog entity kind
    * @param entityId - the entity's DIAL Core resource path
    */
@@ -60,11 +66,13 @@ export class PublishDependenciesService {
   }
 
   /**
-   * Like {@link getDependencies}, but a resolver failure reaches the caller
-   * instead of becoming an empty list. For a caller that must not go on with a
-   * list it could not read, such as a direct write into an org unit.
+   * The throwing variant that {@link getDependencies} wraps: a resolver
+   * failure reaches the caller instead of becoming an empty list. Publishing
+   * and the direct write into an org unit read through
+   * {@link getApplicationGraphStrict} instead, which also returns the pointers
+   * and the graph.
    * @param accessToken - caller's bearer token
-   * @param userSub - caller's session subject, used to scope cached schemas
+   * @param userSub - caller's session subject, handed to the resolver in its context
    * @param entityType - catalog entity kind
    * @param entityId - the entity's DIAL Core resource path
    * @throws {Error} Whatever the resolver throws when the dependencies cannot be read
@@ -85,10 +93,28 @@ export class PublishDependenciesService {
   }
 
   /**
+   * Reads an application's dependency graph strictly, for a caller that needs
+   * what the plain list leaves out: the pointers that name each dependency and
+   * the graph itself.
+   * @param accessToken - caller's bearer token
+   * @param userSub - caller's session subject
+   * @param entityId - the application's DIAL Core resource path
+   * @throws {DependencyListingError} When the listing fails or its answer is not a graph
+   */
+  getApplicationGraphStrict(
+    accessToken: string,
+    userSub: string,
+    entityId: string,
+  ): Promise<ApplicationDependencyGraph> {
+    return this.graphResolver.resolveGraph({ accessToken, userSub }, entityId);
+  }
+
+  /**
    * Lists the private dependencies of an application that is not saved yet,
    * from the values of its form, that travel with the application when it is
-   * written into an org unit: the caller's own, and files. Best-effort like
-   * {@link getDependencies}.
+   * written into an org unit: the caller's own, and files. Files and folders
+   * marked with the deprecated `dial:file` are read too, as the listing of a
+   * saved application names them. Best-effort like {@link getDependencies}.
    * @param accessToken - caller's bearer token
    * @param userSub - caller's session subject, used to scope cached schemas
    * @param userBucket - caller's own bucket, empty while it is not resolved
@@ -104,10 +130,11 @@ export class PublishDependenciesService {
   ): Promise<ResourceDependenciesResultDto> {
     let dependencies: ResourceDependencyDto[] = [];
     try {
-      dependencies = await this.applicationResolver.resolveFromValues(
+      dependencies = await this.valuesResolver.resolveFromValues(
         { accessToken, userSub },
         schemaId,
         properties,
+        { includeDialFile: true },
       );
     } catch (err) {
       this.logger.warn(

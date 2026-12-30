@@ -7,6 +7,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import type { Cache } from 'cache-manager';
 import { ApplicationResourceService } from '../applications/application-resource.service';
@@ -40,6 +41,7 @@ import {
   ApplicationPublishPreparationService,
   type PreparedApplicationPublication,
 } from './application-publish-preparation.service';
+import { DependencyListingError } from './dependencies/dependency-listing.error';
 import { CatalogEntityType } from './dto/catalog-entity-params.dto';
 import { createTargetExistsConflict } from './dto/publish-conflict.dto';
 import { PublishResultDto } from './dto/publish-result.dto';
@@ -451,13 +453,16 @@ export class PublishService {
   }
 
   /**
-   * Prepares an application's publication together with its dependencies. Any
+   * Prepares an application's publication together with its dependencies. A
+   * failed dependency listing stops the publish: without the list the copy
+   * could refer to private resources its audience cannot read. Any other
    * failure but "already being published" is logged and answered with
    * `undefined`, so the application is published the way it was before
    * dependencies were published with it.
    * @param request - the publish being prepared
    * @param resolved - its resolved target; `targetResourceName` names the published copy
    * @throws {ApplicationBeingPublishedException} When the same application is already being published
+   * @throws {ServiceUnavailableException} When DIAL Core's dependency listing fails or answers something that is not a graph; nothing was copied or published
    */
   private async prepareApplicationPublication(
     request: PublishRequest,
@@ -477,6 +482,14 @@ export class PublishService {
       });
     } catch (err) {
       if (err instanceof ApplicationBeingPublishedException) throw err;
+      if (err instanceof DependencyListingError) {
+        this.logger.warn(
+          `Not publishing ${entityType} "${entityId}": ${describeErrorForLog(err)}`,
+        );
+        throw new ServiceUnavailableException(
+          'The dependencies of the application could not be listed, so it was not published',
+        );
+      }
       this.logger.warn(
         `Publishing ${entityType} "${entityId}" without its dependencies: ${describeErrorForLog(err)}`,
       );

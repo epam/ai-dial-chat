@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
-import { ApplicationSchemasModule } from '../application-schemas/application-schemas.module';
 import { DeploymentsModule } from '../deployments/deployments.module';
-import { ApplicationDependencyResolver } from '../publish/dependencies/application-dependency.resolver';
+import { CoreDependencyGraphResolver } from '../publish/dependencies/core-dependency-graph.resolver';
 import { SkillsModule } from '../skills/skills.module';
 import { ToolsetsModule } from '../toolsets/toolsets.module';
 import { ApplicationShareDependenciesReader } from './dependencies/application-share-dependencies.reader';
@@ -14,12 +13,7 @@ import { ShareController } from './share.controller';
 import { ShareService } from './share.service';
 
 @Module({
-  imports: [
-    ApplicationSchemasModule,
-    DeploymentsModule,
-    ToolsetsModule,
-    SkillsModule,
-  ],
+  imports: [DeploymentsModule, ToolsetsModule, SkillsModule],
   controllers: [ShareController],
   providers: [
     ShareService,
@@ -29,7 +23,7 @@ import { ShareService } from './share.service';
     ApplicationShareDependenciesReader,
     ConversationShareDependenciesReader,
     DependencyApplicationExistenceCheck,
-    ApplicationDependencyResolver,
+    CoreDependencyGraphResolver,
   ],
 })
 export class ShareModule {}

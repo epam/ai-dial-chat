@@ -106,7 +106,7 @@ export class PublishController {
   @ApiResponse({
     status: 503,
     description:
-      'The session user bucket could not be resolved because DIAL Core is unavailable (raised by session authentication; an unreachable DIAL Core during the call itself is reported as 502)',
+      "The session user bucket could not be resolved because DIAL Core is unavailable (raised by session authentication; an unreachable DIAL Core during the call itself is reported as 502), or, for an application, DIAL Core's dependency listing failed or answered something that is not a dependency graph, in which case nothing was copied or published",
   })
   async publish(
     @Req() req: HttpRequest,

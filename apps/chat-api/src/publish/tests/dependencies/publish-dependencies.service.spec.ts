@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApplicationValuesDependencyResolver } from '../../dependencies/application-values-dependency.resolver';
 import { PublishDependenciesService } from '../../dependencies/publish-dependencies.service';
 import { CatalogEntityType } from '../../dto/catalog-entity-params.dto';
 import { ResourceDependencyType } from '../../dto/resource-dependency.dto';
@@ -20,10 +21,10 @@ describe('PublishDependenciesService', () => {
   beforeEach(() => {
     resolve = vi.fn().mockResolvedValue([DEPENDENCY]);
     resolveFromValues = vi.fn().mockResolvedValue([DEPENDENCY]);
-    service = new PublishDependenciesService({
-      resolve,
-      resolveFromValues,
-    } as never);
+    service = new PublishDependenciesService(
+      { resolveFromValues } as never,
+      { resolve } as never,
+    );
     warn = vi.spyOn(Logger.prototype, 'warn').mockReturnValue(undefined);
   });
 
@@ -132,6 +133,7 @@ describe('PublishDependenciesService', () => {
         { accessToken: 'secret-token', userSub: 'user-1' },
         'https://schema/form',
         { a: 1 },
+        { includeDialFile: true },
       );
       expect(resolve).not.toHaveBeenCalled();
     });
@@ -187,5 +189,55 @@ describe('PublishDependenciesService', () => {
       expect(warn).toHaveBeenCalledOnce();
       expect(String(warn.mock.calls[0][0])).not.toContain('secret-token');
     });
+  });
+});
+
+describe('PublishDependenciesService, unsaved values over the real schema reading', () => {
+  const FILE_SCHEMA = {
+    properties: {
+      contexts: {
+        items: {
+          properties: { url: { 'dial:file': true, type: 'string' } },
+        },
+      },
+    },
+  };
+
+  it('lists a dial:file folder of the values as a file whose id ends with a slash, and the files next to it', async () => {
+    const service = new PublishDependenciesService(
+      new ApplicationValuesDependencyResolver({
+        getApplicationSchema: vi.fn().mockResolvedValue(FILE_SCHEMA),
+      } as never),
+      { resolve: vi.fn() } as never,
+    );
+
+    const result = await service.getApplicationValueDependencies(
+      'secret-token',
+      'user-1',
+      'b',
+      'https://schema/quick',
+      {
+        contexts: [
+          { type: 'folder', url: 'files/b/uploads/docs/' },
+          { type: 'file', url: 'files/b/uploads/a%20b.pdf' },
+          { type: 'file', url: 'files/public/shared.pdf' },
+        ],
+      },
+    );
+
+    expect(result.dependencies).toEqual([
+      {
+        id: 'files/b/uploads/docs/',
+        name: 'docs',
+        type: ResourceDependencyType.File,
+        location: 'uploads',
+      },
+      {
+        id: 'files/b/uploads/a%20b.pdf',
+        name: 'a b.pdf',
+        type: ResourceDependencyType.File,
+        location: 'uploads',
+      },
+    ]);
   });
 });

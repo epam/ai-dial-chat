@@ -1,6 +1,3 @@
-import { safeDecodeURIComponent } from '../../common/utils/uri';
-import { normalizeResourceUrl } from './publish-dependency.util';
-
 type JsonObject = Record<string, unknown>;
 
 /** JSON Schema keyword DIAL Core reads to mark a property whose value is a DIAL resource reference. */
@@ -65,9 +62,7 @@ type ResourceVisitor = (resource: string) => string;
 /**
  * Walks the schema alongside the value and returns the value with each string
  * on a property marked with one of `keywords` passed through `visit`. Objects and arrays are
- * rebuilt only where something changed, and the input is never mutated, so the
- * values read by {@link collectSchemaResources} and the values written by
- * {@link replaceSchemaResources} come from one walk and cannot drift apart.
+ * rebuilt only where something changed, and the input is never mutated.
  */
 const walk = (
   root: JsonObject,
@@ -193,41 +188,4 @@ export const collectSchemaResources = (
     0,
   );
   return found;
-};
-
-/**
- * Returns `value` with every string on a `dial:resource` property that names a
- * key of `replacements` swapped for that key's replacement, using the same
- * walk as {@link collectSchemaResources}. A stored reference may carry a
- * `?query`, a `#fragment` or the legacy `metadata/` prefix, which the resolver
- * strips from the dependency id; matching strips them the same way and
- * compares the percent-decoded forms. Replacements are written exactly as
- * given, so they must already be in the percent-encoded form Core receives:
- * Core parses references leniently and silently drops one it cannot parse.
- * `value` is never mutated.
- * @param schema - the application type's JSON schema
- * @param value - the application's `application_properties`
- * @param replacements - dependency id (as listed by the resolver) to the url that replaces it
- */
-export const replaceSchemaResources = (
-  schema: JsonObject,
-  value: unknown,
-  replacements: ReadonlyMap<string, string>,
-): unknown => {
-  const byDecodedId = new Map(
-    [...replacements].map(([id, replacement]) => [
-      safeDecodeURIComponent(id),
-      replacement,
-    ]),
-  );
-  return walk(
-    schema,
-    schema,
-    value,
-    (resource) =>
-      byDecodedId.get(safeDecodeURIComponent(normalizeResourceUrl(resource))) ??
-      resource,
-    RESOURCE_KEYWORDS,
-    0,
-  );
 };

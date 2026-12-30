@@ -626,9 +626,7 @@ describe('ShareInvitationService', () => {
             application_properties: {},
           }),
         );
-        vi.mocked(
-          harness.dependencyResolver.resolveFromValues,
-        ).mockResolvedValue([
+        vi.mocked(harness.dependencyResolver.resolve).mockResolvedValue([
           {
             id: 'toolsets/owner-bucket/../../secret',
             name: 'secret',
@@ -730,9 +728,9 @@ describe('ShareInvitationService', () => {
         nested: string[] = [],
       ) => {
         const harness = makeService();
-        vi.mocked(
-          harness.dependencyResolver.resolveFromValues,
-        ).mockResolvedValue(nested.map(nestedApplication));
+        vi.mocked(harness.dependencyResolver.resolve).mockResolvedValue(
+          nested.map(nestedApplication),
+        );
         vi.mocked(harness.dialClient.client.getConversation).mockResolvedValue(
           okResponse({ model: { id: AGENT }, selectedAddons: [OTHER] }),
         );
@@ -929,9 +927,7 @@ describe('ShareInvitationService', () => {
 
       it('also grants the skill, toolset and file of the agent and its icon, all READ, and lists them', async () => {
         const harness = makeService();
-        vi.mocked(
-          harness.dependencyResolver.resolveFromValues,
-        ).mockResolvedValue([
+        vi.mocked(harness.dependencyResolver.resolve).mockResolvedValue([
           {
             id: 'toolsets/owner-bucket/Search__1.0.0',
             name: 'Search',
@@ -1011,9 +1007,7 @@ describe('ShareInvitationService', () => {
           type: 'toolset' as never,
           location: '',
         };
-        vi.mocked(
-          harness.dependencyResolver.resolveFromValues,
-        ).mockResolvedValue([
+        vi.mocked(harness.dependencyResolver.resolve).mockResolvedValue([
           toolset,
           {
             id: 'files/owner-bucket/icon.png',
@@ -1063,9 +1057,7 @@ describe('ShareInvitationService', () => {
 
       it('writes every url of the request in the form DIAL Core writes it, so a file named by an agent schema and attached to the chat is sent once', async () => {
         const harness = makeService();
-        vi.mocked(
-          harness.dependencyResolver.resolveFromValues,
-        ).mockResolvedValue([
+        vi.mocked(harness.dependencyResolver.resolve).mockResolvedValue([
           {
             id: 'files/owner-bucket/Q%26A.pdf',
             name: 'Q&A.pdf',

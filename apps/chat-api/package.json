@@ -154,7 +154,7 @@
   },
   "dependencies": {
     "@cacheable/memory": "^2.2.0",
-    "@epam/ai-dial-typescript-sdk": "0.3.9",
+    "@epam/ai-dial-typescript-sdk": "0.3.10",
     "@nestjs/cache-manager": "^12.0.5",
     "@nestjs/common": "^12.7.2",
     "@nestjs/config": "^12.1.1",

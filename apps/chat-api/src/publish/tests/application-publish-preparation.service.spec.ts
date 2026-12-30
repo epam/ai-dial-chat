@@ -1,15 +1,18 @@
-import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ApplicationSchemasService } from '../../application-schemas/application-schemas.service';
 import type { ApplicationResourceService } from '../../applications/application-resource.service';
 import type { DialClientService } from '../../dial/dial-client.service';
 import type { ApplicationPublishCopyService } from '../application-publish-copy.service';
 import {
   ApplicationPublishPreparationService,
+  ReferenceMismatchError,
   type ApplicationDependencyPlan,
 } from '../application-publish-preparation.service';
+import { CoreDependencyGraphResolver } from '../dependencies/core-dependency-graph.resolver';
+import {
+  DependencyListingError,
+  DependencyListingFailure,
+} from '../dependencies/dependency-listing.error';
 import { PublishDependenciesService } from '../dependencies/publish-dependencies.service';
-import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
 import { ResourceDependencyType } from '../dto/resource-dependency.dto';
 import type { ApplicationPublicationScope } from '../publish-request';
 
@@ -19,7 +22,6 @@ const COPY = {
   id: `applications/${BUCKET}/Design/.publish-staging/Helper__1.0.0`,
   resource: { bucket: BUCKET, path: 'Design/.publish-staging/Helper__1.0.0' },
 };
-const SCHEMA = { $id: 'schema-1' };
 
 const dependency = (type: ResourceDependencyType, id: string) => ({
   id,
@@ -50,6 +52,16 @@ const FOREIGN_FOLDER = dependency(
 const SKILL_TARGET = `skills/public/Teams/.Helper__1.0.0.deps/${BUCKET}/Plan`;
 const PROMPT_TARGET = `prompts/public/Teams/.Helper__1.0.0.deps/${BUCKET}/Greeting`;
 
+/** The pointer the listing names for the `index`-th found dependency. */
+const pointerOf = (index: number) => `/application_properties/refs/${index}`;
+
+/** A stored body that holds each found dependency at its listed pointer. */
+const bodyOf = (found: { id: string }[]) => ({
+  application_type_schema_id: 'schema-1',
+  application_properties: { refs: found.map(({ id }) => id) },
+  iconUrl: `files/${BUCKET}/icon.png`,
+});
+
 const makeService = (
   found: unknown[],
   existing: Record<string, boolean> = {},
@@ -64,16 +76,20 @@ const makeService = (
     })),
   };
   const dependenciesService = {
-    getDependencies: vi.fn().mockResolvedValue({ dependencies: found }),
+    getApplicationGraphStrict: vi.fn().mockResolvedValue({
+      dependencies: found.map((item, index) => ({
+        dependency: item,
+        pointers: [pointerOf(index)],
+      })),
+      folders: [],
+      graph: { roots: [0], nodes: new Map(), edges: [] },
+      rootId: 0,
+    }),
     getDependenciesStrict: vi.fn().mockResolvedValue({ dependencies: found }),
   };
   const copyService = {
     create: vi.fn().mockImplementation(async (_s, _t, _o, rewrite) => {
-      await rewrite({
-        application_type_schema_id: 'schema-1',
-        application_properties: { skill: SKILL.id },
-        iconUrl: `files/${BUCKET}/icon.png`,
-      });
+      await rewrite(bodyOf(found as { id: string }[]));
       return COPY;
     }),
     delete: vi.fn().mockResolvedValue(undefined),
@@ -83,15 +99,11 @@ const makeService = (
       .fn()
       .mockResolvedValue({ bucket: BUCKET, path: 'Design/Helper__1.0.0' }),
   };
-  const schemasService = {
-    getApplicationSchema: vi.fn().mockResolvedValue(SCHEMA),
-  };
   const service = new ApplicationPublishPreparationService(
     { client } as unknown as DialClientService,
     dependenciesService as unknown as PublishDependenciesService,
     copyService as unknown as ApplicationPublishCopyService,
     applicationResources as unknown as ApplicationResourceService,
-    schemasService as unknown as ApplicationSchemasService,
   );
   return { service, copyService, dependenciesService, applicationResources };
 };
@@ -126,15 +138,38 @@ describe('ApplicationPublishPreparationService', () => {
       ]);
     });
 
+    it('keeps the pointers of every planned dependency, reused ones included', async () => {
+      const { service } = makeService([SKILL, PROMPT, FOREIGN], {
+        [PROMPT_TARGET]: true,
+      });
+
+      const plan = await service.plan(SCOPE);
+
+      expect([...(plan?.pointers ?? [])]).toEqual([
+        [SKILL.id, [pointerOf(0)]],
+        [PROMPT.id, [pointerOf(1)]],
+      ]);
+    });
+
+    it('keeps the listing, with its graph and folders, on the plan', async () => {
+      const { service } = makeService([SKILL]);
+
+      const plan = await service.plan(SCOPE);
+
+      expect(plan?.listing?.rootId).toBe(0);
+      expect(plan?.listing?.folders).toEqual([]);
+    });
+
     it('returns an empty plan when nothing is publishable', async () => {
       const { service } = makeService([FOREIGN, FILE]);
 
       const plan = await service.plan(SCOPE);
 
-      expect(plan).toEqual({
+      expect(plan).toMatchObject({
         dependencies: [],
         toCopy: [],
         targets: new Map(),
+        pointers: new Map(),
         hasFolderReference: false,
       });
     });
@@ -171,16 +206,14 @@ describe('ApplicationPublishPreparationService', () => {
       const plan = await service.plan({ ...SCOPE, bucket: 'someone-else' });
 
       expect(plan).toBeUndefined();
-      expect(dependenciesService.getDependencies).not.toHaveBeenCalled();
+      expect(
+        dependenciesService.getApplicationGraphStrict,
+      ).not.toHaveBeenCalled();
     });
   });
 
-  describe('a dependency read that fails', () => {
-    const failingResolver = () =>
-      new PublishDependenciesService({
-        resolve: vi.fn().mockRejectedValue(new Error('schema read failed')),
-      } as never);
-    const build = () => {
+  describe('a dependency listing that fails', () => {
+    const build = (error: unknown) => {
       const made = makeService([]);
       const service = new ApplicationPublishPreparationService(
         {
@@ -189,62 +222,155 @@ describe('ApplicationPublishPreparationService', () => {
             listSkillMetadata: vi.fn(),
           },
         } as unknown as DialClientService,
-        failingResolver(),
+        new PublishDependenciesService(
+          {} as never,
+          { resolveGraph: vi.fn().mockRejectedValue(error) } as never,
+        ),
         made.copyService as unknown as ApplicationPublishCopyService,
         made.applicationResources as unknown as ApplicationResourceService,
-        {} as unknown as ApplicationSchemasService,
       );
       return { ...made, service };
     };
+    const FAILURE = new DependencyListingError(
+      DependencyListingFailure.Status,
+      500,
+    );
 
-    it('is read as no dependencies on the publish path, which then publishes the application as it is', async () => {
-      vi.spyOn(Logger.prototype, 'warn').mockReturnValue(undefined);
-      const { service, copyService } = build();
+    it('reaches the caller of plan, which never reads it as no dependencies', async () => {
+      const { service, copyService } = build(FAILURE);
 
-      expect(await service.prepare(SCOPE)).toBeUndefined();
+      await expect(service.plan(SCOPE)).rejects.toBe(FAILURE);
       expect(copyService.create).not.toHaveBeenCalled();
     });
 
-    it('reaches the caller when the plan is strict', async () => {
-      const { service, copyService } = build();
+    it('reaches the caller of prepare, with no copy made', async () => {
+      const { service, copyService } = build(FAILURE);
 
-      await expect(service.plan(SCOPE, true)).rejects.toThrow(
-        'schema read failed',
-      );
+      await expect(service.prepare(SCOPE)).rejects.toBe(FAILURE);
       expect(copyService.create).not.toHaveBeenCalled();
-    });
-
-    it('uses the strict read only when asked to', async () => {
-      const { service, dependenciesService } = makeService([SKILL]);
-
-      await service.plan(SCOPE);
-      expect(dependenciesService.getDependenciesStrict).not.toHaveBeenCalled();
-
-      await service.plan(SCOPE, true);
-      expect(dependenciesService.getDependenciesStrict).toHaveBeenCalledTimes(
-        1,
-      );
     });
   });
 
   describe('stage', () => {
-    it('rewrites the schema references to the plan targets and leaves the icon alone by default', async () => {
-      const { service, copyService } = makeService([SKILL]);
-      const plan = await service.plan(SCOPE);
+    const P = '/application_properties';
 
-      const copy = await service.stage(
+    /** Stages `body` against a plan whose listing names `pointers` for SKILL, and returns what the copy is written with. */
+    const stageBody = async (
+      body: Record<string, unknown>,
+      pointers: string[],
+    ) => {
+      const made = makeService([SKILL]);
+      made.dependenciesService.getApplicationGraphStrict.mockResolvedValue({
+        dependencies: [{ dependency: SKILL, pointers }],
+        folders: [],
+        graph: { roots: [0], nodes: new Map(), edges: [] },
+        rootId: 0,
+      });
+      const plan = (await made.service.plan(
         SCOPE,
-        plan as ApplicationDependencyPlan,
+      )) as ApplicationDependencyPlan;
+      let written: unknown;
+      made.copyService.create.mockImplementation(
+        async (_s, _t, _o, rewrite) => {
+          written = await rewrite(body);
+          return COPY;
+        },
       );
+      await made.service.stage(SCOPE, plan);
+      return written as Record<string, unknown>;
+    };
 
-      expect(copy).toBe(COPY);
-      const rewrite = copyService.create.mock.calls[0][3];
-      const body = await rewrite({
-        application_type_schema_id: 'schema-1',
-        application_properties: {},
+    it('writes the target at the listed pointer and leaves the icon alone by default', async () => {
+      const body = {
+        application_properties: { skills: [{ url: SKILL.id }] },
+        iconUrl: 'files/x',
+      };
+
+      const written = await stageBody(body, [`${P}/skills/0/url`]);
+
+      expect(written).toEqual({
+        application_properties: { skills: [{ url: SKILL_TARGET }] },
         iconUrl: 'files/x',
       });
-      expect(body.iconUrl).toBe('files/x');
+      expect(body.application_properties.skills[0].url).toBe(SKILL.id);
+    });
+
+    it('writes the target at every pointer of one dependency', async () => {
+      const written = await stageBody(
+        {
+          application_properties: {
+            skills: [{ url: SKILL.id }],
+            extra: { skill: SKILL.id },
+          },
+        },
+        [`${P}/skills/0/url`, `${P}/extra/skill`],
+      );
+
+      expect(written.application_properties).toEqual({
+        skills: [{ url: SKILL_TARGET }],
+        extra: { skill: SKILL_TARGET },
+      });
+    });
+
+    it.each([
+      ['a fragment', `${SKILL.id}#v2`],
+      ['a query', `${SKILL.id}?x=1`],
+      ['the legacy metadata prefix', `metadata/${SKILL.id}`],
+      ['percent-encoding', SKILL.id.replace('Plan', '%50lan')],
+    ])(
+      'accepts a stored value with %s and writes the clean target',
+      async (_n, stored) => {
+        const written = await stageBody(
+          { application_properties: { skill: stored } },
+          [`${P}/skill`],
+        );
+
+        expect(written.application_properties).toEqual({ skill: SKILL_TARGET });
+      },
+    );
+
+    it('fails when the value at a pointer names something else, and writes nothing', async () => {
+      await expect(
+        stageBody({ application_properties: { skill: 'skills/b/Other' } }, [
+          `${P}/skill`,
+        ]),
+      ).rejects.toBeInstanceOf(ReferenceMismatchError);
+    });
+
+    it.each([
+      ['a pointer to a missing key', `${P}/gone`],
+      ['a pointer into a missing array item', `${P}/skills/3/url`],
+    ])('fails for %s', async (_n, pointer) => {
+      await expect(
+        stageBody({ application_properties: { skills: [] } }, [pointer]),
+      ).rejects.toBeInstanceOf(ReferenceMismatchError);
+    });
+
+    it('fails when the value at a pointer is not a string', async () => {
+      await expect(
+        stageBody({ application_properties: { skill: { id: SKILL.id } } }, [
+          `${P}/skill`,
+        ]),
+      ).rejects.toBeInstanceOf(ReferenceMismatchError);
+    });
+
+    it('leaves an unrelated string equal to the reference untouched', async () => {
+      const written = await stageBody(
+        {
+          application_properties: {
+            skill: SKILL.id,
+            note: SKILL.id,
+            list: [SKILL.id],
+          },
+        },
+        [`${P}/skill`],
+      );
+
+      expect(written.application_properties).toEqual({
+        skill: SKILL_TARGET,
+        note: SKILL.id,
+        list: [SKILL.id],
+      });
     });
 
     it('sets the icon when given a url and removes it when given null', async () => {
@@ -273,134 +399,260 @@ describe('ApplicationPublishPreparationService', () => {
     });
   });
 
-  describe('hasFolderInCopiedApplications', () => {
-    const APP_FOLDER = dependency(
-      ResourceDependencyType.Application,
-      `applications/${BUCKET}/Loop__1.0.0`,
-    );
-    const APP_PLAIN = dependency(
-      ResourceDependencyType.Application,
-      `applications/${BUCKET}/Plain__1.0.0`,
-    );
-    const planOf = (...items: (typeof SKILL)[]) =>
-      ({
-        dependencies: items,
-        toCopy: items.map((item) => ({
-          dependency: item,
-          sourceUrl: item.id,
-          targetUrl: `target/${item.id}`,
-        })),
-        targets: new Map<string, string>(),
-        hasFolderReference: false,
-      }) as unknown as ApplicationDependencyPlan;
-    const readerOf = (
-      byId: Record<string, unknown[]>,
-      made: ReturnType<typeof makeService>,
-    ) =>
-      made.dependenciesService.getDependenciesStrict.mockImplementation(
-        async (_t, _u, _type, id: string) => ({
-          dependencies: byId[id] ?? [],
+  describe('folder references read from one real listing', () => {
+    const P = '/application_properties';
+    const ROOT = {
+      id: 0,
+      type: 'application',
+      url: ENTITY_ID,
+      origin: 'private',
+    };
+    const node = (
+      id: number,
+      type: string,
+      url: string,
+      origin = 'private',
+    ) => ({
+      id,
+      type,
+      url,
+      name: url,
+      origin,
+    });
+    const edge = (
+      from: number,
+      to: number,
+      pointer = `${P}/x${from}${to}`,
+    ) => ({
+      from,
+      to,
+      pointers: [pointer],
+    });
+    const APP_A = node(1, 'application', `applications/${BUCKET}/A__1.0.0`);
+    const APP_B = node(2, 'application', `applications/${BUCKET}/B__1.0.0`);
+
+    /** The real service chain over a faked Core listing: what `plan` and the folder check really read. */
+    const build = (
+      nodes: ReturnType<typeof node>[],
+      edges: ReturnType<typeof edge>[],
+      existingApplications: string[] = [],
+    ) => {
+      const listDependencies = vi.fn().mockResolvedValue({
+        data: { roots: [0], nodes: [ROOT, ...nodes], edges },
+        response: { status: 200 },
+      });
+      const getApplicationMetadata = vi
+        .fn()
+        .mockImplementation(async (_b: string, path: string) => ({
+          response: {
+            status: existingApplications.some((name) => path.endsWith(name))
+              ? 200
+              : 404,
+          },
+        }));
+      const client = {
+        listDependencies,
+        getApplicationMetadata,
+        getPromptMetadata: vi
+          .fn()
+          .mockResolvedValue({ response: { status: 404 } }),
+        listSkillMetadata: vi
+          .fn()
+          .mockResolvedValue({ response: { status: 404 } }),
+      };
+      const dialClient = { client } as unknown as DialClientService;
+      const service = new ApplicationPublishPreparationService(
+        dialClient,
+        new PublishDependenciesService(
+          {} as never,
+          new CoreDependencyGraphResolver(dialClient),
+        ),
+        {} as unknown as ApplicationPublishCopyService,
+        {} as unknown as ApplicationResourceService,
+      );
+      return { service, listDependencies };
+    };
+    const planAndCheck = async (
+      made: ReturnType<typeof build>,
+    ): Promise<{ plan: ApplicationDependencyPlan; nested: boolean }> => {
+      const plan = (await made.service.plan(
+        SCOPE,
+      )) as ApplicationDependencyPlan;
+      return { plan, nested: made.service.hasFolderInCopiedApplications(plan) };
+    };
+
+    it('counts a folder of files named by a dial:file value as a reference of the application', async () => {
+      const { plan } = await planAndCheck(
+        build(
+          [node(1, 'file', `files/${BUCKET}/knowledge/`)],
+          [edge(0, 1, `${P}/contexts/0/url`)],
+        ),
+      );
+
+      expect(plan.hasFolderReference).toBe(true);
+      expect(plan.dependencies).toEqual([]);
+    });
+
+    it('counts a folder of prompts as a reference, though it is never copied', async () => {
+      const { plan } = await planAndCheck(
+        build([node(1, 'prompt', `prompts/${BUCKET}/Team/`)], [edge(0, 1)]),
+      );
+
+      expect(plan.hasFolderReference).toBe(true);
+      expect(plan.dependencies).toEqual([]);
+      expect(plan.toCopy).toEqual([]);
+    });
+
+    it('does not count a public folder, nor a folder named only outside /application_properties/', async () => {
+      const { plan } = await planAndCheck(
+        build(
+          [
+            node(1, 'file', 'files/public/docs/', 'public'),
+            node(2, 'prompt', `prompts/${BUCKET}/Team/`),
+          ],
+          [edge(0, 1), edge(0, 2, '/dependencies/0')],
+        ),
+      );
+
+      expect(plan.hasFolderReference).toBe(false);
+    });
+
+    it('is true when a dependency application to be copied has an edge to a folder of files', async () => {
+      const { nested } = await planAndCheck(
+        build(
+          [APP_A, node(3, 'file', `files/${BUCKET}/kb/`)],
+          [edge(0, 1), edge(1, 3, `${P}/contexts/0/url`)],
+        ),
+      );
+
+      expect(nested).toBe(true);
+    });
+
+    it('is true for a dependency application that refers to a folder of prompts', async () => {
+      const { nested } = await planAndCheck(
+        build(
+          [APP_A, node(3, 'prompt', `prompts/${BUCKET}/Team/`)],
+          [edge(0, 1), edge(1, 3)],
+        ),
+      );
+
+      expect(nested).toBe(true);
+    });
+
+    it("is true for a folder in another user's bucket", async () => {
+      const { nested } = await planAndCheck(
+        build(
+          [APP_A, node(3, 'file', 'files/colleague/kb/')],
+          [edge(0, 1), edge(1, 3)],
+        ),
+      );
+
+      expect(nested).toBe(true);
+    });
+
+    it('is false for a dependency application that refers only to plain files', async () => {
+      const { nested } = await planAndCheck(
+        build(
+          [APP_A, node(3, 'file', `files/${BUCKET}/a.txt`)],
+          [edge(0, 1), edge(1, 3)],
+        ),
+      );
+
+      expect(nested).toBe(false);
+    });
+
+    it('is false for a dependency node with no edges, such as a body Core could not read', async () => {
+      const { nested } = await planAndCheck(build([APP_A], [edge(0, 1)]));
+
+      expect(nested).toBe(false);
+    });
+
+    it('does not count a public folder or a folder named outside /application_properties/', async () => {
+      const { nested } = await planAndCheck(
+        build(
+          [
+            APP_A,
+            node(3, 'file', 'files/public/kb/', 'public'),
+            node(4, 'prompt', `prompts/${BUCKET}/Team/`),
+          ],
+          [edge(0, 1), edge(1, 3), edge(1, 4, '/interceptors/0')],
+        ),
+      );
+
+      expect(nested).toBe(false);
+    });
+
+    it('does not check a dependency that is reused', async () => {
+      const { plan, nested } = await planAndCheck(
+        build(
+          [APP_A, node(3, 'file', `files/${BUCKET}/kb/`)],
+          [edge(0, 1), edge(1, 3)],
+          ['A__1.0.0'],
+        ),
+      );
+
+      expect(plan.dependencies).toHaveLength(1);
+      expect(plan.toCopy).toEqual([]);
+      expect(nested).toBe(false);
+    });
+
+    it('checks only the dependency that is copied when another is reused', async () => {
+      const { nested } = await planAndCheck(
+        build(
+          [
+            APP_A,
+            APP_B,
+            node(3, 'file', `files/${BUCKET}/kb/`),
+            node(4, 'file', `files/${BUCKET}/other/`),
+          ],
+          [edge(0, 1), edge(0, 2), edge(1, 3), edge(2, 4)],
+          ['A__1.0.0'],
+        ),
+      );
+
+      expect(nested).toBe(true);
+    });
+
+    it('does not check a dependency of another type or a deeper level', async () => {
+      const { nested } = await planAndCheck(
+        build(
+          [
+            node(1, 'skill', `skills/${BUCKET}/Plan`),
+            node(2, 'application', `applications/${BUCKET}/A__1.0.0`),
+            node(3, 'prompt', `prompts/${BUCKET}/Deep`),
+            node(4, 'file', `files/${BUCKET}/deep/`),
+            node(5, 'file', `files/${BUCKET}/skill-kb/`),
+          ],
+          [edge(0, 1), edge(0, 2), edge(1, 5), edge(2, 3), edge(3, 4)],
+        ),
+      );
+
+      expect(nested).toBe(false);
+    });
+
+    it('makes one listing request, and none to check the dependencies', async () => {
+      const made = build(
+        [APP_A, node(3, 'file', `files/${BUCKET}/kb/`)],
+        [edge(0, 1), edge(1, 3)],
+      );
+
+      await planAndCheck(made);
+
+      expect(made.listDependencies).toHaveBeenCalledOnce();
+    });
+
+    it('is false for a plan without a listing', () => {
+      const made = build([], []);
+
+      expect(
+        made.service.hasFolderInCopiedApplications({
+          dependencies: [],
+          toCopy: [],
+          targets: new Map(),
+          pointers: new Map(),
+          hasFolderReference: false,
         }),
-      );
-
-    it('is true when a copied application dependency refers to a folder, reading each one once', async () => {
-      const made = makeService([]);
-      readerOf({ [APP_FOLDER.id]: [FOLDER], [APP_PLAIN.id]: [FILE] }, made);
-
-      const result = await made.service.hasFolderInCopiedApplications(
-        'user-1',
-        'token',
-        planOf(APP_PLAIN, APP_FOLDER),
-      );
-
-      expect(result).toBe(true);
-      expect(
-        made.dependenciesService.getDependenciesStrict,
-      ).toHaveBeenCalledTimes(2);
-      expect(
-        made.dependenciesService.getDependenciesStrict,
-      ).toHaveBeenCalledWith(
-        'token',
-        'user-1',
-        CatalogEntityType.Application,
-        APP_FOLDER.id,
-      );
-    });
-
-    it('is false for an application dependency that refers only to files', async () => {
-      const made = makeService([]);
-      readerOf({ [APP_PLAIN.id]: [FILE] }, made);
-
-      expect(
-        await made.service.hasFolderInCopiedApplications(
-          'user-1',
-          'token',
-          planOf(APP_PLAIN),
-        ),
       ).toBe(false);
-    });
-
-    it('reads only application dependencies', async () => {
-      const made = makeService([]);
-
-      expect(
-        await made.service.hasFolderInCopiedApplications(
-          'user-1',
-          'token',
-          planOf(SKILL, PROMPT),
-        ),
-      ).toBe(false);
-      expect(
-        made.dependenciesService.getDependenciesStrict,
-      ).not.toHaveBeenCalled();
-    });
-
-    it('reads only the application of a mixed plan', async () => {
-      const made = makeService([]);
-      readerOf({ [APP_FOLDER.id]: [FOLDER] }, made);
-
-      expect(
-        await made.service.hasFolderInCopiedApplications(
-          'user-1',
-          'token',
-          planOf(SKILL, APP_FOLDER),
-        ),
-      ).toBe(true);
-      expect(
-        made.dependenciesService.getDependenciesStrict,
-      ).toHaveBeenCalledOnce();
-    });
-
-    it('does not read a dependency that is reused', async () => {
-      const made = makeService([]);
-      readerOf({ [APP_FOLDER.id]: [FOLDER] }, made);
-      const plan = { ...planOf(APP_FOLDER), toCopy: [] };
-
-      expect(
-        await made.service.hasFolderInCopiedApplications(
-          'user-1',
-          'token',
-          plan,
-        ),
-      ).toBe(false);
-      expect(
-        made.dependenciesService.getDependenciesStrict,
-      ).not.toHaveBeenCalled();
-    });
-
-    it('lets a failed read through instead of reading it as no folder', async () => {
-      const made = makeService([]);
-      made.dependenciesService.getDependenciesStrict.mockRejectedValue(
-        new Error('application read failed with status 403'),
-      );
-
-      await expect(
-        made.service.hasFolderInCopiedApplications(
-          'user-1',
-          'token',
-          planOf(APP_FOLDER),
-        ),
-      ).rejects.toThrow('status 403');
     });
   });
 

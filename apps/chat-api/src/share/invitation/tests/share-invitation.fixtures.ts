@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 import type { EnvironmentVariables } from '../../../config/environment.config';
 import type { DeploymentsService } from '../../../deployments/deployments.service';
 import type { DialClientService } from '../../../dial/dial-client.service';
-import type { ApplicationDependencyResolver } from '../../../publish/dependencies/application-dependency.resolver';
+import type { CoreDependencyGraphResolver } from '../../../publish/dependencies/core-dependency-graph.resolver';
 import type { SkillsLookupService } from '../../../skills/lookup/skills-lookup.service';
 import type { ToolsetsService } from '../../../toolsets/toolsets.service';
 import { ApplicationShareDependenciesReader } from '../../dependencies/application-share-dependencies.reader';
@@ -19,7 +19,7 @@ export interface ShareInvitationHarness {
   deploymentsService: DeploymentsService;
   toolsetsService: ToolsetsService;
   skillsLookupService: SkillsLookupService;
-  dependencyResolver: ApplicationDependencyResolver;
+  dependencyResolver: CoreDependencyGraphResolver;
 }
 
 export const okResponse = (data: unknown): never =>
@@ -70,8 +70,8 @@ export const makeService = (
   } as unknown as SkillsLookupService;
 
   const dependencyResolver = {
-    resolveFromValues: vi.fn().mockResolvedValue([]),
-  } as unknown as ApplicationDependencyResolver;
+    resolve: vi.fn().mockResolvedValue([]),
+  } as unknown as CoreDependencyGraphResolver;
   const dependencyCollector = new ShareDependencyCollector(
     new ApplicationShareDependenciesReader(dialClient, dependencyResolver),
     new ConversationShareDependenciesReader(dialClient, deploymentsService),
